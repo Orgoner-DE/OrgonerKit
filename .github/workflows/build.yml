@@ -1,0 +1,24 @@
+name: Build IPA
+on:
+  push:
+    branches: [h4ymidi-ios]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen && xcodegen generate
+      - run: |
+          xcodebuild -project H4YMidi.xcodeproj -scheme H4YMidi -configuration Release \
+            -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir Payload && cp -r build/Build/Products/Release-iphoneos/H4YMidi.app Payload/
+          zip -r H4YMidi.ipa Payload
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ios-${{ github.run_number }}
+          name: IPA ${{ github.run_number }}
+          files: H4YMidi.ipa
