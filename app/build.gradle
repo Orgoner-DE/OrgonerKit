@@ -1,0 +1,36 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'de.h4y.midikorg'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.h4y.midikorg'
+        minSdk 24
+        targetSdk 34
+        versionCode 6
+        versionName '4.0.0'
+    }
+
+    // Fester Schlüssel: Updates lassen sich immer über die alte Version installieren (Daten bleiben)
+    signingConfigs {
+        h4y {
+            storeFile file('h4y.keystore')
+            storePassword 'h4ymidi123'
+            keyAlias 'h4y'
+            keyPassword 'h4ymidi123'
+        }
+    }
+    buildTypes {
+        debug   { signingConfig signingConfigs.h4y }
+        release { signingConfig signingConfigs.h4y; minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+}

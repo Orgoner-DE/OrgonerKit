@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101112">
+<title>2H4Y volca sample2</title>
+<style>
+:root{--bg:#0d0e0f;--ink:#e9e6df;--mut:#8d9094;--ac:#ff5a2a;--led:#ff2d1f;--ok:#5ee08a;--bd:#3a3d40;--rail:64px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif}
+#rail{position:fixed;left:0;top:0;bottom:0;width:var(--rail);background:#08090a;border-right:1px solid var(--bd);display:flex;flex-direction:column;z-index:5;padding-left:env(safe-area-inset-left)}
+#rail>button{flex:1;border:0;border-radius:0;background:none;color:var(--mut);font-size:10px;letter-spacing:1px;padding:4px 0;font-weight:800}
+#rail>button b{display:block;font-size:17px;margin-bottom:2px}
+#rail>button.on{color:var(--ac);box-shadow:inset 3px 0 0 var(--ac);background:#131517}
+#zm{display:flex;border-top:1px solid var(--bd)}
+#zm button{flex:1;border:0;border-radius:0;background:#111;color:var(--ink);font-size:20px;padding:10px 0;font-weight:800}
+main{margin-left:calc(var(--rail) + env(safe-area-inset-left));padding:8px 10px 30px}
+.tab{display:none}.tab.on{display:block}
+select,input[type=number],input[type=text],button{background:#16181a;color:var(--ink);border:1.5px solid var(--bd);border-radius:8px;padding:10px;font:inherit}
+button{font-weight:700}
+button.on{background:var(--ac);color:#000;border-color:var(--ac)}
+button.pk{border-color:var(--led);color:var(--led)}
+input[type=range]{width:100%;accent-color:var(--ac)}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.fix{flex:0 0 auto}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
+.card{background:#17191b;border:1px solid var(--bd);border-radius:12px;padding:12px}
+.card>*{margin-top:8px}.card>.t{margin-top:0;display:block;color:var(--ac);font-weight:800;letter-spacing:1.5px;text-transform:uppercase;font-size:12px}
+.sm{color:var(--mut);font-size:12px}.ok{color:var(--ok)}.er{color:var(--led)}
+
+/* ===== volca-Gerät: Koordinaten 1:1 nach Foto (Bildbreite 1163 × Höhe 695) ===== */
+#vd{--s:.5px;position:relative;margin:0 auto;border-radius:2.2%;background:var(--body);box-shadow:inset 0 0 0 calc(var(--s)*6) var(--frame),0 8px 24px #000a;
+  --body:#f2f1ee;--iso:#e4e3e0;--mid:#bcbcbb;--right:#c9c8c6;--btn:#b0b0af;--steps:#c2c2c0;--cap:#9d9d9c;--tx:#3a3d40;--frame:#8b8b89;--pad:#fbfbfb;--padbd:#7d7d7b;--brand:#d2362f;
+  color:var(--tx);font-family:"Arial Narrow",Arial,Helvetica,sans-serif;touch-action:pan-x pan-y}
+#vd.dark{--body:#34373a;--iso:#2b2d2f;--mid:#242628;--right:#2b2d2f;--btn:#1c1e20;--steps:#242628;--cap:#4a4e52;--tx:#e6e3dc;--frame:#0e0e0f;--pad:#cfcfcf;--padbd:#050505;--brand:#ff5a2a}
+#vd *{touch-action:none}
+#vd .abs{position:absolute}
+.pnl{position:absolute;border-radius:calc(var(--s)*6)}
+.tx{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;line-height:1;text-align:center;font-weight:700;pointer-events:none}
+.tx.big{font-weight:900;letter-spacing:.04em}
+.kh{position:absolute}
+.kh .kn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:1;border-radius:50%;box-shadow:0 calc(var(--s)*3) calc(var(--s)*5) #0007}
+.kn.red{background:radial-gradient(circle at 42% 36%,#ffb0a8 0,#f0615a 38%,#c93a35 68%,#8e1f1c 100%);border:calc(var(--s)*2) solid #7c1a17}
+.kn.blk{background:radial-gradient(circle at 40% 32%,#585a5c 0,#1f2022 60%,#0b0b0c 100%);border:calc(var(--s)*2) solid #000}
+.kn i{position:absolute;left:50%;top:9%;width:7%;height:30%;margin-left:-3.5%;background:#fff;border-radius:3px;transform-origin:50% 117%;opacity:.95}
+.kn.blk i{background:#e9e6df}
+.kh.arm .kn{outline:calc(var(--s)*4) solid var(--led)}
+.kh.dis{opacity:.55;pointer-events:none}
+.lcd{position:absolute;background:#170404;border:calc(var(--s)*5) solid #8d8d8b;border-radius:calc(var(--s)*6);display:flex;align-items:center;justify-content:center;color:#ff2d1f;font-family:"Courier New",monospace;font-weight:900;letter-spacing:.08em;text-shadow:0 0 calc(var(--s)*8) #ff2d1f99;pointer-events:none}
+.pad{position:absolute;background:linear-gradient(var(--pad),#dcdcdc);border:calc(var(--s)*2.5) solid var(--padbd);border-radius:calc(var(--s)*5);box-shadow:0 calc(var(--s)*3) 0 #0006}
+.pad.dn,.pad.act{background:linear-gradient(#e0e0e0,#c9c9c9);transform:translateY(calc(var(--s)*2))}
+.pad.lit{background:radial-gradient(circle,#ff9c8a 0,#ff3b2b 100%);border-color:#8b1a10;box-shadow:0 0 calc(var(--s)*14) #ff3b2b}
+.pad.dim{opacity:.55}
+.labbox{position:absolute;background:var(--pad);border-radius:calc(var(--s)*5);border:calc(var(--s)*2) solid var(--padbd)}
+.led{position:absolute;border-radius:50%;background:#7a2b25;box-shadow:inset 0 0 calc(var(--s)*2) #0008;transform:translate(-50%,-50%)}
+.led.lit{background:#ff3226;box-shadow:0 0 calc(var(--s)*9) #ff3226}
+.led.green{background:#1a3a22}.led.green.lit{background:#3dff7a;box-shadow:0 0 calc(var(--s)*9) #3dff7a}
+.jack{position:absolute;border-radius:50%;background:radial-gradient(circle,#050505 0,#050505 38%,#2a2a2a 40%,#0b0b0b 100%);border:calc(var(--s)*3) solid #6a6a68}
+.sh{position:absolute}
+.sh .cap{position:absolute;left:50%;top:50%;width:79%;height:85%;transform:translate(-50%,-50%);background:linear-gradient(#b3b3b2,var(--cap));border:calc(var(--s)*2.5) solid #5d5d5c;border-radius:calc(var(--s)*4);box-shadow:0 calc(var(--s)*3) 0 #0005}
+.sh.dn .cap{transform:translate(-50%,-48%);filter:brightness(.85)}
+.sh .cap span{position:absolute;left:0;right:0;top:50%;transform:translateY(-35%);text-align:center;font-weight:800;line-height:1.05;color:#2c2c2c}
+.hl{position:absolute;height:0;border-top:calc(var(--s)*2.5) solid var(--tx);opacity:.7}
+.turn{display:none}
+@media(orientation:portrait){.turn{display:block;background:#2b1500;border:1px solid var(--ac);color:var(--ac);padding:8px;border-radius:8px;margin-bottom:8px;text-align:center}}
+.partrow{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.partrow button{padding:10px 0;font-size:12px}
+.kbw{overflow-x:auto}.kb{display:flex;height:110px;width:max-content}
+.k{width:54px;margin-right:4px;border:2px solid #cfcac0;border-radius:8px;color:#cfcac0;font-size:11px;font-weight:700;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;touch-action:none}
+.k.b{border-color:var(--ac);color:var(--ac)}.k.dn{background:#cfcac0;color:#000}.k.b.dn{background:var(--ac);color:#000}.k.off{opacity:.35}
+canvas{width:100%;height:80px;background:#0c0d0e;border:1px solid var(--bd);border-radius:8px}
+.sl{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
+#log{font:11px monospace;height:140px;overflow:auto;color:#9fd;white-space:pre-wrap}
+</style></head><body>
+
+<aside id="rail">
+ <button data-t="panel" class="on"><b>▦</b>PANEL</button>
+ <button data-t="keys"><b>♪</b>KEYS</button>
+ <button data-t="sample"><b>∿</b>SAMPLE</button>
+ <button data-t="ctl"><b>⌗</b>CONTROL</button>
+ <button data-t="sys"><b>⚙</b>SYSTEM</button>
+ <div id="zm"><button id="zout">−</button><button id="zin">+</button></div>
+</aside>
+
+<main>
+<!-- ============ PANEL ============ -->
+<section class="tab on" id="tab-panel">
+<div class="turn">Handy quer halten – das Panel ist für Querformat gebaut.</div>
+<div id="vd"></div>
+<div class="sm" style="margin-top:8px;text-align:center">Regler: mit dem Finger hoch/runter ziehen · USB-Buchse antippen = MIDI verbinden · FUNC + PART&lt; = REVERSE, FUNC + PART&gt; = REVERB, FUNC + 11 = LOOP · Gewählter Part: <b id="psel"></b></div>
+</section>
+
+<!-- ============ KEYS ============ -->
+<section class="tab" id="tab-keys"><div class="cols">
+<div class="card"><span class="t">Part wählen</span><div class="partrow" id="partrow"></div>
+<div>Velocity <b id="velv"></b></div><input id="vel" type="range" min="1" max="127" value="110"></div>
+<div class="card" style="grid-column:1/-1"><span class="t">Tastatur</span><span class="sm" id="khint"></span>
+<div class="row"><button id="kbm" class="fix">−12</button><span id="kbl" style="text-align:center"></span><button id="kbp" class="fix">+12</button></div>
+<div class="kbw"><div class="kb" id="kb"></div></div></div>
+</div></section>
+
+<!-- ============ SAMPLE ============ -->
+<section class="tab" id="tab-sample"><div class="cols">
+<div class="card"><span class="t">Sample hinzufügen</span>
+<span class="sm">Datei laden, mastern, als WAV speichern. Auf den volca kommt sie per Korg „Librarian“ (USB, Mac/Win) oder „AudioPocket“ (iOS).</span>
+<input id="file" type="file" accept="audio/*">
+<canvas id="wave" width="600" height="80"></canvas>
+<span class="sm" id="finfo">Keine Datei geladen.</span>
+<div class="row"><button id="pO">▶ Original</button><button id="pM">▶ Gemastert</button><button id="pS" class="pk">■</button></div>
+<button id="sv" class="on" style="width:100%">Als WAV speichern (16 Bit, mono)</button>
+<span class="sm" id="sinfo"></span></div>
+<div class="card"><span class="t">Mastering</span>
+<div class="row"><button id="pAuto" class="fix">Auto</button><button id="pDrum" class="fix">Drums</button><button id="pVox" class="fix">Vocal</button><button id="pBass" class="fix">Bass</button></div>
+<div class="sl" id="msl"></div>
+<div class="row"><span class="fix">Samplerate</span>
+<select id="sr"><option>16000</option><option>22050</option><option>31250</option><option selected>44100</option><option>48000</option></select></div></div>
+</div></section>
+
+<!-- ============ CONTROLLER ============ -->
+<section class="tab" id="tab-ctl"><div class="cols">
+<div class="card"><span class="t">Controller</span>
+<div class="sm" id="ins">Eingänge: –</div>
+<select id="ctl">
+ <option value="off">Aus</option>
+ <option value="apc">Akai APC mini mk2</option>
+ <option value="mpc">Akai MPC Studio (Pads 36–45 = Part 1–10)</option>
+ <option value="learn">Nur MIDI-Lernen</option>
+</select>
+<span class="sm" id="ctlh"></span></div>
+<div class="card"><span class="t">MIDI-Lernen</span>
+<div class="row"><button id="lrn">MIDI-Lernen: AUS</button><button id="lclr" class="pk">Zuordnungen löschen</button></div>
+<span class="sm" id="lst">AN schalten, Regler am Panel antippen (roter Ring), dann Regler am Controller bewegen.</span></div>
+</div></section>
+
+<!-- ============ SYSTEM ============ -->
+<section class="tab" id="tab-sys"><div class="cols">
+<div class="card"><span class="t">Verbindung</span>
+<div id="st" class="er">Kein MIDI</div>
+<button id="conn" style="width:100%">MIDI verbinden / neu suchen</button>
+<div class="row"><span class="fix">volca</span><select id="out"></select></div>
+<div class="row"><button id="mm" class="on">Multi-Kanal</button><button id="ms">Single-Kanal</button></div>
+<div class="row" id="schrow"><span class="fix">Kanal</span><select id="sch"></select></div>
+<div class="row" id="rootrow"><span class="fix">Original-Note</span><input id="root" type="number" min="36" max="84" value="60"></div></div>
+<div class="card"><span class="t">Aussehen</span>
+<div class="row"><button id="skL" class="on">Weiß (wie Foto)</button><button id="skD">Dunkelgrau (sample2)</button></div></div>
+<div class="card"><span class="t">Clock</span>
+<span class="sm">volca nimmt Clock nur an, wenn „MIDI Clock Src“ = CL.At eingestellt ist.</span>
+<div class="row"><span class="fix">BPM</span><input id="bpm" type="number" value="120" min="40" max="240"></div>
+<div class="row"><button id="play">▶ Start</button><button id="stop">■ Stop</button></div>
+<button id="panic" class="pk" style="width:100%">PANIC – All Notes Off</button></div>
+<div class="card"><span class="t">MIDI-Monitor</span><div id="log"></div></div>
+<div class="card"><span class="t">Update</span><span class="sm" id="ver"></span>
+<input id="repo" type="text" placeholder="GitHub user/repo" autocapitalize="none" autocomplete="off" style="-webkit-user-select:text;user-select:text">
+<div class="row"><button id="upd">Nach Update suchen</button><button id="rel">Release öffnen</button></div>
+<button id="reset" style="width:100%">Cache leeren &amp; neu laden</button>
+<span class="sm" id="um">Einstellungen bleiben beim Update erhalten.</span></div>
+</div></section>
+</main>
+
+<script>
+// ===== Korg volca sample(2): Panel 1:1 nach Foto, MIDI nach Implementation Chart v1.00 =====
+const VER='4.0.0';
+const $=i=>document.getElementById(i);
+const NN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+let S={mode:'multi',part:1,sch:1,vel:110,root:60,kb:48,bpm:120,repo:'',ctl:'off',learn:{},skin:'light',zoom:1};
+try{Object.assign(S,JSON.parse(localStorage.getItem('h4y-volca2')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('h4y-volca2',JSON.stringify(S))}catch(e){}};
+const vals={};
+const native=!!window.AndroidMidi;
+let acc=null,clk=null,learnMode=false,armed=null,playing=false,func=false;
+const knobs={};
+const L=t=>{const l=$('log');l.textContent=(t+'\n'+l.textContent).slice(0,3000)};
+const hex=b=>b.map(x=>x.toString(16).padStart(2,'0')).join(' ');
+const multi=()=>S.mode==='multi';
+
+// ---------- Seitenleiste ----------
+document.querySelectorAll('#rail>button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#rail>button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.id==='tab-'+b.dataset.t));
+  window.scrollTo(0,0);if(b.dataset.t==='panel')layout();
+});
+
+// ---------- Display ----------
+let dTimer=null;
+const dispIdle=()=>'LIVE';
+function disp(t){const e=$('lcdt');e.textContent=String(t).toUpperCase().slice(0,4);clearTimeout(dTimer);dTimer=setTimeout(()=>{e.textContent=dispIdle()},1400)}
+
+// ---------- MIDI-Ports ----------
+let OUTS=[],INNAMES=[];
+function rawSend(id,b){
+  try{if(native)AndroidMidi.send(+id,b.join(','));else{const o=acc&&acc.outputs.get(id);if(o)o.send(b)}}
+  catch(e){L('ERR '+e.message)}
+}
+function send(b){L('→ '+hex(b));const id=$('out').value;if(id!=='')rawSend(id,b)}
+const chan=p=>(multi()?p:S.sch)-1;
+const pnote=p=>multi()?S.root:47+p;
+const noteOn=(p,n)=>send([0x90|chan(p),n,S.vel]);
+const noteOff=(p,n)=>send([0x80|chan(p),n,0]);
+const sendCC=(num,v,p=S.part)=>send([0xB0|chan(p),num,v]);
+let usbLed=null;
+function setStatus(ok,t){$('st').className=ok?'ok':'er';$('st').textContent=t;if(usbLed)usbLed.classList.toggle('lit',ok)}
+function refreshPorts(){
+  const o=$('out'),prev=o.value;o.innerHTML='';OUTS=[];INNAMES=[];
+  if(native){
+    let d=[];try{d=JSON.parse(AndroidMidi.devices())}catch(e){}
+    d.forEach((x,i)=>{if(x.out)OUTS.push({id:String(i),name:x.name});if(x.inp)INNAMES.push(x.name)});
+  }else if(acc){
+    acc.outputs.forEach(x=>OUTS.push({id:x.id,name:x.name}));
+    acc.inputs.forEach(x=>{INNAMES.push(x.name);x.onmidimessage=e=>onIn([...e.data])});
+  }
+  OUTS.forEach(x=>o.add(new Option(x.name,x.id)));
+  const v=OUTS.find(x=>/volca|korg/i.test(x.name));
+  if(v)o.value=v.id;else if(prev&&OUTS.some(x=>x.id===prev))o.value=prev;
+  $('ins').textContent='Eingänge: '+(INNAMES.length?INNAMES.join(', '):'–');
+  setStatus(OUTS.length>0,OUTS.length?'Verbunden: '+(o.selectedOptions[0]?.text||''):'Kein MIDI-Gerät – per USB-OTG anschließen');
+  apcLeds();
+}
+window.onNativeStatus=()=>refreshPorts();
+window.onNativeChange=()=>{AndroidMidi.openAll();setTimeout(refreshPorts,600)};
+window.onNativeMidi=(i,s)=>onIn(s.split(',').map(Number));
+async function connect(){
+  if(native){AndroidMidi.openAll();setTimeout(refreshPorts,600);return}
+  if(!navigator.requestMIDIAccess){setStatus(false,'Web MIDI fehlt – Chrome auf Android/PC nutzen oder die APK');return}
+  try{acc=await navigator.requestMIDIAccess({sysex:false});acc.onstatechange=refreshPorts;refreshPorts()}
+  catch(e){setStatus(false,'MIDI-Zugriff verweigert: '+e.message)}
+}
+$('conn').onclick=connect;
+$('out').onchange=()=>setStatus(true,'Verbunden: '+$('out').selectedOptions[0].text);
+
+// ---------- Panel-Aufbau (Koordinaten aus dem Foto, Bild 1163 × 695) ----------
+const W0=1163,H0=695,vd=$('vd');
+function abs(cls,cx,cy,w,h,parent=vd){const e=document.createElement('div');e.className=cls;
+  e.style.left=((cx-w/2)/W0*100)+'%';e.style.top=((cy-h/2)/H0*100)+'%';e.style.width=(w/W0*100)+'%';e.style.height=(h/H0*100)+'%';parent.append(e);return e}
+function rect(cls,x1,y1,x2,y2,bg){const e=abs('pnl '+cls,(x1+x2)/2,(y1+y2)/2,x2-x1,y2-y1);e.style.background=bg;return e}
+function txt(t,cx,cy,size,cls=''){const e=document.createElement('span');e.className='tx '+cls;
+  e.style.left=(cx/W0*100)+'%';e.style.top=(cy/H0*100)+'%';e.style.fontSize='max(6.5px,calc(var(--s)*'+size+'))';e.innerHTML=t;vd.append(e);return e}
+function led(cx,cy,d,cls=''){const e=abs('led '+cls,cx,cy,d,d*W0/H0);e.style.height='auto';e.style.aspectRatio='1';return e}
+function hline(x1,x2,y){const e=abs('hl',(x1+x2)/2,y,x2-x1,0);return e}
+function hold(el,on,off){
+  el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('dn');on()});
+  const u=e=>{e.preventDefault();if(el.classList.contains('dn')){el.classList.remove('dn');off()}};
+  ['pointerup','pointercancel'].forEach(x=>el.addEventListener(x,u));
+}
+
+// Flächen
+rect('',13,162,281,450,'var(--iso)');          // Isolator
+rect('',283,162,694,450,'var(--mid)');            // Sample/Pitch/Amp
+rect('',706,162,1150,450,'var(--right)');         // Master
+rect('',706,250,1112,448,'var(--btn)');           // Tasten
+rect('',43,475,1118,620,'var(--steps)');          // Steps
+
+// Kopfleiste
+txt('⏻',91,32,17);
+{const p=abs('pad',91,75,46,46);p.style.borderRadius='50%'}
+txt('DC 9V',186,32,15);
+abs('jack',178,80,58,58*W0/H0).style.height='auto';
+txt('KORG',97,133,44,'big');
+txt('volca sample2',290,125,31,'big').style.color='var(--brand)';
+txt('DIGITAL SAMPLE SEQUENCER',296,148,15).style.color='var(--brand)';
+txt('USB',680,32,15);
+const usb=abs('',680,80,60,50);usb.style.cursor='pointer';usb.style.pointerEvents='auto';
+{const port=abs('',680,80,52,24);port.style.background='#0a0a0a';port.style.border='calc(var(--s)*3) solid #666';port.style.borderRadius='6px'}
+usb.addEventListener('pointerdown',e=>{e.preventDefault();connect()});
+usbLed=led(680,112,13,'green');
+txt('MIDI IN',791,32,15);
+abs('jack',791,102,104,104*W0/H0).style.height='auto';
+txt('IN – SYNC – OUT',947,32,15);
+abs('jack',897,76,50,50*W0/H0).style.height='auto';abs('jack',969,76,50,50*W0/H0).style.height='auto';
+txt('PHONES',1041,32,12);
+abs('jack',1041,76,50,50*W0/H0).style.height='auto';
+
+// Knöpfe
+function knob(cx,cy,d,cc,o){
+  const hit=abs('kh'+(o.dis?' dis':''),cx,cy,100,80);
+  const kn=document.createElement('div');kn.className='kn '+(o.red?'red':'blk');kn.style.width=d+'%';kn.innerHTML='<i></i>';hit.append(kn);
+  const ind=kn.querySelector('i');
+  const min=o.min??0,max=o.max??127;let v=min,y0=0,v0=0,drag=false;
+  const set=(x,emit)=>{v=Math.max(min,Math.min(max,Math.round(x)));
+    ind.style.transform='rotate('+(-135+(v-min)/(max-min)*270)+'deg)';
+    if(emit){o.onSet&&o.onSet(v);disp(o.fmt?o.fmt(v):v)}};
+  if(!o.dis){
+    hit.addEventListener('pointerdown',e=>{e.preventDefault();
+      if(learnMode&&cc!=null){armed=cc;document.querySelectorAll('.kh').forEach(k=>k.classList.remove('arm'));hit.classList.add('arm');$('lst').textContent='Warte auf Regler … (CC'+cc+')';return}
+      hit.setPointerCapture(e.pointerId);drag=true;y0=e.clientY;v0=v});
+    hit.addEventListener('pointermove',e=>{if(drag)set(v0+(y0-e.clientY)*(max-min)/150,true)});
+    ['pointerup','pointercancel'].forEach(t=>hit.addEventListener(t,()=>{drag=false}));
+  }
+  set(min,false);
+  return {set:x=>set(x,false),get:()=>v};
+}
+const pcc=c=>v=>{if(!multi())return;vals[S.part+':'+c]=v;sendCC(c,v)};
+const KD=42/100*100; // Knopfdurchmesser in % der Trefferfläche (≈ 42 Bild-Pixel)
+// ISOLATOR
+txt('ANALOGUE ISOLATOR',151,182,17);txt('BASS',82,207,17);txt('TREBLE',220,207,17);
+knob(82,280,76,null,{dis:true});knob(222,280,76,null,{dis:true});
+// LCD
+{const l=abs('lcd',152,389,192,93);l.innerHTML='<span id="lcdt" style="font-size:calc(var(--s)*64)">LIVE</span>'}
+// SAMPLE / PITCH / AMP
+const cx=[330,436,541,647];
+['SAMPLE','START POINT','LENGTH','HI CUT'].forEach((t,i)=>txt(t,cx[i],180,17));
+['SPEED','EG INT','ATTACK','DECAY'].forEach((t,i)=>txt(t,cx[i],263,17));
+['LEVEL','PAN','ATTACK','DECAY'].forEach((t,i)=>txt(t,cx[i],344,17));
+txt('SAMPLE',488,229,17);txt('PITCH',488,312,17);txt('AMP',488,394,17);
+txt('STEP PROGRAMMABLE PARAMETERS',488,431,16);
+knobs.smp=knob(cx[0],218,42,null,{blk:true,min:0,max:199,onSet:n=>{vals[S.part+':smp']=n;if(!multi())return;sendCC(3,n>>7);sendCC(35,n&127)}});
+const defs=[[40,cx[1],218],[41,cx[2],218],[42,cx[3],218],[43,cx[0],300],[44,cx[1],300],[45,cx[2],300],[46,cx[3],300],[7,cx[0],381],[10,cx[1],381],[47,cx[2],381],[48,cx[3],381]];
+defs.forEach(([c,x,y])=>{knobs[c]=knob(x,y,42,c,{red:true,onSet:pcc(c)})});
+// MASTER
+const mx=[753,858,964,1069];
+['TEMPO','SWING','REVERB MIX','VOLUME'].forEach((t,i)=>txt(t,mx[i],180,17));
+knobs.tempo=knob(mx[0],218,44,null,{red:true,min:40,max:240,onSet:v=>setBpm(v,false)});
+knob(mx[1],218,46,null,{dis:true});
+knobs[91]=knob(mx[2],218,46,91,{onSet:v=>{vals['1:91']=v;send([0xB0,91,v])}});
+knob(mx[3],218,46,null,{dis:true});
+// Tasten-Beschriftung
+txt('&lt;&nbsp;&nbsp;PART&nbsp;&nbsp;&gt;',806,267,16);txt('REVERSE',753,285,14);txt('REVERB',859,285,14);
+txt('MUTE',964,267,16);txt('SOLO',964,285,14);
+{const b=abs('labbox',1069,281,72,26)}txt('FUNC',1069,281,16);
+txt('MEMORY',753,353,16);txt('STEP MODE',859,353,16);txt('▶',964,353,16);txt('●',1069,353,14);
+txt('WRITE',753,424,14);txt('STEP JUMP',859,424,14);txt('ACTIVE STEP',964,424,14);txt('STEP REC',1069,424,14);
+function vbtn(x,y,onTap,dim){const p=abs('pad'+(dim?' dim':''),x,y,72,38);if(onTap)hold(p,()=>{},onTap);return p}
+const bPrev=vbtn(753,316,()=>{if(func){tgl(75,'REV')}else{S.part=S.part<=1?10:S.part-1;save();refreshSel()}});
+const bNext=vbtn(859,316,()=>{if(func){tgl(70,'REVB')}else{S.part=S.part>=10?1:S.part+1;save();refreshSel()}});
+vbtn(964,316,null,true);
+const bFunc=vbtn(1069,316,()=>{func=!func;bFunc.classList.toggle('lit',func)});
+vbtn(753,390,null,true);vbtn(859,390,null,true);
+const bPlay=vbtn(964,390,()=>{if(playing){stopClock();send([0xFC]);setPlay(false)}else{send([0xFA]);startClock();setPlay(true)}});
+vbtn(1069,390,null,true);
+function setPlay(p){playing=p;bPlay.classList.toggle('lit',p)}
+function tgl(c,n){const k=S.part+':'+c,v=(vals[k]||0)>0?0:127;vals[k]=v;if(multi())sendCC(c,v);disp(n+(v?' 1':' 0'));func=false;bFunc.classList.remove('lit');refreshSel()}
+// Step-Tasten
+const stepLed=[],lowLed=[];
+for(let i=1;i<=16;i++){
+  const x=86+66*(i-1);
+  const sh=abs('sh',x,530,66,100);
+  const cap=document.createElement('div');cap.className='cap';cap.innerHTML='<span style="font-size:max(6.5px,calc(var(--s)*15))">M<br>'+i+'</span>';sh.append(cap);
+  stepLed[i]=led(x,497,10);
+  lowLed[i]=led(x,607,10);
+  if(i<=8)txt(i,x,592,15);
+  if(i<=10)hold(sh,()=>{S.part=i;save();noteOn(i,pnote(i));refreshSel()},()=>noteOff(i,pnote(i)));
+  else if(i===11)hold(sh,()=>{},()=>{if(func)tgl(68,'LOOP')});
+}
+txt(9,614,592,15);txt('ALT',647,592,13);txt(10,680,592,15);hline(628,640,592);hline(656,668,592);
+txt('PART',385,580,15);hline(62,360,580);hline(410,600,580);
+txt('LOOP',746,586,13);txt('ON/OFF',746,599,12);
+txt('MOTION SEQ',846,580,12);txt('ON/OFF',813,597,12);txt('CLEAR',879,597,12);
+txt('ACT.STEP',945,592,12);txt('CLEAR',1010,586,12);txt('PART',1010,599,12);txt('ALL',1076,592,13);
+
+function layout(){
+  const m=document.querySelector('main'),aw=Math.max(200,m.clientWidth-20),ah=Math.max(150,window.innerHeight-28);
+  const w=Math.min(aw,ah*W0/H0)*S.zoom;
+  vd.style.width=w+'px';vd.style.height=(w*H0/W0)+'px';vd.style.setProperty('--s',(w/W0)+'px');
+}
+window.addEventListener('resize',layout);
+$('zin').onclick=()=>{S.zoom=Math.min(2.5,+(S.zoom+.25).toFixed(2));save();layout()};
+$('zout').onclick=()=>{S.zoom=Math.max(1,+(S.zoom-.25).toFixed(2));save();layout()};
+
+function setSkin(k){S.skin=k;save();vd.classList.toggle('dark',k==='dark');$('skL').classList.toggle('on',k!=='dark');$('skD').classList.toggle('on',k==='dark')}
+$('skL').onclick=()=>setSkin('light');$('skD').onclick=()=>setSkin('dark');
+
+for(let i=1;i<=10;i++){const b=document.createElement('button');b.textContent=i;b.onclick=()=>{S.part=i;save();refreshSel()};$('partrow').append(b)}
+function refreshSel(){
+  for(let i=1;i<=16;i++){stepLed[i].classList.toggle('lit',i===S.part);lowLed[i].classList.toggle('lit',i===11&&(vals[S.part+':68']||0)>0)}
+  document.querySelectorAll('#partrow button').forEach((e,i)=>e.classList.toggle('on',i+1===S.part));
+  $('psel').textContent=S.part;
+  Object.keys(knobs).forEach(k=>{if(k==='smp')knobs.smp.set(vals[S.part+':smp']||0);else if(k==='tempo')knobs.tempo.set(S.bpm);else if(k==='91')knobs[91].set(vals['1:91']||0);else knobs[k].set(vals[S.part+':'+k]||0)});
+  apcLeds();
+}
+function buildKb(){
+  const k=$('kb');k.innerHTML='';$('kbl').textContent='ab '+NN[S.kb%12]+(Math.floor(S.kb/12)-1)+' (Note '+S.kb+')';
+  for(let i=0;i<24;i++){
+    const n=S.kb+i,nm=NN[n%12],ok=multi()&&n>=36&&n<=84;
+    const e=document.createElement('div');e.className='k'+(nm.includes('#')?' b':'')+(ok?'':' off');
+    e.textContent=nm+(Math.floor(n/12)-1);k.append(e);
+    hold(e,()=>{if(ok)noteOn(S.part,n)},()=>{if(ok)noteOff(S.part,n)});
+  }
+}
+$('vel').oninput=e=>{S.vel=+e.target.value;$('velv').textContent=S.vel;save()};
+$('root').onchange=e=>{S.root=Math.max(36,Math.min(84,+e.target.value||60));save()};
+for(let i=1;i<=16;i++)$('sch').add(new Option(i,i));
+$('sch').onchange=e=>{S.sch=+e.target.value;save()};
+$('kbm').onclick=()=>{S.kb=Math.max(36,S.kb-12);save();buildKb()};
+$('kbp').onclick=()=>{S.kb=Math.min(72,S.kb+12);save();buildKb()};
+function setMode(m){
+  S.mode=m;save();$('mm').classList.toggle('on',m==='multi');$('ms').classList.toggle('on',m==='single');
+  $('schrow').style.display=m==='single'?'flex':'none';$('rootrow').style.display=m==='multi'?'flex':'none';
+  $('khint').textContent=m==='multi'?' (Noten 36–84)':' – nur im Multi-Kanal-Modus (im Single-Kanal-Modus sind die Regler gesperrt)';
+  buildKb();
+}
+$('mm').onclick=()=>setMode('multi');$('ms').onclick=()=>setMode('single');
+
+// ---------- Clock ----------
+function startClock(){stopClock();clk=setInterval(()=>send([0xF8]),60000/(S.bpm||120)/24)}
+function stopClock(){if(clk){clearInterval(clk);clk=null}}
+function setBpm(v,upd=true){S.bpm=Math.max(40,Math.min(240,+v||120));$('bpm').value=S.bpm;save();if(clk)startClock();if(upd)knobs.tempo.set(S.bpm)}
+$('bpm').onchange=e=>setBpm(e.target.value);
+$('play').onclick=()=>{send([0xFA]);startClock();setPlay(true)};
+$('stop').onclick=()=>{stopClock();send([0xFC]);setPlay(false)};
+$('panic').onclick=()=>{for(let c=0;c<16;c++)send([0xB0|c,123,0])};
+
+// ---------- Controller ----------
+// APC mini mk2: Pad unten links = Note 0, Pads 0-63; LED über Kanal 7 (0x96), Farbe = Velocity:
+// aus 0, weiß 3, rot 72, grün 87, blau 41. Scene-Tasten 112-119. Fader CC 48-56 (aus Erinnerung).
+const APC={off:0,white:3,red:72,green:87,blue:41};
+function apcLeds(){
+  if(S.ctl!=='apc')return;
+  const o=OUTS.find(x=>/apc/i.test(x.name));if(!o)return;
+  for(let n=0;n<64;n++){
+    let c=0;
+    if(n<=9)c=(n+1===S.part)?APC.red:APC.green;
+    else if(n>=16){const k=36+(n-16);c=NN[k%12].includes('#')?APC.blue:APC.white}
+    rawSend(o.id,[0x96,n,c]);
+  }
+}
+function setPartCC(p,c,v){
+  if(c===91){vals['1:91']=v;send([0xB0,91,v]);knobs[91].set(v);return}
+  if(!multi())return;
+  vals[p+':'+c]=v;send([0xB0|chan(p),c,v]);
+  if(p===S.part&&knobs[c])knobs[c].set(v);
+}
+function onIn(b){
+  if(!b.length||b[0]>=0xF0)return;
+  L('← '+hex(b));
+  const st=b[0]&0xF0,d1=b[1],d2=b[2]||0;
+  if(st===0xB0){
+    if(armed!=null){S.learn[d1]=armed;save();$('lst').textContent='CC'+d1+' → Parameter CC'+armed+' (gewählter Part) zugeordnet.';armed=null;document.querySelectorAll('.kh').forEach(k=>k.classList.remove('arm'));return}
+    if(S.learn[d1]!=null){setPartCC(S.part,S.learn[d1],d2);return}
+    if(S.ctl==='apc'){if(d1>=48&&d1<=55)setPartCC(d1-47,7,d2);else if(d1===56)setPartCC(1,91,d2)}
+    return;
+  }
+  if(S.ctl==='off'||S.ctl==='learn')return;
+  const on=st===0x90&&d2>0,off=st===0x80||(st===0x90&&d2===0);
+  if(!on&&!off)return;
+  const trig=p=>{if(p<1||p>10)return;if(on){S.part=p;save();noteOn(p,pnote(p));refreshSel()}else noteOff(p,pnote(p))};
+  if(S.ctl==='apc'){
+    if(d1<=9)trig(d1+1);
+    else if(d1>=16&&d1<=63&&multi()){const k=36+(d1-16);on?noteOn(S.part,k):noteOff(S.part,k)}
+    else if(d1>=112&&d1<=119&&on){S.part=d1-111;save();refreshSel()}
+  }else if(S.ctl==='mpc'){if(d1>=36&&d1<=45)trig(d1-35)}
+}
+const CTLH={off:'',apc:'Pads 0–9 = Part 1–10, Pads 16–63 = Tastatur (Note 36–83), rechte Tasten = Part 1–8 wählen, Fader 1–8 = Level Part 1–8, Master-Fader = Reverb Mix. LEDs werden gesetzt.',
+ mpc:'Pads mit Note 36–45 = Part 1–10. Weitere Regler per MIDI-Lernen zuordnen. Der MPC Studio braucht meist Akai-Treiber/Software und läuft am Handy nicht immer als MIDI-Gerät.',
+ learn:'Nur zugeordnete Regler wirken.'};
+$('ctl').value=S.ctl;$('ctlh').textContent=CTLH[S.ctl];
+$('ctl').onchange=e=>{S.ctl=e.target.value;save();$('ctlh').textContent=CTLH[S.ctl];apcLeds()};
+$('lrn').onclick=()=>{learnMode=!learnMode;armed=null;$('lrn').textContent='MIDI-Lernen: '+(learnMode?'AN':'AUS');$('lrn').classList.toggle('on',learnMode);
+  document.querySelectorAll('.kh').forEach(k=>k.classList.remove('arm'))};
+$('lclr').onclick=()=>{S.learn={};save();$('lst').textContent='Zuordnungen gelöscht.'};
+
+// ---------- Sample-Studio / Mastering ----------
+let actx=null,srcBuf=null,pl=null;
+const MS=[['gain','Eingang dB',-12,12,0],['lo','Bass dB',-12,12,0],['mid','Mitten dB',-12,12,0],['hi','Höhen dB',-12,12,0],
+ ['cth','Kompressor Schwelle dB',-60,0,-18],['crt','Kompressor Ratio',1,20,3],['lim','Limiter dB',-12,0,-1],['nrm','Normalisieren dB',-6,0,-1],
+ ['ts','Start %',0,99,0],['te','Ende %',1,100,100]];
+const M={};MS.forEach(([k,n,a,b,d])=>{M[k]=d;
+  const w=document.createElement('div');w.innerHTML=`<div class="sm">${n} <b id="mv_${k}">${d}</b></div><input id="ms_${k}" type="range" min="${a}" max="${b}" step="1" value="${d}">`;
+  $('msl').append(w);w.querySelector('input').oninput=e=>{M[k]=+e.target.value;$('mv_'+k).textContent=M[k];if(k==='ts'||k==='te')draw()};
+});
+function setM(o){Object.entries(o).forEach(([k,v])=>{M[k]=v;$('ms_'+k).value=v;$('mv_'+k).textContent=v})}
+$('pAuto').onclick=()=>setM({gain:0,lo:0,mid:0,hi:1,cth:-18,crt:3,lim:-1,nrm:-1});
+$('pDrum').onclick=()=>setM({gain:0,lo:2,mid:-1,hi:3,cth:-14,crt:4,lim:-1,nrm:-1});
+$('pVox').onclick=()=>setM({gain:0,lo:-3,mid:2,hi:2,cth:-22,crt:3,lim:-1,nrm:-1});
+$('pBass').onclick=()=>setM({gain:0,lo:3,mid:0,hi:-3,cth:-16,crt:4,lim:-2,nrm:-1});
+const db=x=>Math.pow(10,x/20);
+function ctx(){return actx||(actx=new (window.AudioContext||window.webkitAudioContext)())}
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{srcBuf=await ctx().decodeAudioData(await f.arrayBuffer());
+    $('finfo').textContent=f.name+' · '+srcBuf.duration.toFixed(2)+' s · '+srcBuf.sampleRate+' Hz · '+srcBuf.numberOfChannels+' Kanal/Kanäle';draw()}
+  catch(err){$('finfo').textContent='Datei nicht lesbar: '+err.message}
+};
+function draw(){
+  const c=$('wave'),g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);if(!srcBuf)return;
+  const d=srcBuf.getChannelData(0),w=c.width,h=c.height,st=Math.floor(d.length/w)||1;
+  g.fillStyle='#ff5a2a';
+  for(let x=0;x<w;x++){let mx=0;for(let i=0;i<st;i+=Math.max(1,st>>4)){const v=Math.abs(d[x*st+i]||0);if(v>mx)mx=v}g.fillRect(x,h/2-mx*h/2,1,Math.max(1,mx*h))}
+  g.fillStyle='rgba(0,0,0,.6)';g.fillRect(0,0,w*M.ts/100,h);g.fillRect(w*M.te/100,0,w,h);
+}
+async function render(){
+  if(!srcBuf)throw new Error('Erst eine Datei laden');
+  const sr=+$('sr').value,s0=srcBuf.duration*M.ts/100,dur=Math.max(0.02,srcBuf.duration*M.te/100-s0);
+  const off=new OfflineAudioContext(1,Math.ceil(dur*sr),sr);
+  const src=off.createBufferSource();src.buffer=srcBuf;
+  const g=off.createGain();g.gain.value=db(M.gain);
+  const lo=off.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=120;lo.gain.value=M.lo;
+  const mi=off.createBiquadFilter();mi.type='peaking';mi.frequency.value=1000;mi.Q.value=1;mi.gain.value=M.mid;
+  const hi=off.createBiquadFilter();hi.type='highshelf';hi.frequency.value=6000;hi.gain.value=M.hi;
+  const cp=off.createDynamicsCompressor();cp.threshold.value=M.cth;cp.ratio.value=M.crt;cp.knee.value=6;cp.attack.value=0.003;cp.release.value=0.25;
+  const lm=off.createDynamicsCompressor();lm.threshold.value=M.lim;lm.ratio.value=20;lm.knee.value=0;lm.attack.value=0.001;lm.release.value=0.05;
+  src.connect(g);g.connect(lo);lo.connect(mi);mi.connect(hi);hi.connect(cp);cp.connect(lm);lm.connect(off.destination);
+  src.start(0,s0,dur);
+  const out=await off.startRendering(),d=out.getChannelData(0);
+  let pk=0;for(let i=0;i<d.length;i++){const a=Math.abs(d[i]);if(a>pk)pk=a}
+  if(pk>0){const k=db(M.nrm)/pk;for(let i=0;i<d.length;i++)d[i]*=k}
+  return out;
+}
+function stopPlay(){try{pl&&pl.stop()}catch(e){}pl=null}
+function playBuf(b){stopPlay();const c=ctx();c.resume&&c.resume();const s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start();pl=s}
+$('pO').onclick=()=>{if(!srcBuf){$('sinfo').textContent='Erst eine Datei laden';return}playBuf(srcBuf)};
+$('pM').onclick=async()=>{try{playBuf(await render())}catch(e){$('sinfo').textContent=e.message}};
+$('pS').onclick=stopPlay;
+function wav16(buf){
+  const d=buf.getChannelData(0),n=d.length,sr=buf.sampleRate,ab=new ArrayBuffer(44+n*2),v=new DataView(ab);
+  const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,d[i]));v.setInt16(44+i*2,x<0?x*0x8000:x*0x7FFF,true)}
+  return new Uint8Array(ab);
+}
+$('sv').onclick=async()=>{
+  try{
+    const b=await render(),bytes=wav16(b),name='sample_'+Date.now()+'.wav';
+    if(native){let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+8192));
+      $('sinfo').textContent='Gespeichert: '+AndroidMidi.saveFile(name,btoa(s))+' ('+(bytes.length/1024|0)+' KB)'}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));a.download=name;a.click();
+      $('sinfo').textContent='Gespeichert: '+name+' ('+(bytes.length/1024|0)+' KB)'}
+  }catch(e){$('sinfo').textContent='Fehler: '+e.message}
+};
+
+// ---------- Update ----------
+$('repo').value=S.repo;$('repo').onchange=e=>{S.repo=e.target.value.trim();save()};
+$('upd').onclick=async()=>{
+  const r=S.repo,m=$('um');if(!r){m.textContent='Bitte GitHub user/repo eintragen.';return}
+  try{const j=await(await fetch('https://api.github.com/repos/'+r+'/releases/latest',{cache:'no-store'})).json();
+    m.textContent=j.tag_name?'Neueste Version: '+j.tag_name+' (installiert: v'+VER+'). Neue APK laden und drüberinstallieren – Einstellungen bleiben.':'Kein Release gefunden – Repo-Name prüfen.'}
+  catch(e){m.textContent='Update-Check fehlgeschlagen: '+e.message}
+};
+$('rel').onclick=()=>{if(!S.repo)return;const u='https://github.com/'+S.repo+'/releases/latest';native?AndroidMidi.openUrl(u):window.open(u,'_blank')};
+$('reset').onclick=async()=>{try{for(const k of await caches.keys())await caches.delete(k);
+  const r=await navigator.serviceWorker?.getRegistrations();for(const x of r||[])await x.unregister()}catch(e){}location.reload()};
+
+// ---------- Start ----------
+$('ver').textContent='v'+VER+(native?' · Android-APK (native MIDI)':' · Web MIDI');
+$('vel').value=S.vel;$('velv').textContent=S.vel;$('root').value=S.root;$('sch').value=S.sch;$('bpm').value=S.bpm;
+setSkin(S.skin);setMode(S.mode);layout();refreshSel();
+if(native){AndroidMidi.openAll();setTimeout(refreshPorts,700)}
+</script></body></html>
