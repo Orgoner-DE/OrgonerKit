@@ -36,7 +36,7 @@ final class HostVC: UIViewController, WKScriptMessageHandler {
      openAll:function(){webkit.messageHandlers.h4y.postMessage({a:'open'})},
      send:function(i,c){webkit.messageHandlers.h4y.postMessage({a:'send',i:i,c:c})},
      saveFile:function(n,b){webkit.messageHandlers.h4y.postMessage({a:'save',n:n,b:b});return 'Teilen-Menü geöffnet (In Dateien sichern)'},
-     version:function(){return '4.0.0'},
+     version:function(){return '4.1.0'},
      openUrl:function(u){webkit.messageHandlers.h4y.postMessage({a:'url',u:u})}};
     """
 
@@ -46,6 +46,8 @@ final class HostVC: UIViewController, WKScriptMessageHandler {
         let cfg = WKWebViewConfiguration()
         cfg.userContentController.add(self, name: "h4y")
         cfg.userContentController.addUserScript(WKUserScript(source: HostVC.shim, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        cfg.setValue(true, forKey: "allowFileAccessFromFileURLs")
+        cfg.preferences.setValue(true, forKey: "allowFileAccessFromFileURLs")
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
         web = WKWebView(frame: view.bounds, configuration: cfg)

@@ -1,0 +1,6 @@
+Alle Samples: CC0 1.0 Universal (Public Domain).
+Quellen:
+- https://github.com/stargatedaw/stargate-sample-pack (CC0)
+- https://github.com/Gradigang-Solutions/kringel-samples (CC0)
+- https://github.com/jonsatella/ludodex-samples (CC0, abgeleitet von Karoryfer/Versilian VSCO-2-CE)
+Umgewandelt: mono, 31,25 kHz, 16 Bit, normalisiert, gekuerzt.
