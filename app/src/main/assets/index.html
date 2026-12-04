@@ -38,6 +38,7 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .tx.big{font-weight:900;letter-spacing:.04em}
 .kh{position:absolute}
 .kh .kn{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);aspect-ratio:1;border-radius:50%;box-shadow:0 calc(var(--s)*3) calc(var(--s)*5) #0007}
+.kn::after{content:'';position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(rgba(0,0,0,.16) 0 3deg,transparent 3deg 9deg);-webkit-mask:radial-gradient(circle,transparent 66%,#000 68%);mask:radial-gradient(circle,transparent 66%,#000 68%);pointer-events:none}
 .kn.red{background:radial-gradient(circle at 42% 36%,#ffb0a8 0,#f0615a 38%,#c93a35 68%,#8e1f1c 100%);border:calc(var(--s)*2) solid #7c1a17}
 .kn.blk{background:radial-gradient(circle at 40% 32%,#585a5c 0,#1f2022 60%,#0b0b0c 100%);border:calc(var(--s)*2) solid #000}
 .kn i{position:absolute;left:50%;top:9%;width:7%;height:30%;margin-left:-3.5%;background:#fff;border-radius:3px;transform-origin:50% 117%;opacity:.95}
@@ -97,7 +98,7 @@ canvas{width:100%;height:80px;background:#0c0d0e;border:1px solid var(--bd);bord
 <section class="tab on" id="tab-panel">
 <div class="turn">Handy quer halten – das Panel ist für Querformat gebaut.</div>
 <div id="vd"></div>
-<div class="sm" style="margin-top:8px;text-align:center">Regler: mit dem Finger hoch/runter ziehen · USB-Buchse antippen = MIDI verbinden · FUNC + PART&lt; = REVERSE, FUNC + PART&gt; = REVERB, FUNC + 11 = LOOP · Gewählter Part: <b id="psel"></b></div>
+<div class="sm" style="margin-top:8px;text-align:center;font-size:11px">Regler: mit dem Finger hoch/runter ziehen · USB-Buchse antippen = MIDI verbinden · FUNC + PART&lt; = REVERSE, FUNC + PART&gt; = REVERB, FUNC + 11 = LOOP · Gewählter Part: <b id="psel"></b></div>
 </section>
 
 <!-- ============ KEYS ============ -->
@@ -251,13 +252,14 @@ $('conn').onclick=connect;
 $('out').onchange=()=>setStatus(true,'Verbunden: '+$('out').selectedOptions[0].text);
 
 // ---------- Panel-Aufbau (Koordinaten aus dem Foto, Bild 1163 × 695) ----------
-const W0=1163,H0=695,vd=$('vd');
+const W0=1163,H0=655,vd=$('vd');
 function abs(cls,cx,cy,w,h,parent=vd){const e=document.createElement('div');e.className=cls;
   e.style.left=((cx-w/2)/W0*100)+'%';e.style.top=((cy-h/2)/H0*100)+'%';e.style.width=(w/W0*100)+'%';e.style.height=(h/H0*100)+'%';parent.append(e);return e}
 function rect(cls,x1,y1,x2,y2,bg){const e=abs('pnl '+cls,(x1+x2)/2,(y1+y2)/2,x2-x1,y2-y1);e.style.background=bg;return e}
-function txt(t,cx,cy,size,cls=''){const e=document.createElement('span');e.className='tx '+cls;
+function txt(t,cx,cy,size,cls='',rot=0){size*=0.8;const e=document.createElement('span');e.className='tx '+cls;if(rot)e.style.transform='translate(-50%,-50%) rotate('+rot+'deg)';
   e.style.left=(cx/W0*100)+'%';e.style.top=(cy/H0*100)+'%';e.style.fontSize='max(6.5px,calc(var(--s)*'+size+'))';e.innerHTML=t;vd.append(e);return e}
-function led(cx,cy,d,cls=''){const e=abs('led '+cls,cx,cy,d,d*W0/H0);e.style.height='auto';e.style.aspectRatio='1';return e}
+function led(cx,cy,d,cls=''){const e=abs('led '+cls,cx,cy,d,d);e.style.transform='none';return e}
+function jack(cx,cy,d){const e=abs('jack',cx,cy,d,d);const i=document.createElement('div');i.style.cssText='position:absolute;inset:30%;border-radius:50%;background:#000;box-shadow:0 0 0 calc(var(--s)*2) #444';e.append(i);return e}
 function hline(x1,x2,y){const e=abs('hl',(x1+x2)/2,y,x2-x1,0);return e}
 function hold(el,on,off){
   el.addEventListener('pointerdown',e=>{e.preventDefault();el.setPointerCapture(e.pointerId);el.classList.add('dn');on()});
@@ -270,27 +272,27 @@ rect('',13,162,281,450,'var(--iso)');          // Isolator
 rect('',283,162,694,450,'var(--mid)');            // Sample/Pitch/Amp
 rect('',706,162,1150,450,'var(--right)');         // Master
 rect('',706,250,1112,448,'var(--btn)');           // Tasten
-rect('',43,475,1118,620,'var(--steps)');          // Steps
+rect('',43,475,1118,626,'var(--steps)');          // Steps
 
 // Kopfleiste
 txt('⏻',91,32,17);
-{const p=abs('pad',91,75,46,46);p.style.borderRadius='50%'}
+{const p=abs('pad',91,78,40,40);p.style.borderRadius='50%'}
 txt('DC 9V',186,32,15);
-abs('jack',178,80,58,58*W0/H0).style.height='auto';
+jack(178,82,44);
 txt('KORG',97,133,44,'big');
 txt('volca sample2',290,125,31,'big').style.color='var(--brand)';
 txt('DIGITAL SAMPLE SEQUENCER',296,148,15).style.color='var(--brand)';
 txt('USB',680,32,15);
-const usb=abs('',680,80,60,50);usb.style.cursor='pointer';usb.style.pointerEvents='auto';
-{const port=abs('',680,80,52,24);port.style.background='#0a0a0a';port.style.border='calc(var(--s)*3) solid #666';port.style.borderRadius='6px'}
+const usb=abs('abs',680,82,64,54);usb.style.cursor='pointer';usb.style.pointerEvents='auto';
+{const port=abs('abs',680,82,52,24);port.style.background='#0a0a0a';port.style.border='calc(var(--s)*3) solid #666';port.style.borderRadius='6px'}
 usb.addEventListener('pointerdown',e=>{e.preventDefault();connect()});
-usbLed=led(680,112,13,'green');
+usbLed=led(680,114,12,'green');
 txt('MIDI IN',791,32,15);
-abs('jack',791,102,104,104*W0/H0).style.height='auto';
+jack(791,92,64);
 txt('IN – SYNC – OUT',947,32,15);
-abs('jack',897,76,50,50*W0/H0).style.height='auto';abs('jack',969,76,50,50*W0/H0).style.height='auto';
+jack(897,82,38);jack(969,82,38);
 txt('PHONES',1041,32,12);
-abs('jack',1041,76,50,50*W0/H0).style.height='auto';
+jack(1041,82,38);
 
 // Knöpfe
 function knob(cx,cy,d,cc,o){
@@ -323,7 +325,7 @@ const cx=[330,436,541,647];
 ['SAMPLE','START POINT','LENGTH','HI CUT'].forEach((t,i)=>txt(t,cx[i],180,17));
 ['SPEED','EG INT','ATTACK','DECAY'].forEach((t,i)=>txt(t,cx[i],263,17));
 ['LEVEL','PAN','ATTACK','DECAY'].forEach((t,i)=>txt(t,cx[i],344,17));
-txt('SAMPLE',488,229,17);txt('PITCH',488,312,17);txt('AMP',488,394,17);
+txt('SAMPLE',296,218,15,'',-90);txt('PITCH',296,300,15,'',-90);txt('AMP',296,381,15,'',-90);
 txt('STEP PROGRAMMABLE PARAMETERS',488,431,16);
 knobs.smp=knob(cx[0],218,42,null,{blk:true,min:0,max:199,onSet:n=>{vals[S.part+':smp']=n;if(!multi())return;sendCC(3,n>>7);sendCC(35,n&127)}});
 const defs=[[40,cx[1],218],[41,cx[2],218],[42,cx[3],218],[43,cx[0],300],[44,cx[1],300],[45,cx[2],300],[46,cx[3],300],[7,cx[0],381],[10,cx[1],381],[47,cx[2],381],[48,cx[3],381]];
@@ -357,17 +359,17 @@ for(let i=1;i<=16;i++){
   const x=86+66*(i-1);
   const sh=abs('sh',x,530,66,100);
   const cap=document.createElement('div');cap.className='cap';cap.innerHTML='<span style="font-size:max(6.5px,calc(var(--s)*15))">M<br>'+i+'</span>';sh.append(cap);
-  stepLed[i]=led(x,497,10);
-  lowLed[i]=led(x,607,10);
-  if(i<=8)txt(i,x,592,15);
+  stepLed[i]=led(x,497,9);
+  lowLed[i]=led(x,613,9);
+  if(i<=8)txt(i,x,593,15);
   if(i<=10)hold(sh,()=>{S.part=i;save();noteOn(i,pnote(i));refreshSel()},()=>noteOff(i,pnote(i)));
   else if(i===11)hold(sh,()=>{},()=>{if(func)tgl(68,'LOOP')});
 }
-txt(9,614,592,15);txt('ALT',647,592,13);txt(10,680,592,15);hline(628,640,592);hline(656,668,592);
-txt('PART',385,580,15);hline(62,360,580);hline(410,600,580);
-txt('LOOP',746,586,13);txt('ON/OFF',746,599,12);
-txt('MOTION SEQ',846,580,12);txt('ON/OFF',813,597,12);txt('CLEAR',879,597,12);
-txt('ACT.STEP',945,592,12);txt('CLEAR',1010,586,12);txt('PART',1010,599,12);txt('ALL',1076,592,13);
+txt(9,614,593,15);txt('ALT',647,593,13);txt(10,680,593,15);hline(627,634,593);hline(660,667,593);
+txt('PART',385,580,15);hline(62,358,580);hline(412,600,580);
+txt('LOOP',746,587,13);txt('ON/OFF',746,600,12);
+txt('MOTION SEQ',846,583,12);txt('ON/OFF',813,598,12);txt('CLEAR',879,598,12);
+txt('ACT.STEP',945,593,12);txt('CLEAR',1010,587,12);txt('PART',1010,600,12);txt('ALL',1076,593,13);
 
 function layout(){
   const m=document.querySelector('main'),aw=Math.max(200,m.clientWidth-20),ah=Math.max(150,window.innerHeight-28);
