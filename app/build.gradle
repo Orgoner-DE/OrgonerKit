@@ -11,8 +11,8 @@ android {
         applicationId 'de.h4y.midikorg'
         minSdk 24
         targetSdk 34
-        versionCode 6
-        versionName '4.0.0'
+        versionCode 7
+        versionName '4.1.0'
     }
 
     // Fester Schlüssel: Updates lassen sich immer über die alte Version installieren (Daten bleiben)

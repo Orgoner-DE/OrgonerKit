@@ -66,6 +66,17 @@ input[type=range]{width:100%;accent-color:var(--ac)}
 .kbw{overflow-x:auto}.kb{display:flex;height:110px;width:max-content}
 .k{width:54px;margin-right:4px;border:2px solid #cfcac0;border-radius:8px;color:#cfcac0;font-size:11px;font-weight:700;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;touch-action:none}
 .k.b{border-color:var(--ac);color:var(--ac)}.k.dn{background:#cfcac0;color:#000}.k.b.dn{background:var(--ac);color:#000}.k.off{opacity:.35}
+
+.bk{display:grid;grid-template-columns:minmax(260px,1fr) minmax(260px,1fr);gap:10px}
+@media(max-width:700px){.bk{grid-template-columns:1fr}}
+.bl{max-height:calc(100vh - 150px);overflow:auto}
+.bkh{display:flex;justify-content:space-between;align-items:center;padding:9px 10px;border:1.5px solid var(--bd);border-radius:8px;margin-top:6px;background:#16181a;font-weight:700}
+.bkh.on{border-color:var(--ac);color:var(--ac)}
+.sr{display:flex;align-items:center;gap:6px;padding:6px 4px;border-bottom:1px solid #26292c}
+.sr .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr small{color:var(--mut)}
+.sr button{padding:6px 9px;font-size:13px}
+.sr button.f{color:var(--mut)}.sr button.f.on{color:#ffd23a;background:none;border-color:#ffd23a}
 canvas{width:100%;height:80px;background:#0c0d0e;border:1px solid var(--bd);border-radius:8px}
 .sl{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px}
 #log{font:11px monospace;height:140px;overflow:auto;color:#9fd;white-space:pre-wrap}
@@ -74,6 +85,7 @@ canvas{width:100%;height:80px;background:#0c0d0e;border:1px solid var(--bd);bord
 <aside id="rail">
  <button data-t="panel" class="on"><b>▦</b>PANEL</button>
  <button data-t="keys"><b>♪</b>KEYS</button>
+ <button data-t="bank"><b>▤</b>BÄNKE</button>
  <button data-t="sample"><b>∿</b>SAMPLE</button>
  <button data-t="ctl"><b>⌗</b>CONTROL</button>
  <button data-t="sys"><b>⚙</b>SYSTEM</button>
@@ -95,6 +107,19 @@ canvas{width:100%;height:80px;background:#0c0d0e;border:1px solid var(--bd);bord
 <div class="card" style="grid-column:1/-1"><span class="t">Tastatur</span><span class="sm" id="khint"></span>
 <div class="row"><button id="kbm" class="fix">−12</button><span id="kbl" style="text-align:center"></span><button id="kbp" class="fix">+12</button></div>
 <div class="kbw"><div class="kb" id="kb"></div></div></div>
+</div></section>
+
+<!-- ============ BÄNKE (Sample-Browser) ============ -->
+<section class="tab" id="tab-bank"><div class="bk">
+<div class="card"><span class="t">Sample-Browser <span id="bcnt" class="sm"></span></span>
+<div class="row"><select id="bcat"></select><input id="bq" type="text" placeholder="Suchen…" style="-webkit-user-select:text;user-select:text"></div>
+<div class="row"><button id="bfav" class="fix">★ Favoriten</button><button id="bstop" class="pk fix">■</button><span class="sm" id="bmsg"></span></div>
+<div class="bl" id="blist"></div></div>
+<div class="card"><span class="t">Auswahl für den volca <span id="scnt" class="sm"></span></span>
+<span class="sm">Reihenfolge = volca-Slot 000, 001 … Als ZIP speichern und mit Korg Librarian (USB) oder AudioPocket auf den volca übertragen. Direkte Übertragung per MIDI ist noch nicht möglich.</span>
+<div class="bl" id="slist"></div>
+<div class="row"><button id="szip" class="on">Auswahl als ZIP speichern</button><button id="sclr" class="pk fix">Leeren</button></div>
+<span class="sm" id="smsg"></span></div>
 </div></section>
 
 <!-- ============ SAMPLE ============ -->
@@ -157,7 +182,7 @@ canvas{width:100%;height:80px;background:#0c0d0e;border:1px solid var(--bd);bord
 
 <script>
 // ===== Korg volca sample(2): Panel 1:1 nach Foto, MIDI nach Implementation Chart v1.00 =====
-const VER='4.0.0';
+const VER='4.1.0';
 const $=i=>document.getElementById(i);
 const NN=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 let S={mode:'multi',part:1,sch:1,vel:110,root:60,kb:48,bpm:120,repo:'',ctl:'off',learn:{},skin:'light',zoom:1};
@@ -526,6 +551,108 @@ $('upd').onclick=async()=>{
 $('rel').onclick=()=>{if(!S.repo)return;const u='https://github.com/'+S.repo+'/releases/latest';native?AndroidMidi.openUrl(u):window.open(u,'_blank')};
 $('reset').onclick=async()=>{try{for(const k of await caches.keys())await caches.delete(k);
   const r=await navigator.serviceWorker?.getRegistrations();for(const x of r||[])await x.unregister()}catch(e){}location.reload()};
+
+
+// ---------- Sample-Browser ----------
+let MAN=null,openBank=null,fav=new Set(S.fav||[]),sel=S.sel||[],bpl=null;
+const bsave=()=>{S.fav=[...fav];S.sel=sel;save()};
+function b64buf(s){const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a.buffer}
+function getBin(p){
+  if(native&&AndroidMidi.readAsset){const s=AndroidMidi.readAsset(p);return s?Promise.resolve(b64buf(s)):Promise.reject(new Error('Datei fehlt: '+p))}
+  return new Promise((ok,no)=>{const x=new XMLHttpRequest();x.open('GET',p);x.responseType='arraybuffer';
+    x.onload=()=>(x.status===200||x.status===0)&&x.response&&x.response.byteLength?ok(x.response):no(new Error('Nicht gefunden: '+p));x.onerror=()=>no(new Error('Nicht ladbar: '+p));x.send()});
+}
+const sp=(b,s)=>'banks/'+b.dir+'/'+s.file;
+const allS=()=>{const r=[];MAN.banks.forEach(b=>b.samples.forEach(s=>r.push({b,s,p:sp(b,s)})));return r};
+async function loadMan(){
+  try{const buf=await getBin('banks/manifest.json');MAN=JSON.parse(new TextDecoder().decode(buf))}
+  catch(e){$('bmsg').textContent='Bänke nicht gefunden (nur in der App enthalten).';return}
+  $('bcnt').textContent=MAN.count+' Samples · '+MAN.banks.length+' Bänke · CC0';
+  const cats=[...new Set(MAN.banks.map(b=>b.cat))];
+  $('bcat').innerHTML='<option value="">Alle Kategorien</option>'+cats.map(c=>'<option value="'+c+'">'+c.replace(/_/g,' ')+'</option>').join('');
+  drawBanks();drawSel();
+}
+function rowHtml(x,inSel,i){
+  const f=fav.has(x.p);
+  return '<div class="sr"><button data-a="play" data-p="'+x.p+'">▶</button><span class="n">'+(inSel?(String(i).padStart(3,'0')+' '):'')+x.s.name+' <small>'+x.s.sec+'s'+(x.s.bpm?' · '+x.s.bpm+' BPM':'')+'</small></span>'
+   +(inSel?'<button data-a="up" data-i="'+i+'">↑</button><button data-a="rm" data-i="'+i+'">✕</button><button data-a="part" data-i="'+i+'" title="Slot als Sample-Nr. an den gewählten Part senden">→P</button>'
+   :'<button class="f'+(f?' on':'')+'" data-a="fav" data-p="'+x.p+'">★</button><button data-a="add" data-p="'+x.p+'">＋</button><button data-a="studio" data-p="'+x.p+'">∿</button>')+'</div>';
+}
+function drawBanks(){
+  if(!MAN)return;const c=$('bcat').value,q=$('bq').value.trim().toLowerCase(),fo=$('bfav').classList.contains('on');
+  let h='';
+  MAN.banks.forEach(b=>{
+    if(c&&b.cat!==c)return;
+    let ss=b.samples.map(s=>({b,s,p:sp(b,s)}));
+    if(q)ss=ss.filter(x=>(x.s.name+' '+b.name).toLowerCase().includes(q));
+    if(fo)ss=ss.filter(x=>fav.has(x.p));
+    if(!ss.length)return;
+    const op=openBank===b.id||q||fo;
+    h+='<div class="bkh'+(op?' on':'')+'" data-bk="'+b.id+'"><span>'+b.id+' · '+b.name+'</span><span class="sm">'+ss.length+(op?' ▾':' ▸')+'</span></div>';
+    if(op)h+=ss.map(x=>rowHtml(x,false)).join('');
+  });
+  $('blist').innerHTML=h||'<div class="sm">Nichts gefunden.</div>';
+}
+function drawSel(){
+  if(!MAN)return;const by={};allS().forEach(x=>by[x.p]=x);
+  sel=sel.filter(p=>by[p]);
+  $('scnt').textContent='('+sel.length+' / 200)';
+  $('slist').innerHTML=sel.length?sel.map((p,i)=>rowHtml(by[p],true,i)).join(''):'<div class="sm">Noch leer – mit ＋ Samples hinzufügen.</div>';
+}
+async function playPath(p){
+  try{const c=ctx();c.resume&&c.resume();const b=await c.decodeAudioData((await getBin(p)).slice(0));
+    try{bpl&&bpl.stop()}catch(e){};const s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start();bpl=s}
+  catch(e){$('bmsg').textContent=e.message}
+}
+async function toStudio(p){
+  try{const c=ctx();srcBuf=await c.decodeAudioData((await getBin(p)).slice(0));
+    $('finfo').textContent=p.split('/').pop()+' · '+srcBuf.duration.toFixed(2)+' s (aus Bank)';draw();
+    document.querySelector('#rail>button[data-t=sample]').click()}
+  catch(e){$('bmsg').textContent=e.message}
+}
+function onBk(e){
+  const t=e.target.closest('[data-a],[data-bk]');if(!t)return;
+  if(t.dataset.bk){openBank=openBank===t.dataset.bk?null:t.dataset.bk;drawBanks();return}
+  const a=t.dataset.a,p=t.dataset.p,i=+t.dataset.i;
+  if(a==='play')playPath(p);
+  else if(a==='fav'){fav.has(p)?fav.delete(p):fav.add(p);bsave();drawBanks()}
+  else if(a==='add'){if(sel.length>=200){$('smsg').textContent='Der volca hat nur 200 Slots.';return}if(!sel.includes(p))sel.push(p);bsave();drawSel()}
+  else if(a==='studio')toStudio(p);
+  else if(a==='rm'){sel.splice(i,1);bsave();drawSel()}
+  else if(a==='up'&&i>0){[sel[i-1],sel[i]]=[sel[i],sel[i-1]];bsave();drawSel()}
+  else if(a==='part'){knobs.smp.set(i);sendCC(3,i>>7);sendCC(35,i&127);vals[S.part+':smp']=i;disp('S'+String(i).padStart(3,'0'));$('smsg').textContent='Part '+S.part+' ← Sample-Nr. '+i+' gesendet (nur sinnvoll, wenn dieser Slot am volca belegt ist).'}
+}
+$('blist').addEventListener('click',onBk);$('slist').addEventListener('click',onBk);
+$('bcat').onchange=drawBanks;$('bq').oninput=drawBanks;
+$('bfav').onclick=()=>{$('bfav').classList.toggle('on');drawBanks()};
+$('bstop').onclick=()=>{try{bpl&&bpl.stop()}catch(e){}};
+$('sclr').onclick=()=>{sel=[];bsave();drawSel()};
+// ZIP (ohne Kompression)
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+function zip(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  files.forEach(f=>{const n=enc.encode(f.name),d=f.data,c=crc32(d);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,n.length,true);
+    parts.push(new Uint8Array(h.buffer),n,d);
+    const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x0800,true);e.setUint32(16,c,true);e.setUint32(20,d.length,true);e.setUint32(24,d.length,true);e.setUint16(28,n.length,true);e.setUint32(42,off,true);
+    cen.push(new Uint8Array(e.buffer),n);off+=30+n.length+d.length});
+  const cl=cen.reduce((a,x)=>a+x.length,0),z=new DataView(new ArrayBuffer(22));
+  z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cl,true);z.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(z.buffer)],{type:'application/zip'});
+}
+$('szip').onclick=async()=>{
+  if(!sel.length){$('smsg').textContent='Auswahl ist leer.';return}
+  try{
+    const files=[];
+    for(let i=0;i<sel.length;i++){const d=new Uint8Array(await getBin(sel[i]));files.push({name:String(i).padStart(3,'0')+'_'+sel[i].split('/').pop().replace(/^\d+_/,''),data:d})}
+    const blob=zip(files),name='volca_auswahl_'+Date.now()+'.zip';
+    if(native){const u=new Uint8Array(await blob.arrayBuffer());let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));
+      $('smsg').textContent='Gespeichert: '+AndroidMidi.saveFile(name,btoa(s))+' ('+(u.length/1024|0)+' KB, '+files.length+' Samples)'}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();$('smsg').textContent='ZIP gespeichert: '+name}
+  }catch(e){$('smsg').textContent='Fehler: '+e.message}
+};
+loadMan();
 
 // ---------- Start ----------
 $('ver').textContent='v'+VER+(native?' · Android-APK (native MIDI)':' · Web MIDI');

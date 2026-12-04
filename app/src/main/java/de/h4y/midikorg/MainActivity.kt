@@ -111,7 +111,7 @@ class MainActivity : Activity() {
                 if (Build.VERSION.SDK_INT >= 29) {
                     val v = ContentValues()
                     v.put(MediaStore.Downloads.DISPLAY_NAME, name)
-                    v.put(MediaStore.Downloads.MIME_TYPE, "audio/wav")
+                    v.put(MediaStore.Downloads.MIME_TYPE, if (name.endsWith(".zip")) "application/zip" else "audio/wav")
                     v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
                     val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)
                     if (uri == null) "FEHLER" else {
@@ -128,7 +128,15 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun version(): String = "4.0.0"
+        fun version(): String = "4.1.0"
+
+        @JavascriptInterface
+        fun readAsset(path: String): String {
+            return try {
+                if (path.contains("..")) "" else
+                Base64.encodeToString(assets.open(path).use { it.readBytes() }, Base64.NO_WRAP)
+            } catch (e: Exception) { "" }
+        }
 
         @JavascriptInterface
         fun openUrl(u: String) {
