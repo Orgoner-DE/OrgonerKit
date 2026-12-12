@@ -448,7 +448,7 @@ public class MainActivity extends Activity {
         setStatus("BEREIT");
     }
 
-    /** Setzt in allen xray-YAML-Dateien http.proxy auf die DNS-Brücke (oder leert ihn). */
+    /** Setzt in den xray-YAML-Dateien Client.proxy (1.9.x) bzw. http.proxy (ältere) auf die DNS-Brücke (oder leert ihn). */
     private void patchProxy() {
         boolean on = bridgeBox == null || bridgeBox.isChecked();
         String val = on ? "http://127.0.0.1:" + BRIDGE_PORT : "";
@@ -464,7 +464,7 @@ public class MainActivity extends Activity {
                     String tr = ln.trim();
                     if (tr.startsWith("#") || tr.isEmpty()) continue;
                     boolean top = !Character.isWhitespace(ln.charAt(0));
-                    if (top) { inHttp = tr.startsWith("http:"); continue; }
+                    if (top) { inHttp = tr.startsWith("http:") || tr.startsWith("Client:"); continue; }
                     if (inHttp && tr.startsWith("proxy:")) {
                         String indent = ln.substring(0, ln.indexOf("proxy:"));
                         String nl = indent + "proxy: \"" + val + "\"";

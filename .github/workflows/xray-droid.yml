@@ -50,7 +50,8 @@ jobs:
             mkdir -p /w && cd /w
             GLIBC_TUNABLES=glibc.pthread.rseq=0 /out/jni/libld.so --library-path /t /out/jni/libxray.so version 2>&1 | tail -15
             ls -la /w
-            for f in /w/*.yaml; do echo "=== $f"; cat "$f"; done
+            X="/out/jni/libld.so --library-path /t /out/jni/libxray.so"
+            for c in "--help" "webscan --help" "servicescan --help"; do echo "=== xray $c"; $X $c 2>&1 | head -60; done
           '
       - uses: actions/upload-artifact@v4
         with:
