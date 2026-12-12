@@ -4,3 +4,4 @@ app/build/
 local.properties
 app/src/main/jniLibs/
 app/src/main/assets/xray_version.txt
+app/src/main/assets/glibc_map.txt

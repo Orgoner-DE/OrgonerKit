@@ -10,6 +10,7 @@ https://github.com/chaitin/xray · 2HARD4YOU · Mittelthüringen 777
 - **Service-Scan** `host:port` (`servicescan`)
 - Optional eigene Plugin-Auswahl (`--plugins xss,sqldet,…`)
 - HTML-Berichte in der App ansehen, nach `Download/XrayDroid` exportieren, löschen
+- **Läuft ohne Root**: offizielles glibc-Binary + mitgelieferter glibc-Loader (Debian bullseye, glibc 2.31)
 - **DNS-Brücke**: lokaler Proxy, über den Android die Hostnamen auflöst (das Linux-Binary findet auf Android keine `/etc/resolv.conf`)
 - **Update-Funktion**: Button + automatische Prüfung (alle 12 h) gegen die Releases `xray-droid-*` dieses Repos, Download & Installation direkt aus der App; fester Signaturschlüssel → Einstellungen und Berichte bleiben erhalten
 - Bildschirm bleibt während des Scans an (Wakelock)

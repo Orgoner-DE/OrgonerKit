@@ -336,8 +336,46 @@ public class MainActivity extends Activity {
         return d;
     }
 
+    private File loader() { return new File(getApplicationInfo().nativeLibraryDir, "libld.so"); }
+
+    private volatile File glibcDir;
+
+    /**
+     * xray ist gegen glibc gelinkt. Die Bibliotheken liegen als lib*.so im APK;
+     * hier bekommen sie per Symlink ihre echten Namen (libc.so.6 …) für den Loader.
+     */
+    private synchronized File glibcDir() {
+        if (glibcDir != null) return glibcDir;
+        File d = new File(getFilesDir(), "glibc");
+        File[] old = d.listFiles();
+        if (old != null) for (File f : old) f.delete();
+        d.mkdirs();
+        String nat = getApplicationInfo().nativeLibraryDir;
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(getAssets().open("glibc_map.txt"), StandardCharsets.UTF_8))) {
+            String l;
+            while ((l = br.readLine()) != null) {
+                String[] p = l.trim().split("\\s+");
+                if (p.length != 2) continue;
+                try {
+                    android.system.Os.symlink(nat + "/" + p[0], new File(d, p[1]).getAbsolutePath());
+                } catch (Exception e) {
+                    log("[!] symlink " + p[1] + ": " + e.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            log("[!] glibc_map: " + e.getMessage());
+        }
+        glibcDir = d;
+        return d;
+    }
+
     private ProcessBuilder pb(List<String> args) {
         List<String> cmd = new ArrayList<>();
+        if (loader().exists()) {
+            cmd.add(loader().getAbsolutePath());
+            cmd.add("--library-path");
+            cmd.add(glibcDir().getAbsolutePath());
+        }
         cmd.add(bin().getAbsolutePath());
         cmd.addAll(args);
         ProcessBuilder p = new ProcessBuilder(cmd);
@@ -349,6 +387,8 @@ public class MainActivity extends Activity {
         env.put("TMPDIR", tmp.getAbsolutePath());
         env.put("HOME", work().getAbsolutePath());
         env.put("NO_COLOR", "1");
+        // rseq-Registrierung aus: wird vom Android-Seccomp-Filter nicht überall erlaubt
+        env.put("GLIBC_TUNABLES", "glibc.pthread.rseq=0");
         return p;
     }
 

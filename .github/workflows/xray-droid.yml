@@ -6,10 +6,69 @@ on:
 permissions:
   contents: write
 jobs:
-  build:
+  native:
+    # echtes ARM64: xray + glibc-Loader zusammenstellen und Start testen
+    runs-on: ubuntu-24.04-arm
+    container: debian:bullseye
+    steps:
+      - name: Werkzeuge
+        run: apt-get update -qq && apt-get install -y -qq curl unzip file binutils jq ca-certificates >/dev/null
+      - name: xray linux_arm64 laden (nur echte xray-Releases, kein xpoc/xapp)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/chaitin/xray/releases?per_page=60" > rel.json
+          TAG=$(jq -r '[.[] | select(.draft==false and .prerelease==false and (.tag_name|test("^[0-9]")))] | sort_by(.published_at) | reverse | .[0].tag_name' rel.json)
+          URL=$(jq -r --arg t "$TAG" '.[] | select(.tag_name==$t) | .assets[] | select(.name|test("linux_arm64")) | .browser_download_url' rel.json | head -1)
+          echo "xray $TAG  $URL"
+          test -n "$URL"
+          mkdir -p /tmp/xr && cd /tmp/xr
+          curl -fsSL -o x.zip "$URL" && unzip -o x.zip
+          BIN=$(find . -type f -name 'xray*' ! -name '*.zip' | head -1)
+          file "$BIN"
+          echo "glibc benötigt bis: $(objdump -T "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)  (bullseye hat 2.31)"
+          mkdir -p /out/jni /out/assets /out/t
+          cp "$BIN" /out/jni/libxray.so
+          cp -L /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 /out/jni/libld.so
+          : > /out/assets/glibc_map.txt
+          for p in $(ldd "$BIN" | grep -o '/[^ ]*\.so[^ ]*' | grep -v ld-linux); do
+            so=$(basename "$p")
+            jn="libg_$(echo "$so" | tr '.-' '__').so"
+            cp -L "$p" "/out/jni/$jn"
+            echo "$jn $so" >> /out/assets/glibc_map.txt
+            ln -sf "/out/jni/$jn" "/out/t/$so"
+          done
+          cat /out/assets/glibc_map.txt
+          echo "$TAG" > /out/assets/xray_version.txt
+          ls -la /out/jni
+      - name: Starttest über mitgelieferten Loader
+        run: |
+          cd /tmp && mkdir -p xt && cd xt
+          GLIBC_TUNABLES=glibc.pthread.rseq=0 /out/jni/libld.so --library-path /out/t /out/jni/libxray.so version 2>&1 | tail -15
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native
+          path: /out
+
+  apk:
+    needs: native
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: native
+          path: native
+      - name: Native Teile einsetzen
+        run: |
+          set -e
+          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/assets
+          cp native/jni/* app/src/main/jniLibs/arm64-v8a/
+          cp native/assets/* app/src/main/assets/
+          ls -la app/src/main/jniLibs/arm64-v8a app/src/main/assets
+          echo "XRAY_TAG=$(cat native/assets/xray_version.txt)" >> $GITHUB_ENV
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -17,33 +76,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
-      - name: xray linux_arm64 aus chaitin/xray laden
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          # nur echte xray-Releases (Tag beginnt mit Ziffer, z. B. 1.9.11) – nicht xpoc/xapp/EvilPot
-          TAG=$(gh release list -R chaitin/xray -L 60 --exclude-drafts --exclude-pre-releases --json tagName,publishedAt \
-                -q '[.[] | select(.tagName|test("^[0-9]"))] | sort_by(.publishedAt) | reverse | .[0].tagName')
-          test -n "$TAG"
-          echo "xray $TAG"
-          mkdir -p /tmp/xr && cd /tmp/xr
-          gh release download "$TAG" -R chaitin/xray -p '*linux_arm64*'
-          ls -la
-          for f in *; do
-            case "$f" in
-              *.zip) unzip -o "$f" ;;
-              *.tar.gz|*.tgz) tar xzf "$f" ;;
-            esac
-          done
-          BIN=$(find . -type f -name 'xray*' -exec file {} \; | grep -E 'ELF 64-bit.*aarch64' | head -1 | cut -d: -f1)
-          test -n "$BIN"
-          file "$BIN"
-          if file "$BIN" | grep -q 'interpreter /lib/ld-linux'; then echo "::warning::xray-Binary ist glibc-dynamisch gelinkt"; fi
-          mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a" "$GITHUB_WORKSPACE/app/src/main/assets"
-          cp "$BIN" "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libxray.so"
-          echo "$TAG" > "$GITHUB_WORKSPACE/app/src/main/assets/xray_version.txt"
-          echo "XRAY_TAG=$TAG" >> $GITHUB_ENV
       - run: gradle assembleRelease --no-daemon
       - name: APK + ZIP packen
         run: |
@@ -51,13 +83,12 @@ jobs:
           N=${{ github.run_number }}
           mkdir -p out/XrayDroid
           cp app/build/outputs/apk/release/app-release.apk out/XrayDroid/XrayDroid-1.0.$N.apk
-          cp README.md out/XrayDroid/
-          cp NOTICE-xray.md out/XrayDroid/
-          echo "xray: $XRAY_TAG" > out/XrayDroid/VERSION.txt
+          cp README.md NOTICE-xray.md out/XrayDroid/
+          echo "xray: $XRAY_TAG (linux_arm64, glibc-Loader mitgeliefert)" > out/XrayDroid/VERSION.txt
           echo "App:  1.0.$N (Code $((100+N)))" >> out/XrayDroid/VERSION.txt
+          unzip -l out/XrayDroid/XrayDroid-1.0.$N.apk | grep -E 'lib/arm64' || true
           cd out && zip -r XrayDroid-1.0.$N.zip XrayDroid
           cp XrayDroid/XrayDroid-1.0.$N.apk XrayDroid.apk
-          ls -la
       - uses: actions/upload-artifact@v4
         with:
           name: XrayDroid-1.0.${{ github.run_number }}
@@ -67,7 +98,8 @@ jobs:
           tag_name: xray-droid-${{ github.run_number }}
           name: XRAY DROID 1.0.${{ github.run_number }} (xray ${{ env.XRAY_TAG }})
           body: |
-            2H4Y // XRAY DROID – Android-Oberfläche für chaitin/xray (https://github.com/chaitin/xray), Binary ${{ env.XRAY_TAG }} linux_arm64.
+            2H4Y // XRAY DROID – Android-Oberfläche für chaitin/xray (https://github.com/chaitin/xray), Binary ${{ env.XRAY_TAG }} linux_arm64 mit mitgeliefertem glibc-Loader.
+            Download: **XrayDroid-1.0.${{ github.run_number }}.zip** (APK + Hinweise) oder direkt **XrayDroid.apk**.
             Nur für Ziele nutzen, für die eine Testerlaubnis vorliegt.
           files: |
             out/XrayDroid.apk
