@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
 
         target = field("Ziel: https://example.local  ·  bei Service: host:port", prefs.getString("target", ""));
         root.addView(target);
-        plugins = field("Plugins (optional): z. B. xss,sqldet,dirscan", prefs.getString("plugins", ""));
+        plugins = field("Plugins (optional): xss,sqldet,dirscan · Service: Modul z. B. tomcat", prefs.getString("plugins", ""));
         root.addView(plugins);
 
         mode.setSelection(Math.min(prefs.getInt("mode", 0), MODES.length - 1));
@@ -218,8 +218,6 @@ public class MainActivity extends Activity {
             @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
                 target.setEnabled(pos != 2);
                 target.setAlpha(pos == 2 ? 0.4f : 1f);
-                plugins.setEnabled(pos != 3);
-                plugins.setAlpha(pos == 3 ? 0.4f : 1f);
             }
             @Override public void onNothingSelected(AdapterView<?> p) {}
         });
@@ -555,6 +553,7 @@ public class MainActivity extends Activity {
                         String ip = InetAddress.getByName(host).getHostAddress();
                         log("[*] " + host + " → " + ip);
                         a.add("servicescan");
+                        if (!pl.isEmpty()) { a.add("--module"); a.add(pl); }
                         a.add("--target");
                         a.add(ip + ":" + port);
                     }

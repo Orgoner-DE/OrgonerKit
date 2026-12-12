@@ -54,10 +54,6 @@ jobs:
             cp /x/tag.txt /out/assets/xray_version.txt
             cat /out/assets/glibc_map.txt
             ls -la /out/jni
-            echo "--- Starttest (Loader aus dem Paket) ---"
-            mkdir -p /w && cd /w
-            GLIBC_TUNABLES=glibc.pthread.rseq=0 /out/jni/libld.so --library-path /t /out/jni/libxray.so version 2>&1 | tail -15
-            ls -la /w
             L="/out/jni/libld.so --library-path /t /out/jni/libxray.so"
             echo "### 1. Lauf (erzeugt Config im Arbeitsordner)"
             mkdir -p /b/w && cd /b/w && $L version 2>&1 | tail -2

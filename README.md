@@ -7,10 +7,10 @@ https://github.com/chaitin/xray · 2HARD4YOU · Mittelthüringen 777
 - **Web-Scan mit Crawler** (`webscan --basic-crawler`)
 - **Web-Scan einzelne URL** (`webscan --url`)
 - **Passiv-Proxy** auf `127.0.0.1:7777` (`webscan --listen`), CA-Zertifikat für HTTPS exportierbar
-- **Service-Scan** `host:port` (`servicescan`)
+- **Service-Scan** `host:port` (`servicescan`, Modul über das zweite Feld, z. B. `tomcat`; xray-Standard: `weblogic`)
 - Optional eigene Plugin-Auswahl (`--plugins xss,sqldet,…`)
 - HTML-Berichte in der App ansehen, nach `Download/XrayDroid` exportieren, löschen
-- **Läuft ohne Root**: offizielles glibc-Binary + mitgelieferter glibc-Loader (Debian bullseye, glibc 2.31)
+- **Läuft ohne Root**: offizielles glibc-Binary + mitgelieferter glibc-Loader (Debian bullseye, glibc 2.31); einzige Änderung am Binary: Config-Suche `/proc/self/exe` → `/proc/self/cwd`, damit `xray.yaml` im beschreibbaren App-Ordner liegen darf
 - **DNS-Brücke**: lokaler Proxy, über den Android die Hostnamen auflöst (das Linux-Binary findet auf Android keine `/etc/resolv.conf`)
 - **Update-Funktion**: Button + automatische Prüfung (alle 12 h) gegen die Releases `xray-droid-*` dieses Repos, Download & Installation direkt aus der App; fester Signaturschlüssel → Einstellungen und Berichte bleiben erhalten
 - Bildschirm bleibt während des Scans an (Wakelock)
