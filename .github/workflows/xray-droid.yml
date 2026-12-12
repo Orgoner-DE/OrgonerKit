@@ -50,15 +50,15 @@ jobs:
             mkdir -p /w && cd /w
             GLIBC_TUNABLES=glibc.pthread.rseq=0 /out/jni/libld.so --library-path /t /out/jni/libxray.so version 2>&1 | tail -15
             ls -la /w
-            echo "### A: direkt, 2x im selben Ordner"
-            mkdir -p /a && cd /a && /out/jni/libxray.so version 2>&1 | tail -2; /out/jni/libxray.so version 2>&1 | tail -3; ls /a
-            echo "### B: Loader, Config neben dem Programm?"
-            mkdir -p /b && cd /b && L="/out/jni/libld.so --library-path /t /out/jni/libxray.so"
-            $L version 2>&1 | tail -2; ls /b /out/jni | head; $L version 2>&1 | tail -3
-            echo "### C: Loader + --config"
-            $L --config /b/xray.yaml version 2>&1 | tail -3
-            $L --config /b/xray.yaml webscan --help 2>&1 | grep -v "^ *$" | head -70
-            $L --config /b/xray.yaml servicescan --help 2>&1 | grep -v "^ *$" | head -40
+            mkdir -p /b && cd /b && L="/out/jni/libld.so --library-path /t"
+            $L /out/jni/libxray.so version >/dev/null 2>&1 || true
+            echo "### D: Programm als Symlink in Config-Ordner, cwd woanders"
+            mkdir -p /d /e && cp /b/*.yaml /d/ && ln -sf /out/jni/libxray.so /d/xray && cd /e
+            $L /d/xray version 2>&1 | tail -3
+            echo "### E: Hilfe"
+            $L /d/xray webscan --help 2>&1 | grep -v "^ *$" | tail -60
+            $L /d/xray servicescan --help 2>&1 | grep -v "^ *$" | tail -30
+            ls /e
           '
       - uses: actions/upload-artifact@v4
         with:
