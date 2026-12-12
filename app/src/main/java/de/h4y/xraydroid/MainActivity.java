@@ -377,6 +377,12 @@ public class MainActivity extends Activity {
             cmd.add(glibcDir().getAbsolutePath());
         }
         cmd.add(bin().getAbsolutePath());
+        // xray sucht die Konfiguration sonst neben dem Programm (= Loader, schreibgeschützt)
+        File cfg = new File(work(), "xray.yaml");
+        if (cfg.exists()) {
+            cmd.add("--config");
+            cmd.add(cfg.getAbsolutePath());
+        }
         cmd.addAll(args);
         ProcessBuilder p = new ProcessBuilder(cmd);
         p.directory(work());
