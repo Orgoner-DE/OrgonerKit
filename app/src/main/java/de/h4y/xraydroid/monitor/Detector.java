@@ -89,11 +89,18 @@ public class Detector {
         // SSID -> (BSSID -> bestes Ergebnis)
         Map<String, Map<String, ScanResult>> bySsid = new HashMap<>();
         int fresh = 0;
+        int hidden = 0;
+        // Aufteilung nach Verschlüsselung und Band für das Lagebild
+        Map<String, Integer> secDist = new HashMap<>();
+        int b24 = 0, b5 = 0, b6 = 0;
         for (ScanResult r : results) {
             String ssid = r.SSID == null ? "" : r.SSID.trim();
             String bssid = r.BSSID == null ? "" : r.BSSID.toUpperCase();
             if (bssid.isEmpty()) continue;
-            if (ssid.isEmpty()) continue; // versteckte Netze hier überspringen
+            String sec = security(r.capabilities);
+            secDist.put(sec, (secDist.getOrDefault(sec, 0)) + 1);
+            if (r.frequency >= 5925) b6++; else if (r.frequency >= 4900) b5++; else if (r.frequency > 0) b24++;
+            if (ssid.isEmpty()) { hidden++; continue; } // versteckte Netze hier überspringen
             Map<String, ScanResult> m = bySsid.get(ssid);
             if (m == null) { m = new HashMap<>(); bySsid.put(ssid, m); }
             m.put(bssid, r);
@@ -155,7 +162,15 @@ public class Detector {
                     "Ungewöhnlich viele WLANs gleichzeitig (" + fresh + ", sonst ~" + Math.round(avgNewBssid) + "). Mögliche Beacon-Flut.");
         }
         avgNewBssid = avgNewBssid * 0.7 + fresh * 0.3;
-        bus.log("[wifi] " + bySsid.size() + " Netze, " + fresh + " Access Points.");
+        bus.log("[wifi] " + bySsid.size() + " Netze, " + fresh + " APs"
+                + (hidden > 0 ? " (+" + hidden + " versteckt)" : "")
+                + ".  Verschlüsselung " + secDist
+                + ".  Band 2,4G/5G/6E: " + b24 + "/" + b5 + "/" + b6 + ".");
+        // offene Netze als Anteil – reiner Lagebild-Hinweis
+        int open = secDist.getOrDefault("OFFEN", 0) + secDist.getOrDefault("WEP", 0);
+        if (fresh > 0 && open * 2 > fresh && open >= 3) {
+            bus.log("[i] Auffällig viele offene/schwache Netze (" + open + " von " + fresh + ").");
+        }
         persist();
     }
 

@@ -249,16 +249,14 @@ public class MainActivity extends Activity {
         root.addView(row1);
 
         LinearLayout rowG = new LinearLayout(this);
-        Button guard = btn("⌁ Funk-Wächter (WLAN/LTE)", GREEN);
-        rowG.addView(guard);
+        Button monBtn = btn("⌁ Funk-Wächter (WLAN/LTE)", GREEN);
+        rowG.addView(monBtn);
         root.addView(rowG);
 
         LinearLayout row2 = new LinearLayout(this);
-        Button monBtn = btn("Funk-Monitor", GREEN);
         Button rep = btn("Berichte", GREEN);
         Button upd = btn("Update", GREEN);
         Button menu = btn("Menü", GREEN);
-        row2.addView(monBtn);
         row2.addView(rep);
         row2.addView(upd);
         row2.addView(menu);
@@ -280,7 +278,6 @@ public class MainActivity extends Activity {
 
         setContentView(root);
 
-        guard.setOnClickListener(v -> startActivity(new Intent(this, GuardActivity.class)));
         startBtn.setOnClickListener(v -> startScan());
         stopBtn.setOnClickListener(v -> stopScan());
         monBtn.setOnClickListener(v -> startActivity(new Intent(this, MonitorActivity.class)));

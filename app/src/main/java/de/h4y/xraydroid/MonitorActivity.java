@@ -285,13 +285,18 @@ public class MonitorActivity extends Activity implements MonitorBus.Listener {
     private void spuren() {
         new AlertDialog.Builder(this)
                 .setTitle("Spuren verwischen")
-                .setMessage("Was ein App ohne Root kann:\n\n"
+                .setMessage("Was eine App ohne Root kann:\n\n"
                         + "• WLAN-MAC je Netz zufällig (verhindert WLAN-Tracking) – in den WLAN-Einstellungen pro Netz auf \"zufällige MAC\" stellen.\n"
                         + "• Stealth/Lokal-Modus hält die App ruhig: keine Update- oder Netz-Abfragen.\n"
-                        + "• Protokoll und Lern-Basis lassen sich jederzeit löschen.\n\n"
-                        + "Ehrlich: Gegen Mobilfunk-Ortung (IMSI/IMEI) hilft nur Flugmodus oder Gerät aus – eine normale App kann das nicht verbergen.")
+                        + "• Protokoll und Lern-Basis lassen sich jederzeit löschen.\n"
+                        + "• Funkstille = Flugmodus: schaltet WLAN und Mobilfunk ab, kein Senden mehr.\n\n"
+                        + "Ehrlich: Gegen Mobilfunk-Ortung (IMSI/IMEI) hilft nur Flugmodus oder Gerät aus – eine normale App kann das nicht verbergen. "
+                        + "Android deckelt WLAN-Scans (Vordergrund ~4 pro 2 Min); bei sehr kurzem Intervall liefert das System zwischendurch zwischengespeicherte Ergebnisse.")
                 .setPositiveButton("WLAN-Einstellungen", (d, w) -> {
                     try { startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS)); } catch (Exception ignored) {}
+                })
+                .setNeutralButton("Funkstille (Flugmodus)", (d, w) -> {
+                    try { startActivity(new Intent(Settings.ACTION_AIRPLANE_MODE_SETTINGS)); } catch (Exception ignored) {}
                 })
                 .setNegativeButton("OK", null)
                 .show();
