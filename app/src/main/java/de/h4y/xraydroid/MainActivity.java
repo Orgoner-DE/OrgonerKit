@@ -254,9 +254,11 @@ public class MainActivity extends Activity {
         root.addView(rowG);
 
         LinearLayout row2 = new LinearLayout(this);
+        Button monBtn = btn("Funk-Monitor", GREEN);
         Button rep = btn("Berichte", GREEN);
         Button upd = btn("Update", GREEN);
         Button menu = btn("Menü", GREEN);
+        row2.addView(monBtn);
         row2.addView(rep);
         row2.addView(upd);
         row2.addView(menu);
@@ -281,6 +283,7 @@ public class MainActivity extends Activity {
         guard.setOnClickListener(v -> startActivity(new Intent(this, GuardActivity.class)));
         startBtn.setOnClickListener(v -> startScan());
         stopBtn.setOnClickListener(v -> stopScan());
+        monBtn.setOnClickListener(v -> startActivity(new Intent(this, MonitorActivity.class)));
         rep.setOnClickListener(v -> showReports());
         upd.setOnClickListener(v -> checkUpdate(true));
         menu.setOnClickListener(v -> showMenu());
@@ -745,6 +748,7 @@ public class MainActivity extends Activity {
     // ---------- Updates ----------
 
     private void autoUpdateCheck() {
+        if (prefs.getBoolean("stealth", false)) return; // Stealth/Lokal-Modus: keine Netz-Abfragen
         long last = prefs.getLong("upd_last", 0);
         if (System.currentTimeMillis() - last < 12L * 3600 * 1000) return;
         prefs.edit().putLong("upd_last", System.currentTimeMillis()).apply();
