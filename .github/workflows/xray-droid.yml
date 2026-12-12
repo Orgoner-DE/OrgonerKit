@@ -7,12 +7,9 @@ permissions:
   contents: write
 jobs:
   native:
-    # echtes ARM64: xray + glibc-Loader zusammenstellen und Start testen
+    # echtes ARM64: xray + glibc-Loader (Debian bullseye, glibc 2.31) zusammenstellen und Start testen
     runs-on: ubuntu-24.04-arm
-    container: debian:bullseye
     steps:
-      - name: Werkzeuge
-        run: apt-get update -qq && apt-get install -y -qq curl unzip file binutils jq ca-certificates >/dev/null
       - name: xray linux_arm64 laden (nur echte xray-Releases, kein xpoc/xapp)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -26,31 +23,38 @@ jobs:
           mkdir -p /tmp/xr && cd /tmp/xr
           curl -fsSL -o x.zip "$URL" && unzip -o x.zip
           BIN=$(find . -type f -name 'xray*' ! -name '*.zip' | head -1)
-          file "$BIN"
-          echo "glibc benötigt bis: $(objdump -T "$BIN" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)  (bullseye hat 2.31)"
-          mkdir -p /out/jni /out/assets /out/t
-          cp "$BIN" /out/jni/libxray.so
-          cp -L /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 /out/jni/libld.so
-          : > /out/assets/glibc_map.txt
-          for p in $(ldd "$BIN" | grep -o '/[^ ]*\.so[^ ]*' | grep -v ld-linux); do
-            so=$(basename "$p")
-            jn="libg_$(echo "$so" | tr '.-' '__').so"
-            cp -L "$p" "/out/jni/$jn"
-            echo "$jn $so" >> /out/assets/glibc_map.txt
-            ln -sf "/out/jni/$jn" "/out/t/$so"
-          done
-          cat /out/assets/glibc_map.txt
-          echo "$TAG" > /out/assets/xray_version.txt
-          ls -la /out/jni
-      - name: Starttest über mitgelieferten Loader
+          mv "$BIN" /tmp/xr/xray
+          file /tmp/xr/xray
+          echo "glibc benötigt bis: $(objdump -T /tmp/xr/xray | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)  (bullseye: 2.31)"
+          echo "$TAG" > /tmp/xr/tag.txt
+      - name: glibc aus debian:bullseye einsammeln + Starttest
         run: |
-          cd /tmp && mkdir -p xt && cd xt
-          GLIBC_TUNABLES=glibc.pthread.rseq=0 /out/jni/libld.so --library-path /out/t /out/jni/libxray.so version 2>&1 | tail -15
-          ls -la
+          set -e
+          mkdir -p "$RUNNER_TEMP/out"
+          docker run --rm -v /tmp/xr:/x -v "$RUNNER_TEMP/out":/out debian:bullseye sh -ec '
+            mkdir -p /out/jni /out/assets /t
+            cp /x/xray /out/jni/libxray.so
+            cp -L /lib/aarch64-linux-gnu/ld-linux-aarch64.so.1 /out/jni/libld.so
+            : > /out/assets/glibc_map.txt
+            for p in $(ldd /x/xray | grep -o "/[^ ]*\.so[^ ]*" | grep -v ld-linux); do
+              so=$(basename "$p")
+              jn="libg_$(echo "$so" | tr ".-" "__").so"
+              cp -L "$p" "/out/jni/$jn"
+              echo "$jn $so" >> /out/assets/glibc_map.txt
+              ln -sf "/out/jni/$jn" "/t/$so"
+            done
+            cp /x/tag.txt /out/assets/xray_version.txt
+            cat /out/assets/glibc_map.txt
+            ls -la /out/jni
+            echo "--- Starttest (Loader aus dem Paket) ---"
+            mkdir -p /w && cd /w
+            GLIBC_TUNABLES=glibc.pthread.rseq=0 /out/jni/libld.so --library-path /t /out/jni/libxray.so version 2>&1 | tail -15
+            ls -la /w
+          '
       - uses: actions/upload-artifact@v4
         with:
           name: native
-          path: /out
+          path: ${{ runner.temp }}/out
 
   apk:
     needs: native
