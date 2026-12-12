@@ -1,0 +1,70 @@
+name: Build XRAY DROID
+on:
+  push:
+    branches: [xray-droid]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: xray linux_arm64 aus chaitin/xray laden
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=$(gh release view -R chaitin/xray --json tagName -q .tagName)
+          echo "xray $TAG"
+          mkdir -p /tmp/xr && cd /tmp/xr
+          gh release download "$TAG" -R chaitin/xray -p '*linux_arm64*'
+          ls -la
+          for f in *; do
+            case "$f" in
+              *.zip) unzip -o "$f" ;;
+              *.tar.gz|*.tgz) tar xzf "$f" ;;
+            esac
+          done
+          BIN=$(find . -type f -exec file {} \; | grep -E 'ELF 64-bit.*(aarch64|ARM aarch64)' | head -1 | cut -d: -f1)
+          test -n "$BIN"
+          file "$BIN"
+          mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a" "$GITHUB_WORKSPACE/app/src/main/assets"
+          cp "$BIN" "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libxray.so"
+          echo "$TAG" > "$GITHUB_WORKSPACE/app/src/main/assets/xray_version.txt"
+          echo "XRAY_TAG=$TAG" >> $GITHUB_ENV
+      - run: gradle assembleRelease --no-daemon
+      - name: APK + ZIP packen
+        run: |
+          set -e
+          N=${{ github.run_number }}
+          mkdir -p out/XrayDroid
+          cp app/build/outputs/apk/release/app-release.apk out/XrayDroid/XrayDroid-1.0.$N.apk
+          cp README.md out/XrayDroid/
+          cp NOTICE-xray.md out/XrayDroid/
+          echo "xray: $XRAY_TAG" > out/XrayDroid/VERSION.txt
+          echo "App:  1.0.$N (Code $((100+N)))" >> out/XrayDroid/VERSION.txt
+          cd out && zip -r XrayDroid-1.0.$N.zip XrayDroid
+          cp XrayDroid/XrayDroid-1.0.$N.apk XrayDroid.apk
+          ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XrayDroid-1.0.${{ github.run_number }}
+          path: out/XrayDroid
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: xray-droid-${{ github.run_number }}
+          name: XRAY DROID 1.0.${{ github.run_number }} (xray ${{ env.XRAY_TAG }})
+          body: |
+            2H4Y // XRAY DROID – Android-Oberfläche für chaitin/xray (https://github.com/chaitin/xray), Binary ${{ env.XRAY_TAG }} linux_arm64.
+            Nur für Ziele nutzen, für die eine Testerlaubnis vorliegt.
+          files: |
+            out/XrayDroid.apk
+            out/XrayDroid-1.0.${{ github.run_number }}.zip

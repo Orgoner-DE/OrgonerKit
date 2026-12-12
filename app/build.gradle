@@ -1,0 +1,45 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+
+android {
+    namespace 'de.h4y.xraydroid'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.h4y.xraydroid'
+        minSdk 29
+        targetSdk 34
+        versionCode 100 + runNo
+        versionName "1.0." + runNo
+        ndk { abiFilters 'arm64-v8a' }
+    }
+
+    // Fester Schlüssel: Updates installieren über die alte Version, Einstellungen & Berichte bleiben
+    signingConfigs {
+        h4y {
+            storeFile file('h4y-xray.keystore')
+            storePassword 'h4yxray777'
+            keyAlias 'h4y'
+            keyPassword 'h4yxray777'
+        }
+    }
+    buildTypes {
+        debug   { signingConfig signingConfigs.h4y }
+        release { signingConfig signingConfigs.h4y; minifyEnabled false }
+    }
+    buildFeatures { buildConfig true }
+    // xray-Binary als libxray.so: wird ins ausführbare nativeLibraryDir entpackt
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
+            keepDebugSymbols += ['**/libxray.so']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
