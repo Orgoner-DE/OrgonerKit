@@ -27,6 +27,13 @@ jobs:
           file /tmp/xr/xray
           echo "glibc benötigt bis: $(objdump -T /tmp/xr/xray | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)  (bullseye: 2.31)"
           echo "$TAG" > /tmp/xr/tag.txt
+      - name: Diagnose Config-Suche (strace, nativ)
+        run: |
+          sudo apt-get install -y -qq strace >/dev/null 2>&1 || true
+          mkdir -p /tmp/z && cp /tmp/xr/xray /tmp/z/xray && cd /tmp/z
+          ./xray version > /dev/null 2>&1; echo "rc1=$?"; ls
+          strace -f -e trace=openat,newfstatat,stat,readlinkat,faccessat,faccessat2 ./xray version 2>&1 | grep -E 'yaml|exe|\.xray|config' | head -30
+          ./xray webscan --help 2>&1 | grep -v '^ *$' | tail -50; echo "rc=$?"
       - name: glibc aus debian:bullseye einsammeln + Starttest
         run: |
           set -e
