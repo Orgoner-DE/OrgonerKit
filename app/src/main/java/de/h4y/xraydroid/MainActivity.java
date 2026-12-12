@@ -324,10 +324,29 @@ public class MainActivity extends Activity {
 
     private File bin() { return new File(getApplicationInfo().nativeLibraryDir, "libxray.so"); }
 
+    /**
+     * Arbeitsordner (cwd) von xray: files/xray/w.
+     * Das Binary ist beim Build so gepatcht, dass es xray.yaml im Elternordner
+     * des Arbeitsordners sucht (files/xray/xray.yaml) statt neben dem Programm.
+     */
     private File work() {
-        File d = new File(getFilesDir(), "xray");
+        File d = new File(new File(getFilesDir(), "xray"), "w");
         d.mkdirs();
         return d;
+    }
+
+    /** Hauptconfig dorthin kopieren, wo xray sie sucht. */
+    private void syncMainConfig() {
+        File src = new File(work(), "xray.yaml");
+        File dst = new File(work().getParentFile(), "xray.yaml");
+        if (!src.exists()) return;
+        try (InputStream in = new FileInputStream(src); OutputStream o = new FileOutputStream(dst)) {
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) != -1) o.write(b, 0, n);
+        } catch (Exception e) {
+            log("[!] xray.yaml kopieren: " + e.getMessage());
+        }
     }
 
     private File reports() {
@@ -377,12 +396,6 @@ public class MainActivity extends Activity {
             cmd.add(glibcDir().getAbsolutePath());
         }
         cmd.add(bin().getAbsolutePath());
-        // xray sucht die Konfiguration sonst neben dem Programm (= Loader, schreibgeschützt)
-        File cfg = new File(work(), "xray.yaml");
-        if (cfg.exists()) {
-            cmd.add("--config");
-            cmd.add(cfg.getAbsolutePath());
-        }
         cmd.addAll(args);
         ProcessBuilder p = new ProcessBuilder(cmd);
         p.directory(work());
@@ -423,8 +436,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean hasConfig() {
-        File[] f = work().listFiles((d, n) -> n.endsWith(".yaml"));
-        return f != null && f.length > 0;
+        return new File(work(), "xray.yaml").exists() && new File(work().getParentFile(), "xray.yaml").exists();
     }
 
     private void setupIfNeeded() {
@@ -441,7 +453,8 @@ public class MainActivity extends Activity {
         setStatus("SETUP");
         log("[*] Erststart: xray-Konfiguration erzeugen …");
         runShort(Arrays.asList("version"), 30000);
-        if (!hasConfig() || !new File(work(), "ca.crt").exists()) {
+        syncMainConfig();
+        if (!new File(work(), "ca.crt").exists()) {
             runShort(Arrays.asList("genca"), 30000);
         }
         if (hasConfig()) {
@@ -517,6 +530,7 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             try {
                 if (!hasConfig()) setupIfNeeded();
+                syncMainConfig();
                 patchProxy();
                 if (useBridge) {
                     bridge.start();

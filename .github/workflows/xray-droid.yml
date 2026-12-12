@@ -27,13 +27,14 @@ jobs:
           file /tmp/xr/xray
           echo "glibc benötigt bis: $(objdump -T /tmp/xr/xray | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)  (bullseye: 2.31)"
           echo "$TAG" > /tmp/xr/tag.txt
-      - name: Diagnose Config-Suche (strace, nativ)
+      - name: Config-Pfad patchen (/proc/self/exe -> /proc/self/cwd)
         run: |
-          sudo apt-get install -y -qq strace >/dev/null 2>&1 || true
-          mkdir -p /tmp/z && cp /tmp/xr/xray /tmp/z/xray && cd /tmp/z
-          ./xray version > /dev/null 2>&1; echo "rc1=$?"; ls
-          strace -f -e trace=openat,newfstatat,stat,readlinkat,faccessat,faccessat2 ./xray version 2>&1 | grep -E 'yaml|exe|\.xray|config' | head -30
-          ./xray webscan --help 2>&1 | grep -v '^ *$' | tail -50; echo "rc=$?"
+          python3 - <<'PY'
+          p="/tmp/xr/xray"; b=open(p,"rb").read()
+          n=b.count(b"/proc/self/exe"); print("Treffer:", n)
+          assert n>0
+          open(p,"wb").write(b.replace(b"/proc/self/exe", b"/proc/self/cwd"))
+          PY
       - name: glibc aus debian:bullseye einsammeln + Starttest
         run: |
           set -e
@@ -57,15 +58,18 @@ jobs:
             mkdir -p /w && cd /w
             GLIBC_TUNABLES=glibc.pthread.rseq=0 /out/jni/libld.so --library-path /t /out/jni/libxray.so version 2>&1 | tail -15
             ls -la /w
-            mkdir -p /b && cd /b && L="/out/jni/libld.so --library-path /t"
-            $L /out/jni/libxray.so version >/dev/null 2>&1 || true
-            echo "### D: Programm als Symlink in Config-Ordner, cwd woanders"
-            mkdir -p /d /e && cp /b/*.yaml /d/ && ln -sf /out/jni/libxray.so /d/xray && cd /e
-            $L /d/xray version 2>&1 | tail -3
-            echo "### E: Hilfe"
-            $L /d/xray webscan --help 2>&1 | grep -v "^ *$" | tail -60
-            $L /d/xray servicescan --help 2>&1 | grep -v "^ *$" | tail -30
-            ls /e
+            L="/out/jni/libld.so --library-path /t /out/jni/libxray.so"
+            echo "### 1. Lauf (erzeugt Config im Arbeitsordner)"
+            mkdir -p /b/w && cd /b/w && $L version 2>&1 | tail -2
+            cp /b/w/xray.yaml /b/xray.yaml
+            echo "### 2. Lauf (Config muss gefunden werden)"
+            $L version 2>&1 | tail -2
+            echo "### webscan --help"
+            $L webscan --help 2>&1 | grep -c -- "--basic-crawler"
+            echo "### servicescan --help"
+            $L servicescan --help 2>&1 | grep -v "^ *$" | tail -25
+            echo "### genca"
+            $L genca 2>&1 | tail -3; ls /b/w
           '
       - uses: actions/upload-artifact@v4
         with:
