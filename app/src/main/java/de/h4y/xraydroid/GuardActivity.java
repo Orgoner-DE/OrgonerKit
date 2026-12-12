@@ -134,6 +134,11 @@ public class GuardActivity extends Activity {
         r3.addView(liveBtn); r3.addView(logb);
         root.addView(r3);
 
+        LinearLayout r4 = new LinearLayout(this);
+        Button stealth = btn("⦻ Stealth / Funkstille", AMBER);
+        r4.addView(stealth);
+        root.addView(r4);
+
         scroll = new ScrollView(this);
         scroll.setBackground(box(DIM));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
@@ -156,6 +161,52 @@ public class GuardActivity extends Activity {
         full.setOnClickListener(v -> run(() -> { checkWifi(); checkCell(); checkPrivacy(); }));
         liveBtn.setOnClickListener(v -> toggleLive());
         logb.setOnClickListener(v -> showLog());
+        stealth.setOnClickListener(v -> stealth());
+    }
+
+    /**
+     * Stealth / Funkstille. Ehrlich: Eine App ohne Root kann den Flugmodus nicht
+     * selbst schalten und das Gerät nicht wirklich "unsichtbar" machen. Dieser
+     * Schalter bündelt die wirksamen Schritte und führt mit einem Tipp dorthin.
+     */
+    private void stealth() {
+        header("Stealth / Funkstille");
+        appendRaw("Ziel: so wenig Funk-Spuren wie möglich. Was ohne Root wirklich hilft:\n");
+        append(new Finding(Finding.Level.INFO, "1. Funkstille",
+                "Flugmodus an = Sender aus. Kein Mast, kein WLAN-Probe, keine IMSI mehr sichtbar. Der sicherste Zustand."));
+        append(new Finding(Finding.Level.INFO, "2. Zufällige MAC",
+                "Pro WLAN auf \"zufällige MAC\" stellen, damit Netze dein Gerät nicht wiedererkennen."));
+        append(new Finding(Finding.Level.INFO, "3. Bekannte Netze aufräumen",
+                "Gespeicherte offene Netze löschen und \"automatisch verbinden\" aus – sonst ruft das Gerät ihre Namen in die Luft."));
+        append(new Finding(Finding.Level.INFO, "4. 2G sperren",
+                "Wenn dein Gerät es erlaubt: 2G abschalten. Nimmt dem Catcher den einfachsten Weg."));
+        append(new Finding(Finding.Level.WARN, "Grenze",
+                "Komplett \"unerkannt\" geht auf einem normalen Handy nicht – nur der Flugmodus ist echte Funkstille. Alles andere senkt nur die Wiedererkennbarkeit."));
+        ui.post(this::stealthShortcuts);
+    }
+
+    private void stealthShortcuts() {
+        final String[] labels = {
+                "Flugmodus / Funkstille öffnen",
+                "WLAN-Einstellungen (zufällige MAC)",
+                "Mobilfunk-Einstellungen (2G abschalten)"
+        };
+        final String[] actions = {
+                android.provider.Settings.ACTION_AIRPLANE_MODE_SETTINGS,
+                android.provider.Settings.ACTION_WIFI_SETTINGS,
+                "android.settings.NETWORK_OPERATOR_SETTINGS"
+        };
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Direkt zu den Einstellungen")
+                .setItems(labels, (d, i) -> {
+                    try { startActivity(new Intent(actions[i])); }
+                    catch (Exception e) {
+                        try { startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)); }
+                        catch (Exception ignored) { toast("Einstellungen nicht erreichbar."); }
+                    }
+                })
+                .setNegativeButton("Schließen", null)
+                .show();
     }
 
     // ---- Checks ----
