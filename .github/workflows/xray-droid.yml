@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -22,7 +22,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          TAG=$(gh release view -R chaitin/xray --json tagName -q .tagName)
+          # nur echte xray-Releases (Tag beginnt mit Ziffer, z. B. 1.9.11) – nicht xpoc/xapp/EvilPot
+          TAG=$(gh release list -R chaitin/xray -L 60 --exclude-drafts --exclude-pre-releases --json tagName,publishedAt \
+                -q '[.[] | select(.tagName|test("^[0-9]"))] | sort_by(.publishedAt) | reverse | .[0].tagName')
+          test -n "$TAG"
           echo "xray $TAG"
           mkdir -p /tmp/xr && cd /tmp/xr
           gh release download "$TAG" -R chaitin/xray -p '*linux_arm64*'
@@ -33,9 +36,10 @@ jobs:
               *.tar.gz|*.tgz) tar xzf "$f" ;;
             esac
           done
-          BIN=$(find . -type f -exec file {} \; | grep -E 'ELF 64-bit.*(aarch64|ARM aarch64)' | head -1 | cut -d: -f1)
+          BIN=$(find . -type f -name 'xray*' -exec file {} \; | grep -E 'ELF 64-bit.*aarch64' | head -1 | cut -d: -f1)
           test -n "$BIN"
           file "$BIN"
+          if file "$BIN" | grep -q 'interpreter /lib/ld-linux'; then echo "::warning::xray-Binary ist glibc-dynamisch gelinkt"; fi
           mkdir -p "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a" "$GITHUB_WORKSPACE/app/src/main/assets"
           cp "$BIN" "$GITHUB_WORKSPACE/app/src/main/jniLibs/arm64-v8a/libxray.so"
           echo "$TAG" > "$GITHUB_WORKSPACE/app/src/main/assets/xray_version.txt"
