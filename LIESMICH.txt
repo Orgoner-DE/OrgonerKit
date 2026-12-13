@@ -1,0 +1,92 @@
+2H4Y // DISKSCOPE  v1.1.0  -  Festplatten-Analyse für Windows 10/11
+=====================================================================
+
+START
+-----
+DiskScope.exe doppelklicken. Keine Installation nötig (portabel).
+Voraussetzung: .NET Framework 4.8 - ist in Windows 11 schon drin.
+
+Beim ersten Start meldet SmartScreen evtl. "Unbekannter Herausgeber"
+(die EXE ist nicht signiert): "Weitere Informationen" -> "Trotzdem ausführen".
+Wer dem nicht traut: build.bat ausführen, dann wird die EXE aus DiskScope.cs
+mit dem in Windows eingebauten Compiler selbst gebaut.
+
+BEDIENUNG
+---------
+1. Laufwerk oben wählen, SCAN drücken.
+2. Für einen VOLLSTÄNDIGEN Scan "ALS ADMIN" klicken - erst dann werden
+   z. B. "System Volume Information", fremde Benutzerprofile und
+   geschützte Windows-Ordner mitgezählt.
+
+Balken oben = Speicheraufteilung des Laufwerks:
+  Cyan     Sichtbare Dateien
+  Magenta  Versteckte & System-Dateien (inkl. allem in versteckten Ordnern,
+           z. B. AppData, ProgramData, $Recycle.Bin, pagefile.sys, hiberfil.sys)
+  Orange   Nicht erfasst (Dateisystem-Verwaltung/MFT, Schattenkopien,
+           Ordner ohne Zugriff)
+  Grau     Frei
+
+Reiter:
+  ÜBERSICHT        Ordnerbaum + Treemap. Klick = hineinzoomen, Rechtsklick = hoch.
+                   Schraffierte Kacheln = versteckt/System,
+                   Magenta-Leiste unten in der Kachel = versteckter Anteil darin.
+  DATEITYPEN       Videos, Bilder, Audio, Dokumente, Archive, Programme,
+                   Code & 3D-Druck (STL, 3MF, G-Code ...), Sonstige + alle Endungen.
+  VERSTECKT & SYSTEM  Alle versteckten/System-Ordner und -Dateien, nach Größe.
+  BACKUPS          Alle Backup-Dateien und -Ordner des Laufwerks (siehe unten).
+  GRÖSSTE DATEIEN  Die 300 größten Dateien.
+  KEIN ZUGRIFF     Ordner, die ohne Adminrechte nicht lesbar waren.
+
+Rechtsklick auf Einträge: Im Explorer zeigen / Pfad kopieren / Eigenschaften.
+BERICHT speichert eine HTML-Zusammenfassung.
+
+Hinweise:
+- Das Programm liest nur, es löscht oder verändert nichts.
+- Junctions/Symlinks werden übersprungen (keine Doppelzählung).
+- OneDrive-Dateien, die nur in der Cloud liegen, zählen nicht als belegt.
+- Der Ordner Windows\WinSxS nutzt Hardlinks und kann daher größer
+  erscheinen, als er wirklich belegt.
+
+REITER BACKUPS (neu in v1.1.0)
+------------------------------
+Erkannt werden beim Scan automatisch:
+  Backup-Dateien   .bak .bkp .bck .old .orig .sik .prev (+Ziffern), Dateien mit ~
+  Image-Backups    Acronis (.tib/.tibx), Macrium (.mrimg), Veeam, Ghost, .bkf, .wbcat ...
+  Backup-Archive   ZIP/7z/RAR mit "backup", "sicherung" oder "bkp" im Namen
+  Kopien           "Datei - Kopie.docx", "- Kopie (2)", "Copy of ..."
+  Ordner           WindowsImageBackup (Systemabbild), Windows.old / $WINDOWS.~BT
+                   (alte Windows-Installation), FileHistory (Dateiversionsverlauf),
+                   iPhone/iPad-Backups (MobileSync), Ordner "Backup", "Sicherung" ...
+  Schattenkopien   Wiederherstellungspunkte (nur als Admin, Button SCHATTENKOPIEN)
+Eigene Endungen/Ordnernamen lassen sich unter Zahnrad ergänzen.
+
+LÖSCHEN (Einträge anhaken, oder einen markieren):
+  PAPIERKORB          rückgängig machbar.
+  ENDGÜLTIG LÖSCHEN   als Admin wird bei "Zugriff verweigert" automatisch
+                      der Besitz übernommen (takeown/icacls) - so geht z. B.
+                      Windows.old weg. Schattenkopien werden per vssadmin gelöscht.
+  Gesperrt (grau) bleibt alles unter C:\Windows und C:\Programme sowie
+  System Volume Information - das braucht Windows selbst.
+  Vor jedem Löschen kommt eine Liste zur Bestätigung.
+
+HINZUFÜGEN:
+  SICHERUNG ERSTELLEN   Datei/Ordner als ZIP oder 1:1-Kopie ins Backup-Ziel
+                        (Standard: 2H4Y-Backups auf dem zweiten Laufwerk,
+                        sonst Dokumente). Auch per Rechtsklick auf jeden Ordner.
+  WIEDERHERSTELLEN      ZIP-Sicherung entpacken / Sicherungsordner zurückkopieren
+                        (fragt vor dem Überschreiben).
+  WIEDERHERSTELLUNGSPUNKT  legt einen Windows-Wiederherstellungspunkt an (Admin,
+                        Computerschutz muss aktiv sein, max. 1 pro 24 h).
+  STOP bricht eine laufende Sicherung/Wiederherstellung ab.
+
+UPDATE-FUNKTION
+---------------
+Button "UPDATE" prüft GitHub-Releases auf eine neuere Version, zeigt sie an
+und installiert sie per Klick (lädt die neue EXE, ersetzt die alte, startet
+neu). Einstellungen bleiben erhalten (%APPDATA%\2H4Y-DiskScope\settings.ini).
+Beim Start wird automatisch geprüft (abschaltbar unter Zahnrad).
+
+Update-Quelle (Standard):  github.com/Orgoner-DE/OrgonerKit  (Releases "diskscope-v...")
+Neue Version veröffentlichen: In DiskScope.cs "Version = ..." hochzählen,
+neu bauen, im Repo OrgonerKit ein Release mit Tag "diskscope-v1.2.0" anlegen und
+DiskScope.exe als Datei anhängen. Fertig - alle Installationen sehen das Update.
