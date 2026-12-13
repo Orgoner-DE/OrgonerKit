@@ -86,7 +86,9 @@ und installiert sie per Klick (lädt die neue EXE, ersetzt die alte, startet
 neu). Einstellungen bleiben erhalten (%APPDATA%\2H4Y-DiskScope\settings.ini).
 Beim Start wird automatisch geprüft (abschaltbar unter Zahnrad).
 
-Update-Quelle (Standard):  github.com/Orgoner-DE/OrgonerKit  (Releases "diskscope-v...")
+Update-Quelle (Standard):  github.com/Orgoner-DE/OrgonerKit  (Releases "diskscope-v...",
+                           sonst Branch "diskscope": version.txt + DiskScope.exe)
 Neue Version veröffentlichen: In DiskScope.cs "Version = ..." hochzählen,
-neu bauen, im Repo OrgonerKit ein Release mit Tag "diskscope-v1.2.0" anlegen und
-DiskScope.exe als Datei anhängen. Fertig - alle Installationen sehen das Update.
+neu bauen, dann im Branch "diskscope" von OrgonerKit DiskScope.exe ersetzen und in
+version.txt die neue Nummer eintragen (oder ein Release "diskscope-v1.2.0" mit
+DiskScope.exe anlegen). Fertig - alle Installationen sehen das Update.

@@ -443,9 +443,27 @@ namespace DiskScope
                 wc.Headers[HttpRequestHeader.UserAgent] = "2H4Y-DiskScope/" + Program.Version;
                 wc.Headers[HttpRequestHeader.Accept] = "application/vnd.github+json";
                 wc.Encoding = Encoding.UTF8;
-                return Parse(wc.DownloadString("https://api.github.com/repos/" + repo + "/releases?per_page=100"));
+                Exception first = null;
+                try { return Parse(wc.DownloadString("https://api.github.com/repos/" + repo + "/releases?per_page=100")); }
+                catch (Exception ex) { first = ex; }
+                // Ausweich-Quelle: Branch "diskscope" mit version.txt + DiskScope.exe (fester Link)
+                try
+                {
+                    string raw = "https://raw.githubusercontent.com/" + repo + "/" + Branch + "/";
+                    string txt = wc.DownloadString(raw + "version.txt");
+                    string[] lines = txt.Replace("\r", "").Split('\n');
+                    Version v;
+                    if (!Version.TryParse(lines[0].Trim().TrimStart('v'), out v)) throw new Exception("version.txt unlesbar");
+                    UpdateInfo u = new UpdateInfo();
+                    u.Tag = TagPrefix + v; u.Version = v; u.ExeUrl = raw + "DiskScope.exe";
+                    u.Notes = string.Join("\n", lines.Skip(1)).Trim();
+                    return u;
+                }
+                catch (Exception) { throw first; }
             }
         }
+
+        public const string Branch = "diskscope";
 
         public static UpdateInfo Parse(string json)
         {

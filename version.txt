@@ -1,0 +1,2 @@
+1.1.0
+Backup-Reiter: Backup-Dateien finden, loeschen (Papierkorb/endgueltig, Besitzuebernahme als Admin), Sicherungen erstellen/wiederherstellen, Wiederherstellungspunkte.
