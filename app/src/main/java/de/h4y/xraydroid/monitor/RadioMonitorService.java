@@ -7,11 +7,16 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiManager;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
@@ -20,6 +25,8 @@ import android.os.Vibrator;
 import android.telephony.CellInfo;
 import android.telephony.TelephonyManager;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -42,13 +49,21 @@ public class RadioMonitorService extends Service {
     private int intervalMs = 25000;
 
     private Detector detector;
+    private SharedPreferences prefs;
     private Set<String> lastBssids = new HashSet<>();
     private int seenAlerts = 0;
+    private int tickCount = 0;
+    private volatile boolean deviceScanBusy = false;
+
+    private LocationManager lm;
+    private volatile Location lastLoc;
+    private LocationListener locListener;
 
     @Override
     public void onCreate() {
         super.onCreate();
-        detector = new Detector(getSharedPreferences("xd", MODE_PRIVATE));
+        prefs = getSharedPreferences("xd", MODE_PRIVATE);
+        detector = new Detector(prefs);
         createChannels();
     }
 
@@ -65,11 +80,38 @@ public class RadioMonitorService extends Service {
         bus.setRunning(true);
         bus.log("[*] Funk-Monitor gestartet (Intervall " + (intervalMs / 1000) + " s).");
         bus.log("[i] Heuristische Früh-Warnung ohne Root – keine Beweise, Fehlalarme möglich.");
+        startLocation();
         thread = new HandlerThread("monitor-loop");
         thread.start();
         handler = new Handler(thread.getLooper());
         handler.post(loop);
         return START_STICKY;
+    }
+
+    private void startLocation() {
+        try {
+            lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+            if (lm == null) return;
+            if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                bus.log("[geo] kein Standortrecht – Karte bleibt leer.");
+                return;
+            }
+            locListener = new LocationListener() {
+                @Override public void onLocationChanged(Location l) { lastLoc = l; }
+                @Override public void onProviderEnabled(String p) {}
+                @Override public void onProviderDisabled(String p) {}
+                @Override public void onStatusChanged(String p, int s, Bundle e) {}
+            };
+            for (String prov : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
+                try {
+                    if (lm.isProviderEnabled(prov)) {
+                        lm.requestLocationUpdates(prov, 12000, 15, locListener);
+                        Location last = lm.getLastKnownLocation(prov);
+                        if (last != null && (lastLoc == null || last.getTime() > lastLoc.getTime())) lastLoc = last;
+                    }
+                } catch (Throwable ignored) {}
+            }
+        } catch (Throwable t) { bus.log("[geo] " + t.getMessage()); }
     }
 
     private final Runnable loop = new Runnable() {
@@ -88,12 +130,15 @@ public class RadioMonitorService extends Service {
     };
 
     private void tick() {
+        tickCount++;
+        List<ScanResult> res = null;
+        List<CellInfo> cells = null;
+
         // --- WLAN ---
         WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         boolean wifiStable = true;
         if (wifi != null && hasPerm(android.Manifest.permission.ACCESS_FINE_LOCATION)) {
             try { wifi.startScan(); } catch (Throwable ignored) {}
-            List<ScanResult> res = null;
             try { res = wifi.getScanResults(); } catch (Throwable t) { bus.log("[!] WLAN: " + t.getMessage()); }
             if (res != null) {
                 Set<String> cur = new HashSet<>();
@@ -110,7 +155,7 @@ public class RadioMonitorService extends Service {
         TelephonyManager tm = (TelephonyManager) getSystemService(Context.TELEPHONY_SERVICE);
         if (tm != null && hasPerm(android.Manifest.permission.ACCESS_FINE_LOCATION)) {
             try {
-                List<CellInfo> cells = tm.getAllCellInfo();
+                cells = tm.getAllCellInfo();
                 detector.onCells(cells, wifiStable);
             } catch (SecurityException se) {
                 bus.log("[cell] keine Berechtigung für Zelldaten.");
@@ -118,6 +163,71 @@ public class RadioMonitorService extends Service {
                 bus.log("[cell] " + t.getMessage());
             }
         }
+
+        // --- Lagekarte: eigene Position + Sichtungen mitschreiben ---
+        recordGeo(cells, res);
+
+        // --- Geräte-Wächter im eigenen WLAN (seltener, nebenläufig) ---
+        if (prefs.getBoolean("devwatch", true) && (tickCount == 1 || tickCount % 8 == 0)) deviceWatch();
+    }
+
+    private void recordGeo(List<CellInfo> cells, List<ScanResult> aps) {
+        Location loc = lastLoc;
+        if (loc == null) return;
+        double la = loc.getLatitude(), lo = loc.getLongitude();
+        if (cells != null) {
+            for (CellInfo c : cells) {
+                boolean reg;
+                try { reg = c.isRegistered(); } catch (Throwable t) { reg = false; }
+                if (!reg) continue;
+                String k = Detector.keyOf(c);
+                int g = Detector.genOf(c);
+                int d = Detector.dbmOf(c);
+                if (!"?".equals(k) && d > -200) GeoStore.append(this, la, lo, GeoStore.CELL, k, g, d);
+            }
+        }
+        if (aps != null && !aps.isEmpty()) {
+            List<ScanResult> sorted = new ArrayList<>(aps);
+            Collections.sort(sorted, (x, y) -> Integer.compare(y.level, x.level));
+            int n = Math.min(8, sorted.size());
+            for (int i = 0; i < n; i++) {
+                ScanResult r = sorted.get(i);
+                if (r.BSSID != null) GeoStore.append(this, la, lo, GeoStore.WIFI, r.BSSID.toUpperCase(), 0, r.level);
+            }
+        }
+    }
+
+    private void deviceWatch() {
+        if (deviceScanBusy) return;
+        deviceScanBusy = true;
+        new Thread(() -> {
+            try {
+                List<NetScan.Host> hosts = NetScan.scan(this, null);
+                if (hosts.isEmpty()) return;
+                Set<String> known = new HashSet<>(prefs.getStringSet("known_dev", new HashSet<>()));
+                boolean first = known.isEmpty();
+                List<NetScan.Host> fresh = new ArrayList<>();
+                for (NetScan.Host h : hosts) {
+                    if (h.self) { known.add(h.key()); continue; }
+                    if (!known.contains(h.key())) { fresh.add(h); known.add(h.key()); }
+                }
+                prefs.edit().putStringSet("known_dev", known).apply();
+                bus.log("[net] " + hosts.size() + " Geräte im eigenen WLAN"
+                        + (first ? " – als Normalzustand gelernt." : "."));
+                if (!first) {
+                    for (NetScan.Host h : fresh) {
+                        String who = h.ip + (h.mac.isEmpty() ? "" : "  " + h.mac)
+                                + (h.vendor.isEmpty() ? "" : "  " + h.vendor) + (h.gateway ? "  (Router)" : "");
+                        bus.alert(MonitorBus.SEV_ALERT, "NEW_DEVICE",
+                                "Neues, bisher unbekanntes Gerät in deinem WLAN: " + who);
+                    }
+                }
+            } catch (Throwable t) {
+                bus.log("[net] " + t.getMessage());
+            } finally {
+                deviceScanBusy = false;
+            }
+        }, "device-watch").start();
     }
 
     private static boolean stable(Set<String> a, Set<String> b) {
@@ -201,6 +311,7 @@ public class RadioMonitorService extends Service {
         running = false;
         bus.setRunning(false);
         bus.log("[=] Funk-Monitor gestoppt.");
+        try { if (lm != null && locListener != null) lm.removeUpdates(locListener); } catch (Throwable ignored) {}
         if (thread != null) thread.quitSafely();
         super.onDestroy();
     }

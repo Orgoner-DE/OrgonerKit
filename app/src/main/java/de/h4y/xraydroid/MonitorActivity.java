@@ -34,8 +34,10 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+import de.h4y.xraydroid.monitor.Assess;
 import de.h4y.xraydroid.monitor.Detector;
 import de.h4y.xraydroid.monitor.MonitorBus;
+import de.h4y.xraydroid.monitor.NetScan;
 import de.h4y.xraydroid.monitor.RadioMonitorService;
 
 public class MonitorActivity extends Activity implements MonitorBus.Listener {
@@ -169,12 +171,19 @@ public class MonitorActivity extends Activity implements MonitorBus.Listener {
         root.addView(stealth);
 
         LinearLayout row2 = new LinearLayout(this);
+        Button netze = btn("Netze", GREEN);
+        Button geraete = btn("Geräte", GREEN);
+        Button karte = btn("Karte", GREEN);
+        row2.addView(netze); row2.addView(geraete); row2.addView(karte);
+        root.addView(row2);
+
+        LinearLayout row3 = new LinearLayout(this);
         Button mac = btn("Spuren", GREEN);
         Button rep = btn("Bericht", GREEN);
         Button reset = btn("Reset", AMBER);
         Button wipe = btn("Löschen", RED);
-        row2.addView(mac); row2.addView(rep); row2.addView(reset); row2.addView(wipe);
-        root.addView(row2);
+        row3.addView(mac); row3.addView(rep); row3.addView(reset); row3.addView(wipe);
+        root.addView(row3);
 
         root.addView(label("WARNUNGEN (neueste zuerst)"));
         alertScroll = new ScrollView(this);
@@ -209,6 +218,9 @@ public class MonitorActivity extends Activity implements MonitorBus.Listener {
 
         startBtn.setOnClickListener(v -> start());
         stopBtn.setOnClickListener(v -> stop());
+        netze.setOnClickListener(v -> showAssessments());
+        geraete.setOnClickListener(v -> scanDevices());
+        karte.setOnClickListener(v -> startActivity(new Intent(this, MapActivity.class)));
         mac.setOnClickListener(v -> spuren());
         rep.setOnClickListener(v -> exportReport());
         reset.setOnClickListener(v -> {
@@ -300,6 +312,77 @@ public class MonitorActivity extends Activity implements MonitorBus.Listener {
                 })
                 .setNegativeButton("OK", null)
                 .show();
+    }
+
+    // ---------- Netz-Bewertung ("warum angreifbar") ----------
+
+    private void showAssessments() {
+        List<Assess> a = bus.snapshotAssessments();
+        if (a.isEmpty()) { toast("Noch keine WLAN-Bewertung – Monitor kurz laufen lassen."); return; }
+        StringBuilder sb = new StringBuilder();
+        for (Assess x : a) {
+            String dot = x.rating.equals("ROT") ? "● ROT" : x.rating.equals("GELB") ? "● GELB" : "● GRÜN";
+            sb.append(dot).append("  ").append(x.ssid).append("   (Risiko ").append(x.score).append("/100)\n");
+            sb.append("  ").append(x.security).append(" · ").append(x.band);
+            if (x.channel > 0) sb.append(" · Kanal ").append(x.channel);
+            sb.append(" · ").append(x.level).append(" dBm");
+            if (x.distanceM > 0) sb.append(" · ~").append((int) x.distanceM).append(" m");
+            sb.append("\n  Hersteller: ").append(x.vendor);
+            if (x.bssid != null && !x.bssid.isEmpty()) sb.append("  ").append(x.bssid);
+            sb.append("\n");
+            for (String r : x.reasons) sb.append("   ⚠ ").append(r).append("\n");
+            for (String fx : x.fixes) sb.append("   → ").append(fx).append("\n");
+            sb.append("\n");
+        }
+        showScroll("Netze – warum angreifbar", sb.toString());
+    }
+
+    // ---------- Geräte im eigenen WLAN ----------
+
+    private void scanDevices() {
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+                .setTitle("Geräte im eigenen WLAN")
+                .setMessage("Suche läuft … (bis ~25 s)")
+                .setNegativeButton("Schließen", null)
+                .create();
+        dlg.show();
+        new Thread(() -> {
+            List<NetScan.Host> hosts = NetScan.scan(getApplicationContext(),
+                    (done, total, found) -> ui.post(() -> {
+                        try { dlg.setMessage("Suche … " + done + "/" + total + "   gefunden: " + found); } catch (Exception ignored) {}
+                    }));
+            java.util.Set<String> known = prefs.getStringSet("known_dev", new java.util.HashSet<>());
+            StringBuilder sb = new StringBuilder();
+            if (hosts.isEmpty()) {
+                sb.append("Kein eigenes WLAN verbunden oder keine Geräte gefunden.\n\n(Der Geräte-Wächter prüft nur das Netz, mit dem dein Handy verbunden ist.)");
+            } else {
+                sb.append(hosts.size()).append(" Geräte online:\n\n");
+                for (NetScan.Host h : hosts) {
+                    sb.append(h.self ? "• DU   " : (h.gateway ? "• ROUTER  " : "• "));
+                    sb.append(h.ip);
+                    if (!h.mac.isEmpty()) sb.append("   ").append(h.mac);
+                    if (!h.vendor.isEmpty()) sb.append("   ").append(h.vendor);
+                    if (!h.self && !known.isEmpty() && !known.contains(h.key())) sb.append("   [NEU]");
+                    sb.append("\n");
+                }
+                sb.append("\nHinweis: Android gibt fremde MAC-Adressen teils nicht mehr frei – dann bleibt die MAC leer, es zählt die IP. Der Live-Wächter meldet neue Geräte automatisch.");
+            }
+            final String out = sb.toString();
+            ui.post(() -> { try { dlg.setMessage(out); } catch (Exception ignored) {} });
+        }, "device-scan-ui").start();
+    }
+
+    private void showScroll(String title, String body) {
+        ScrollView sv = new ScrollView(this);
+        TextView tv = new TextView(this);
+        tv.setTypeface(Typeface.MONOSPACE);
+        tv.setTextColor(GREEN);
+        tv.setTextSize(11);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(dp(14), dp(10), dp(14), dp(10));
+        tv.setText(body);
+        sv.addView(tv);
+        new AlertDialog.Builder(this).setTitle(title).setView(sv).setPositiveButton("OK", null).show();
     }
 
     // ---------- Anzeige ----------

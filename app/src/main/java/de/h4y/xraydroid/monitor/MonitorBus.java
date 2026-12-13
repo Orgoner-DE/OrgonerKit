@@ -40,10 +40,16 @@ public final class MonitorBus {
 
     private final List<String> log = new ArrayList<>();
     private final List<Alert> alerts = new ArrayList<>();
+    private List<Assess> assessments = new ArrayList<>();
     private volatile boolean running = false;
     private volatile Listener listener;
 
     private MonitorBus() {}
+
+    /** Letzte Netz-Bewertungen (eine je sichtbarem WLAN), vom Detector gesetzt. */
+    public synchronized void setAssessments(List<Assess> a) { assessments = a != null ? a : new ArrayList<>(); }
+
+    public synchronized List<Assess> snapshotAssessments() { return new ArrayList<>(assessments); }
 
     public synchronized void setListener(Listener l) { this.listener = l; }
 

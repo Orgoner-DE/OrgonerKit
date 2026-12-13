@@ -106,6 +106,7 @@ public class Detector {
             m.put(bssid, r);
         }
 
+        List<Assess> assesslist = new ArrayList<>();
         for (Map.Entry<String, Map<String, ScanResult>> e : bySsid.entrySet()) {
             String ssid = e.getKey();
             Map<String, ScanResult> aps = e.getValue();
@@ -114,10 +115,11 @@ public class Detector {
             Set<String> secs = new HashSet<>();
             boolean wps = false;
             int best = -200;
+            ScanResult bestR = null;
             for (ScanResult r : aps.values()) {
                 secs.add(security(r.capabilities));
                 if (r.capabilities != null && r.capabilities.toUpperCase().contains("WPS")) wps = true;
-                if (r.level > best) best = r.level;
+                if (r.level > best) { best = r.level; bestR = r; }
             }
 
             // Regel 1: gleiche SSID, aber gemischte Verschlüsselung (offen + gesichert) -> Evil Twin
@@ -147,6 +149,11 @@ public class Detector {
 
             if (wps) bus.log("[i] WLAN \"" + ssid + "\": WPS aktiv (angreifbar).");
 
+            // Pro-Netz-Bewertung (für die Oberfläche: "warum angreifbar")
+            boolean evil = hasOpen && hasSecure;
+            boolean secChanged = prevSec != null && !secs.contains(prevSec) && !secs.isEmpty() && !evil;
+            if (bestR != null) assesslist.add(Assess.of(bestR, evil, secChanged));
+
             // Baseline lernen: stabile, eindeutige, gesicherte Netze merken
             if (aps.size() == 1 && hasSecure && !hasOpen) {
                 String only = secs.iterator().next();
@@ -154,6 +161,8 @@ public class Detector {
             }
             fresh += aps.size();
         }
+        java.util.Collections.sort(assesslist, (x, y) -> Integer.compare(y.score, x.score));
+        bus.setAssessments(assesslist);
 
         // Regel 4: Beacon-/Karma-Flut über gleitenden Durchschnitt
         if (avgNewBssid < 0) avgNewBssid = fresh;
@@ -183,7 +192,7 @@ public class Detector {
 
     // ---------- Mobilfunk ----------
 
-    private static int genOf(CellInfo c) {
+    static int genOf(CellInfo c) {
         if (c instanceof CellInfoLte) return GEN_4G;
         if (c instanceof CellInfoGsm) return GEN_2G;
         if (c instanceof CellInfoWcdma) return GEN_3G;
@@ -191,7 +200,7 @@ public class Detector {
         return GEN_NONE;
     }
 
-    private static String keyOf(CellInfo c) {
+    static String keyOf(CellInfo c) {
         try {
             if (c instanceof CellInfoLte) {
                 android.telephony.CellIdentityLte id = ((CellInfoLte) c).getCellIdentity();
@@ -213,7 +222,7 @@ public class Detector {
         return "?";
     }
 
-    private static int dbmOf(CellInfo c) {
+    static int dbmOf(CellInfo c) {
         try {
             if (c instanceof CellInfoLte) return ((CellInfoLte) c).getCellSignalStrength().getDbm();
             if (c instanceof CellInfoGsm) return ((CellInfoGsm) c).getCellSignalStrength().getDbm();

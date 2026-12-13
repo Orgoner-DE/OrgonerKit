@@ -33,6 +33,12 @@ Zweiter Menüpunkt in der App: **⌁ Funk-Wächter (WLAN/LTE)**. Rein **passiv**
 
 **RF-Aufteilung / Lagebild:** je Durchlauf im Protokoll die Verteilung der WLANs nach Verschlüsselung (WPA3/WPA2/offen …) und Band (2,4 GHz / 5 GHz / 6 GHz) sowie die aktive Mobilfunk-Generation, Signalstärke und Nachbarzahl.
 
+**Netze – „warum angreifbar" (Button „Netze"):** pro sichtbarem WLAN eine Ampel (grün/gelb/rot) mit Risiko-Punkten und Klartext-Begründung plus Gegenmaßnahme – offen/WEP mitlesbar, WPA(1) veraltet, WPS per Pixie-Dust angreifbar, Standard-SSID verrät Modell/Werkspasswort. Dazu Hersteller (aus BSSID-OUI bzw. SSID), Kanal/Band, Pegel und grobe Entfernung. Rein passive Bewertung dessen, was der Scan zeigt – kein Angriff, kein Verbinden, kein Passwort-Test.
+
+**Geräte-Wächter (Button „Geräte" + Live-Alarm):** scannt das eigene WLAN (Ping-Sweep des eigenen Subnetzes + ARP-Cache), lernt die normalen Geräte und meldet ein neues/unbekanntes Gerät als Alarm – zeigt IP, MAC (soweit Android sie freigibt) und Hersteller. Nur das eigene, verbundene Netz; kein Login, kein Eingriff.
+
+**Lagekarte (Button „Karte"):** offline, selbst gezeichnet mit dem Android-Canvas (kein Karten-Server, keine externe Engine → keine Lizenz-/Performance-Last). Zeigt die eigenen Messpunkte und die signalgewichtet geschätzten Sender-Positionen (Wardriving), filterbar nach WLAN / 2G / 3G / 4G / 5G. Ehrlich: Android gibt keine echten Mast-Koordinaten heraus – die Positionen sind Schätzungen aus der Signalstärke und werden mit mehr Messpunkten aus verschiedenen Richtungen genauer.
+
 **Spuren / Stealth:** Lokal-Modus (die App macht keine Netz-/Update-Abfragen mehr), Direktsprung zu WLAN-MAC-Randomisierung und **Funkstille (Flugmodus)**, Protokoll und Lern-Basis jederzeit löschbar. Bericht als HTML nach `Download/XrayDroid`.
 
 **Lern-Basis:** der Monitor merkt sich stabile, gesicherte Netze und bekannte Zellen und schlägt bei Abweichungen an; „Reset" vergisst sie wieder.
