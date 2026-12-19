@@ -51,10 +51,14 @@ jobs:
           if ($LASTEXITCODE) { throw 'Autostart einrichten fehlgeschlagen' }
           $t = Get-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard'
           $t.Triggers | Format-List | Out-String
+          Get-ChildItem "$env:ProgramData\2H4Y\StickDoc" | Format-Table Name,Length | Out-String
           Start-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard'
+          Start-Sleep 20
+          Get-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard' | Get-ScheduledTaskInfo | Format-List | Out-String
+          Get-WinEvent -LogName 'Microsoft-Windows-TaskScheduler/Operational' -MaxEvents 15 -ErrorAction SilentlyContinue | Format-Table TimeCreated,Id,Message -Wrap | Out-String -Width 200
           $log = "$env:ProgramData\2H4Y\StickDoc\AutoGuard.log"
-          for ($i = 0; $i -lt 90 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern '=== fertig' -Quiet)); $i++) { Start-Sleep 5 }
-          Get-Content $log
+          for ($i = 0; $i -lt 60 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern '=== fertig' -Quiet)); $i++) { Start-Sleep 5 }
+          if (Test-Path $log) { Get-Content $log } else { Get-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard' | Get-ScheduledTaskInfo | Format-List | Out-String; Write-Host '--- direkter Lauf zur Diagnose ---'; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:ProgramData\2H4Y\StickDoc\AutoGuard.ps1"; Get-Content $log -ErrorAction SilentlyContinue }
           if (-not (Select-String -Path $log -Pattern '=== fertig' -Quiet)) { throw 'AutoGuard lief nicht durch' }
           powershell -NoProfile -ExecutionPolicy Bypass -File $s -RemoveAutostart
           if (Get-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard' -ErrorAction SilentlyContinue) { throw 'Aufgabe nicht entfernt' }

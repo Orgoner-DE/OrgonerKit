@@ -218,7 +218,7 @@ Register-Action 'A7' 'A' 'Temp-Dateien aufraeumen' 'repair' {
 Register-Action 'A8' 'A' 'Geraete und Treiber mit Problemen' 'info' {
     $bad = @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.Status -in 'Error','Degraded','Unknown' -and $_.Present })
     if ($bad.Count -eq 0) { Add-Result 'A' 'Geraete' 'OK' 'alle Geraete ohne Fehler' }
-    else { foreach ($d in $bad) { Add-Result 'A' "Geraet: $($d.FriendlyName)" 'WARN' "$($d.Class) - $($d.Status)" } }
+    else { foreach ($d in $bad) { $n = $d.FriendlyName; if (-not $n) { $n = $d.InstanceId }; Add-Result 'A' "Geraet: $n" 'WARN' "$($d.Class) - $($d.Status)" } }
 } -InCheck
 
 Register-Action 'A9' 'A' 'Kritische Fehler im Ereignisprotokoll (7 Tage)' 'info' {
@@ -441,7 +441,8 @@ Register-Action 'C10' 'C' 'Firewall und SmartScreen' 'info' {
     foreach ($p in Get-NetFirewallProfile -ErrorAction SilentlyContinue) {
         Add-Result 'C' "Firewall $($p.Name)" $(if ($p.Enabled) {'OK'} else {'FAIL'}) $(if ($p.Enabled) {'an'} else {'AUS'})
     }
-    $ss = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -Name SmartScreenEnabled -ErrorAction SilentlyContinue).SmartScreenEnabled
+    $ss = $null
+    try { $ss = Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -Name SmartScreenEnabled -ErrorAction Stop } catch { $ss = 'Standard' }
     if ($ss -eq 'Off') { Add-Result 'C' 'SmartScreen' 'WARN' 'aus' } else { Add-Result 'C' 'SmartScreen' 'OK' "an ($ss)" }
 } -InCheck
 
