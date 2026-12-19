@@ -1,0 +1,5 @@
+[autorun]
+label=2H4Y STICKDOC
+icon=2H4Y\WIN\stickdoc.ico
+action=2H4Y StickDoc starten
+open=START.cmd

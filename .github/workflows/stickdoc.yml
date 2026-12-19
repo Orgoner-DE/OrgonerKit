@@ -1,0 +1,85 @@
+name: Build 2H4Y StickDoc
+on:
+  push:
+    branches: [stickdoc]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  test-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version = 1.0.<run>
+        shell: pwsh
+        run: |
+          $v = "1.0.${{ github.run_number }}"
+          Set-Content -Path stick/2H4Y/WIN/VERSION -Value $v -NoNewline -Encoding ascii
+          "APPV=$v" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Syntax (Windows PowerShell 5.1 + PowerShell 7)
+        shell: powershell
+        run: |
+          $bad = 0
+          foreach ($f in Get-ChildItem stick -Recurse -Filter *.ps1) {
+            $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e)
+            if ($e) { $bad++; $e | ForEach-Object { "$($f.Name):$($_.Extent.StartLineNumber) $($_.Message)" } }
+          }
+          if ($bad) { exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File stick/2H4Y/WIN/StickDoc.ps1 -SelfTest
+          if ($LASTEXITCODE) { exit 1 }
+
+      - name: PSScriptAnalyzer (nur Fehler)
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $r = Invoke-ScriptAnalyzer -Path stick -Recurse -Severity Error
+          $r | Format-Table -AutoSize | Out-String -Width 200
+          if ($r) { exit 1 }
+
+      - name: Praxistest (Admin, Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $s = "stick/2H4Y/WIN/StickDoc.ps1"
+          foreach ($id in 'A1','A8','A9','B7','C9','C10','D2') {
+            powershell -NoProfile -ExecutionPolicy Bypass -File $s -Run $id -NoPause
+            if ($LASTEXITCODE) { throw "$id fehlgeschlagen" }
+          }
+          # Autostart: einrichten, ausloesen, Protokoll pruefen, entfernen
+          powershell -NoProfile -ExecutionPolicy Bypass -File $s -InstallAutostart
+          if ($LASTEXITCODE) { throw 'Autostart einrichten fehlgeschlagen' }
+          $t = Get-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard'
+          $t.Triggers | Format-List | Out-String
+          Start-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard'
+          $log = "$env:ProgramData\2H4Y\StickDoc\AutoGuard.log"
+          for ($i = 0; $i -lt 90 -and -not ((Test-Path $log) -and (Select-String -Path $log -Pattern '=== fertig' -Quiet)); $i++) { Start-Sleep 5 }
+          Get-Content $log
+          if (-not (Select-String -Path $log -Pattern '=== fertig' -Quiet)) { throw 'AutoGuard lief nicht durch' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File $s -RemoveAutostart
+          if (Get-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard' -ErrorAction SilentlyContinue) { throw 'Aufgabe nicht entfernt' }
+          Get-ChildItem stick/2H4Y/REPORTS
+
+      - name: Paket bauen
+        shell: pwsh
+        run: |
+          Remove-Item stick/2H4Y/REPORTS, stick/2H4Y/STICK.ID, stick/2H4Y/TOOLS -Recurse -Force -ErrorAction SilentlyContinue
+          $zip = "StickDoc-$env:APPV.zip"
+          Compress-Archive -Path stick/* -DestinationPath $zip
+          $h = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          Set-Content -Path "$zip.sha256" -Value "$h  $zip" -NoNewline -Encoding ascii
+          "ZIP=$zip" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: stickdoc-${{ env.APPV }}
+          name: 2H4Y StickDoc ${{ env.APPV }}
+          body: |
+            2H4Y // STICKDOC - Werkzeugkasten fuer den USB-Stick (2HARD4YOU // MITTELTHUERINGEN 777)
+            ZIP auf die Wurzel des Sticks entpacken, START.cmd doppelklicken.
+            Kategorien: Allgemeine Fehlerbehebung | Start & Boot (Fehler 1962) | Security - Microsoft (Defender, Offline-Scan vor dem Windows-Start, Safety Scanner) | Autostart (von allein) | Update
+            Auf windows-latest getestet: Syntax PS 5.1/7, Selbsttest, Praxistest inkl. Autostart-Aufgabe.
+          files: |
+            ${{ env.ZIP }}
+            ${{ env.ZIP }}.sha256

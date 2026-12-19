@@ -1,0 +1,10 @@
+{
+  "AutoOnBoot": true,
+  "AutoOnPlug": true,
+  "AutoUpdateSignatures": true,
+  "AutoQuickScan": true,
+  "AutoScanSticks": true,
+  "AutoHealthReport": true,
+  "AutoBootOrderCheck": true,
+  "UpdateCheckOnStart": true
+}

@@ -1,0 +1,25 @@
+2H4Y // STICKDOC  -  2HARD4YOU // MITTELTHUERINGEN 777
+=====================================================
+
+START.cmd           Doppelklick -> Menue (fragt nach Administratorrechten)
+KOMPLETT-CHECK.cmd  Doppelklick -> alles Ungefaehrliche automatisch pruefen, Bericht oeffnet sich
+
+Kategorien im Menue
+  1 Allgemeine Fehlerbehebung   Systembericht, SFC, DISM, Laufwerk pruefen, Netzwerk-Reset,
+                                Windows Update reparieren, Temp aufraeumen, Problem-Treiber, Ereignisprotokoll
+  2 Start & Boot (Fehler 1962)  BCD sichern, Bootreihenfolge pruefen/reparieren, WinRE, Wiederherstellungspunkt,
+                                erweiterte Startoptionen, abgesicherter Modus, ist der Stick bootfaehig?
+  3 Security - Microsoft        Defender-Status, Signaturen, Schnell-/Komplettscan, Stick scannen,
+                                Microsoft Defender OFFLINE-Scan (Neustart, scannt VOR dem Windows-Start),
+                                Microsoft Safety Scanner (laedt msert.exe von Microsoft, prueft die Signatur),
+                                Bedrohungsverlauf, Autostart-Eintraege, Firewall/SmartScreen
+  4 Autostart                   richtet eine geplante Aufgabe ein, die VON ALLEIN laeuft:
+                                bei jedem Windows-Start und/oder beim Einstecken eines Sticks
+  5 Update                      neue Version von GitHub holen (Einstellungen bleiben)
+
+Warum nicht autorun.inf?
+  Windows startet seit Windows 7 nichts mehr automatisch von USB-Sticks (Schutz gegen Viren).
+  autorun.inf setzt hier nur Namen und Symbol. Das "von allein" erledigt Menue 4 einmalig pro PC.
+
+Berichte: Ordner 2H4Y\REPORTS auf dem Stick
+Updates:  https://github.com/Orgoner-DE/OrgonerKit/releases  (Tags stickdoc-...)

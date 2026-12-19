@@ -1,0 +1,707 @@
+﻿<#
+  2H4Y // STICKDOC  -  2HARD4YOU // MITTELTHUERINGEN 777
+  Werkzeugkasten fuer Windows 10/11 auf dem USB-Stick.
+
+  Kategorien:
+    1  Allgemeine Fehlerbehebung
+    2  Start & Boot (Fehler 1962, Bootreihenfolge, Wiederherstellung)
+    3  Security - Microsoft (Defender, Offline-Scan vor dem Windows-Start, Safety Scanner)
+    4  Autostart (laeuft von allein: bei jedem Windows-Start und/oder beim Einstecken)
+    5  Update
+    6  Komplett-Check (alles Ungefaehrliche automatisch, mit Bericht)
+
+  Aufruf:  START.cmd  (Doppelklick)   oder   StickDoc.ps1 [-Run <Id|Check>] [-NoPause] [-SelfTest]
+#>
+[CmdletBinding()]
+param(
+    [string]$Run = '',
+    [switch]$NoPause,
+    [switch]$InstallAutostart,
+    [switch]$RemoveAutostart,
+    [switch]$SelfTest
+)
+
+Set-StrictMode -Version 2
+$ErrorActionPreference = 'Continue'
+
+# ------------------------------------------------------------------ Grundwerte
+$script:Here      = Split-Path -Parent $MyInvocation.MyCommand.Path          # ...\2H4Y\WIN
+$script:StickRoot = Split-Path -Parent (Split-Path -Parent $script:Here)     # Stick-Wurzel
+$script:Version   = (Get-Content -LiteralPath (Join-Path $script:Here 'VERSION') -ErrorAction SilentlyContinue | Select-Object -First 1)
+if (-not $script:Version) { $script:Version = '1.0.0' }
+$script:UpdateRepo   = 'Orgoner-DE/OrgonerKit'
+$script:UpdatePrefix = 'stickdoc-'
+$script:TaskName     = '2H4Y StickDoc AutoGuard'
+$script:InstallDir   = Join-Path $env:ProgramData '2H4Y\StickDoc'
+$script:ConfigPath   = Join-Path $script:Here 'config.json'
+$script:Results      = New-Object System.Collections.ArrayList
+$script:StartedAt    = Get-Date
+
+# Berichte auf den Stick, sonst nach ProgramData
+$script:ReportDir = Join-Path $script:StickRoot '2H4Y\REPORTS'
+try { New-Item -ItemType Directory -Force -Path $script:ReportDir -ErrorAction Stop | Out-Null }
+catch { $script:ReportDir = Join-Path $script:InstallDir 'REPORTS'; New-Item -ItemType Directory -Force -Path $script:ReportDir | Out-Null }
+
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+# ------------------------------------------------------------------ Konfiguration
+function Get-DefaultConfig {
+    [ordered]@{
+        AutoOnBoot          = $true    # Autostart-Pruefung bei jedem Windows-Start
+        AutoOnPlug          = $true    # Autostart-Pruefung beim Einstecken eines Sticks
+        AutoUpdateSignatures= $true    # Defender-Signaturen aktualisieren
+        AutoQuickScan       = $true    # Defender-Schnellscan
+        AutoScanSticks      = $true    # jeden eingesteckten Wechseldatentraeger scannen
+        AutoHealthReport    = $true    # kurzer Gesundheitsbericht
+        AutoBootOrderCheck  = $true    # Bootreihenfolge (Fehler 1962) pruefen, nur melden
+        UpdateCheckOnStart  = $true    # beim Start nach neuer StickDoc-Version schauen
+    }
+}
+
+function Read-Config {
+    $cfg = Get-DefaultConfig
+    if (Test-Path -LiteralPath $script:ConfigPath) {
+        try {
+            $j = Get-Content -LiteralPath $script:ConfigPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($k in @($cfg.Keys)) { if ($j.PSObject.Properties.Name -contains $k) { $cfg[$k] = [bool]$j.$k } }
+        } catch { Write-Warn "config.json defekt - nehme Standardwerte." }
+    }
+    return $cfg
+}
+
+function Save-Config($cfg) {
+    try { ($cfg | ConvertTo-Json) | Set-Content -LiteralPath $script:ConfigPath -Encoding UTF8 -ErrorAction Stop }
+    catch { Write-Warn "Konnte config.json nicht speichern: $($_.Exception.Message)" }
+}
+
+# ------------------------------------------------------------------ Ausgabe
+function Write-Line([string]$t, [string]$c = 'Gray') { Write-Host $t -ForegroundColor $c }
+function Write-Ok([string]$t)   { Write-Host "  [OK]   $t" -ForegroundColor Green }
+function Write-Warn([string]$t) { Write-Host "  [!!]   $t" -ForegroundColor Yellow }
+function Write-Bad([string]$t)  { Write-Host "  [XX]   $t" -ForegroundColor Red }
+function Write-Info([string]$t) { Write-Host "  [..]   $t" -ForegroundColor Cyan }
+
+function Add-Result([string]$Cat, [string]$Title, [ValidateSet('OK','WARN','FAIL','INFO')][string]$Status, [string]$Detail = '') {
+    [void]$script:Results.Add([pscustomobject]@{ Time = (Get-Date); Cat = $Cat; Title = $Title; Status = $Status; Detail = $Detail })
+    switch ($Status) {
+        'OK'   { Write-Ok   "$Title  $Detail" }
+        'WARN' { Write-Warn "$Title  $Detail" }
+        'FAIL' { Write-Bad  "$Title  $Detail" }
+        'INFO' { Write-Info "$Title  $Detail" }
+    }
+}
+
+function Show-Banner {
+    Clear-Host
+    Write-Line '  ____  _   _ _  _ __   __   ____ _____ ___ ____ _  ______   ___   ____ ' Magenta
+    Write-Line ' |___ \| | | | || |\ \ / /  / ___|_   _|_ _/ ___| |/ /  _ \ / _ \ / ___|' Magenta
+    Write-Line '   __) | |_| | || |_\ V /   \___ \ | |  | | |   | '' /| | | | | | | |    ' Cyan
+    Write-Line '  / __/|  _  |__   _|| |     ___) || |  | | |___| . \| |_| | |_| | |___ ' Cyan
+    Write-Line ' |_____|_| |_|  |_|  |_|    |____/ |_| |___\____|_|\_\____/ \___/ \____|' Cyan
+    Write-Line "        2HARD4YOU // MITTELTHUERINGEN 777          v$($script:Version)" DarkMagenta
+    Write-Line ''
+}
+
+function Confirm-Step([string]$Question) {
+    $a = Read-Host "  $Question [j/N]"
+    return ($a -match '^(j|ja|y|yes)$')
+}
+
+function Test-Admin {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    return (New-Object Security.Principal.WindowsPrincipal($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+# Externes Programm live laufen lassen, Exitcode zurueck
+function Invoke-Native([string]$Exe, [string[]]$Arguments) {
+    Write-Line "  > $Exe $($Arguments -join ' ')" DarkGray
+    & $Exe @Arguments
+    return $LASTEXITCODE
+}
+
+# Externes Programm, Ausgabe einsammeln
+function Get-NativeOutput([string]$Exe, [string[]]$Arguments) {
+    $out = & $Exe @Arguments 2>&1 | Out-String
+    return $out
+}
+
+# ================================================================== AKTIONEN
+# Kind: info = nur lesen | repair = aendert etwas | reboot = startet neu
+$script:Actions = @()
+function Register-Action([string]$Id, [string]$Cat, [string]$Title, [string]$Kind, [scriptblock]$Do, [switch]$InCheck) {
+    $script:Actions += [pscustomobject]@{ Id = $Id; Cat = $Cat; Title = $Title; Kind = $Kind; Do = $Do; InCheck = [bool]$InCheck }
+}
+
+$script:Categories = [ordered]@{
+    'A' = 'Allgemeine Fehlerbehebung'
+    'B' = 'Start & Boot (Fehler 1962)'
+    'C' = 'Security - Microsoft'
+    'D' = 'Autostart (laeuft von allein)'
+    'E' = 'Update'
+}
+
+# ---------------------------------------------------------------- A Allgemein
+Register-Action 'A1' 'A' 'Systembericht (Windows, Speicher, Laufwerke)' 'info' {
+    $os = Get-CimInstance Win32_OperatingSystem
+    $cs = Get-CimInstance Win32_ComputerSystem
+    $up = (Get-Date) - $os.LastBootUpTime
+    Add-Result 'A' 'Windows' 'INFO' ("{0} {1} (Build {2})" -f $os.Caption, $os.OSArchitecture, $os.BuildNumber)
+    Add-Result 'A' 'Rechner' 'INFO' ("{0} {1}, RAM {2:N1} GB, laeuft seit {3}d {4}h" -f $cs.Manufacturer, $cs.Model, ($cs.TotalPhysicalMemory/1GB), $up.Days, $up.Hours)
+    $fw = $env:firmware_type; if (-not $fw) { $fw = 'unbekannt' }
+    Add-Result 'A' 'Firmware' 'INFO' $fw
+    foreach ($v in Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' -and $_.Size -gt 0 }) {
+        $free = $v.SizeRemaining / $v.Size * 100
+        $st = 'OK'; if ($free -lt 10) { $st = 'WARN' }
+        Add-Result 'A' "Laufwerk $($v.DriveLetter):" $st ("{0:N0} GB frei von {1:N0} GB ({2:N0} %), Zustand: {3}" -f ($v.SizeRemaining/1GB), ($v.Size/1GB), $free, $v.HealthStatus)
+    }
+    foreach ($d in Get-PhysicalDisk -ErrorAction SilentlyContinue) {
+        $st = 'OK'; if ($d.HealthStatus -ne 'Healthy') { $st = 'WARN' }
+        Add-Result 'A' "Datentraeger $($d.FriendlyName)" $st ("{0}, {1}, {2:N0} GB" -f $d.MediaType, $d.HealthStatus, ($d.Size/1GB))
+    }
+} -InCheck
+
+Register-Action 'A2' 'A' 'Systemdateien reparieren (SFC)' 'repair' {
+    $rc = Invoke-Native "$env:windir\System32\sfc.exe" @('/scannow')
+    if ($rc -eq 0) { Add-Result 'A' 'SFC' 'OK' 'fertig - Details: C:\Windows\Logs\CBS\CBS.log' }
+    else { Add-Result 'A' 'SFC' 'WARN' "Exitcode $rc - danach A3 (DISM) laufen lassen und SFC wiederholen" }
+}
+
+Register-Action 'A3' 'A' 'Windows-Abbild reparieren (DISM RestoreHealth)' 'repair' {
+    $rc = Invoke-Native "$env:windir\System32\dism.exe" @('/Online','/Cleanup-Image','/RestoreHealth')
+    if ($rc -eq 0) { Add-Result 'A' 'DISM' 'OK' 'Komponentenspeicher repariert/intakt' }
+    else { Add-Result 'A' 'DISM' 'FAIL' "Exitcode $rc - Internet noetig; Log: C:\Windows\Logs\DISM\dism.log" }
+}
+
+Register-Action 'A4' 'A' 'Laufwerk C: pruefen und reparieren' 'repair' {
+    $r = Repair-Volume -DriveLetter C -Scan -ErrorAction SilentlyContinue
+    if ($r -eq 'NoErrorsFound') { Add-Result 'A' 'Laufwerk C:' 'OK' 'keine Fehler'; return }
+    Add-Result 'A' 'Laufwerk C:' 'WARN' "Scan: $r"
+    if (Confirm-Step 'Fehler jetzt beheben (SpotFix, kurz offline)?') {
+        $f = Repair-Volume -DriveLetter C -SpotFix -ErrorAction SilentlyContinue
+        Add-Result 'A' 'Laufwerk C: SpotFix' 'INFO' "$f"
+    }
+}
+
+Register-Action 'A5' 'A' 'Netzwerk zuruecksetzen (DNS, Winsock, IP)' 'repair' {
+    [void](Invoke-Native 'ipconfig.exe' @('/flushdns'))
+    [void](Invoke-Native 'netsh.exe' @('winsock','reset'))
+    [void](Invoke-Native 'netsh.exe' @('int','ip','reset'))
+    Add-Result 'A' 'Netzwerk' 'OK' 'zurueckgesetzt - wirkt nach dem Neustart'
+}
+
+Register-Action 'A6' 'A' 'Windows Update reparieren' 'repair' {
+    $svc = 'wuauserv','bits','cryptsvc','msiserver'
+    foreach ($s in $svc) { Stop-Service -Name $s -Force -ErrorAction SilentlyContinue }
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    foreach ($p in @("$env:windir\SoftwareDistribution", "$env:windir\System32\catroot2")) {
+        if (Test-Path -LiteralPath $p) {
+            try { Rename-Item -LiteralPath $p -NewName ((Split-Path $p -Leaf) + ".bak-$stamp") -ErrorAction Stop; Write-Ok "$p gesichert" }
+            catch { Write-Warn "$p nicht umbenennbar: $($_.Exception.Message)" }
+        }
+    }
+    foreach ($s in $svc) { Start-Service -Name $s -ErrorAction SilentlyContinue }
+    Add-Result 'A' 'Windows Update' 'OK' "Cache neu angelegt (alte Ordner *.bak-$stamp)"
+}
+
+Register-Action 'A7' 'A' 'Temp-Dateien aufraeumen' 'repair' {
+    $before = 0
+    $paths = @($env:TEMP, "$env:windir\Temp")
+    foreach ($p in $paths) {
+        Get-ChildItem -LiteralPath $p -Recurse -Force -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-1) } |
+            ForEach-Object { $before += $_.Length; Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
+    }
+    Add-Result 'A' 'Temp aufgeraeumt' 'OK' ("ca. {0:N0} MB frei geworden" -f ($before/1MB))
+}
+
+Register-Action 'A8' 'A' 'Geraete und Treiber mit Problemen' 'info' {
+    $bad = @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.Status -in 'Error','Degraded','Unknown' -and $_.Present })
+    if ($bad.Count -eq 0) { Add-Result 'A' 'Geraete' 'OK' 'alle Geraete ohne Fehler' }
+    else { foreach ($d in $bad) { Add-Result 'A' "Geraet: $($d.FriendlyName)" 'WARN' "$($d.Class) - $($d.Status)" } }
+} -InCheck
+
+Register-Action 'A9' 'A' 'Kritische Fehler im Ereignisprotokoll (7 Tage)' 'info' {
+    $ev = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; Level = 1,2; StartTime = (Get-Date).AddDays(-7) } -MaxEvents 300 -ErrorAction SilentlyContinue)
+    if ($ev.Count -eq 0) { Add-Result 'A' 'Ereignisprotokoll' 'OK' 'keine kritischen Fehler'; return }
+    $grp = $ev | Group-Object ProviderName, Id | Sort-Object Count -Descending | Select-Object -First 8
+    foreach ($g in $grp) {
+        $e = $g.Group[0]
+        $msg = ($e.Message -split "`r?`n")[0]; if ($msg.Length -gt 120) { $msg = $msg.Substring(0,120) + '...' }
+        Add-Result 'A' "$($e.ProviderName) #$($e.Id)" 'WARN' "$($g.Count)x - $msg"
+    }
+} -InCheck
+
+# ---------------------------------------------------------------- B Boot
+$script:BootMgrGuid = '{9dea862c-5cdd-4e70-acc1-f32b344d4795}'
+
+function Get-FirmwareOrder {
+    $txt = Get-NativeOutput 'bcdedit.exe' @('/enum','{fwbootmgr}','/v')
+    $guids = @(); $inOrder = $false
+    foreach ($l in ($txt -split "`r?`n")) {
+        if ($l -match '^\s*displayorder\s+(\{[0-9a-fA-F-]+\})') { $inOrder = $true; $guids += $Matches[1].ToLower(); continue }
+        if ($inOrder -and $l -match '^\s+(\{[0-9a-fA-F-]+\})\s*$') { $guids += $Matches[1].ToLower(); continue }
+        if ($inOrder) { $inOrder = $false }
+    }
+    return ,$guids
+}
+
+Register-Action 'B1' 'B' 'Startkonfiguration (BCD) auf den Stick sichern' 'info' {
+    $f = Join-Path $script:ReportDir ("BCD-{0}-{1}.bak" -f $env:COMPUTERNAME, (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    $rc = Invoke-Native 'bcdedit.exe' @('/export', $f)
+    if ($rc -eq 0) { Add-Result 'B' 'BCD-Sicherung' 'OK' $f } else { Add-Result 'B' 'BCD-Sicherung' 'FAIL' "Exitcode $rc" }
+}
+
+Register-Action 'B2' 'B' 'Bootreihenfolge pruefen (Fehler 1962)' 'repair' {
+    if ($env:firmware_type -ne 'UEFI') { Add-Result 'B' 'Bootreihenfolge' 'INFO' "BIOS/Legacy-Start ($env:firmware_type) - Reihenfolge im BIOS-Setup (F1/F2) pruefen"; return }
+    $order = Get-FirmwareOrder
+    if ($order.Count -eq 0) { Add-Result 'B' 'Bootreihenfolge' 'WARN' 'konnte die Firmware-Reihenfolge nicht lesen'; return }
+    if ($order -notcontains $script:BootMgrGuid) {
+        Add-Result 'B' 'Bootreihenfolge' 'FAIL' 'Windows Boot Manager fehlt in der Firmware-Liste (typisch fuer Fehler 1962)'
+    } elseif ($order[0] -eq $script:BootMgrGuid) {
+        Add-Result 'B' 'Bootreihenfolge' 'OK' 'Windows Boot Manager steht an erster Stelle'; return
+    } else {
+        Add-Result 'B' 'Bootreihenfolge' 'WARN' "Windows Boot Manager steht an Stelle $([array]::IndexOf($order,$script:BootMgrGuid)+1)"
+    }
+    if ($script:Unattended) { return }
+    if (Confirm-Step 'Windows Boot Manager an die erste Stelle setzen?') {
+        $rc = Invoke-Native 'bcdedit.exe' @('/set','{fwbootmgr}','displayorder','{bootmgr}','/addfirst')
+        if ($rc -eq 0) { Add-Result 'B' 'Bootreihenfolge' 'OK' 'Windows Boot Manager jetzt an erster Stelle' }
+        else { Add-Result 'B' 'Bootreihenfolge' 'FAIL' "Exitcode $rc - dann den Stick mit Variante Boot-Doktor nutzen" }
+    }
+} -InCheck
+
+Register-Action 'B3' 'B' 'Wiederherstellungsumgebung (WinRE) pruefen/aktivieren' 'repair' {
+    $txt = Get-NativeOutput 'reagentc.exe' @('/info')
+    if ($txt -match '(Enabled|Aktiviert)') { Add-Result 'B' 'WinRE' 'OK' 'aktiv'; return }
+    Add-Result 'B' 'WinRE' 'WARN' 'nicht aktiv'
+    if ($script:Unattended) { return }
+    if (Confirm-Step 'WinRE aktivieren?') {
+        $rc = Invoke-Native 'reagentc.exe' @('/enable')
+        if ($rc -eq 0) { Add-Result 'B' 'WinRE' 'OK' 'aktiviert' } else { Add-Result 'B' 'WinRE' 'FAIL' "Exitcode $rc" }
+    }
+} -InCheck
+
+Register-Action 'B4' 'B' 'Wiederherstellungspunkt erstellen' 'repair' {
+    try {
+        Enable-ComputerRestore -Drive "$env:SystemDrive\" -ErrorAction SilentlyContinue
+        Checkpoint-Computer -Description ("2H4Y StickDoc " + (Get-Date -Format 'yyyy-MM-dd HH:mm')) -RestorePointType MODIFY_SETTINGS -ErrorAction Stop
+        Add-Result 'B' 'Wiederherstellungspunkt' 'OK' 'erstellt'
+    } catch { Add-Result 'B' 'Wiederherstellungspunkt' 'WARN' $_.Exception.Message }
+}
+
+Register-Action 'B5' 'B' 'Neustart in die erweiterten Startoptionen' 'reboot' {
+    [void](Invoke-Native 'shutdown.exe' @('/r','/o','/t','15'))
+    Add-Result 'B' 'Neustart' 'INFO' 'in 15 s in die erweiterten Startoptionen (abbrechen: shutdown /a)'
+}
+
+Register-Action 'B6' 'B' 'Abgesicherter Modus beim naechsten Start EIN/AUS' 'reboot' {
+    $cur = Get-NativeOutput 'bcdedit.exe' @('/enum','{current}')
+    if ($cur -match 'safeboot') {
+        $rc = Invoke-Native 'bcdedit.exe' @('/deletevalue','{current}','safeboot')
+        Add-Result 'B' 'Abgesicherter Modus' 'OK' "AUS (Exitcode $rc) - naechster Start normal"
+    } else {
+        $rc = Invoke-Native 'bcdedit.exe' @('/set','{current}','safeboot','minimal')
+        Add-Result 'B' 'Abgesicherter Modus' 'OK' "EIN (Exitcode $rc) - bleibt an, bis du hier wieder AUS waehlst"
+    }
+}
+
+Register-Action 'B7' 'B' 'Ist dieser Stick bootfaehig?' 'info' {
+    $efi = Test-Path -LiteralPath (Join-Path $script:StickRoot 'EFI\BOOT\BOOTX64.EFI')
+    $doc = Test-Path -LiteralPath (Join-Path $script:StickRoot '2H4Y\BOOTDOC')
+    if ($efi) { Add-Result 'B' 'Stick' 'OK' 'bootfaehig (UEFI) - beim PC-Start F12 druecken und den Stick waehlen' }
+    else { Add-Result 'B' 'Stick' 'INFO' 'nicht bootfaehig - in der App 2H4Y USB Format die Variante Boot-Doktor oder Boot-Virenscan waehlen' }
+    if ($doc) { Add-Result 'B' 'Boot-Doktor' 'INFO' 'Boot-Doktor ist auf dem Stick' }
+} -InCheck
+
+# ---------------------------------------------------------------- C Security
+function Test-DefenderActive {
+    try { $s = Get-MpComputerStatus -ErrorAction Stop; return ($s.AMServiceEnabled -and $s.AntivirusEnabled -and $s.AMRunningMode -ne 'Passive Mode') }
+    catch { return $false }
+}
+
+Register-Action 'C1' 'C' 'Defender-Status' 'info' {
+    try { $s = Get-MpComputerStatus -ErrorAction Stop } catch { Add-Result 'C' 'Defender' 'FAIL' 'Defender nicht erreichbar (anderer Virenschutz aktiv?)'; return }
+    $mode = ''; if ($s.PSObject.Properties.Name -contains 'AMRunningMode') { $mode = $s.AMRunningMode }
+    Add-Result 'C' 'Defender aktiv' $(if ($s.AntivirusEnabled) {'OK'} else {'FAIL'}) "Modus: $mode"
+    Add-Result 'C' 'Echtzeitschutz' $(if ($s.RealTimeProtectionEnabled) {'OK'} else {'FAIL'}) ''
+    Add-Result 'C' 'Manipulationsschutz' $(if ($s.IsTamperProtected) {'OK'} else {'WARN'}) ''
+    Add-Result 'C' 'Signaturen' $(if ($s.AntivirusSignatureAge -le 2) {'OK'} else {'WARN'}) ("{0} Tage alt, Version {1}" -f $s.AntivirusSignatureAge, $s.AntivirusSignatureVersion)
+    Add-Result 'C' 'Letzter Schnellscan' 'INFO' ("vor {0} Tagen" -f $s.QuickScanAge)
+    Add-Result 'C' 'Letzter Komplettscan' 'INFO' ("vor {0} Tagen" -f $s.FullScanAge)
+} -InCheck
+
+Register-Action 'C2' 'C' 'Defender-Signaturen aktualisieren' 'repair' {
+    try { Update-MpSignature -ErrorAction Stop; Add-Result 'C' 'Signaturen' 'OK' 'aktualisiert' }
+    catch {
+        $rc = Invoke-Native "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" @('-SignatureUpdate')
+        if ($rc -eq 0) { Add-Result 'C' 'Signaturen' 'OK' 'aktualisiert (MpCmdRun)' } else { Add-Result 'C' 'Signaturen' 'FAIL' "Exitcode $rc - Internet?" }
+    }
+} -InCheck
+
+Register-Action 'C3' 'C' 'Defender-Schnellscan' 'repair' {
+    try { Start-MpScan -ScanType QuickScan -ErrorAction Stop; Add-Result 'C' 'Schnellscan' 'OK' 'fertig' }
+    catch { Add-Result 'C' 'Schnellscan' 'FAIL' $_.Exception.Message }
+} -InCheck
+
+Register-Action 'C4' 'C' 'Defender-Komplettscan (dauert lange)' 'repair' {
+    try { Start-MpScan -ScanType FullScan -ErrorAction Stop; Add-Result 'C' 'Komplettscan' 'OK' 'fertig' }
+    catch { Add-Result 'C' 'Komplettscan' 'FAIL' $_.Exception.Message }
+}
+
+Register-Action 'C5' 'C' 'Diesen Stick scannen' 'repair' {
+    try { Start-MpScan -ScanType CustomScan -ScanPath $script:StickRoot -ErrorAction Stop; Add-Result 'C' "Stick $($script:StickRoot)" 'OK' 'gescannt' }
+    catch { Add-Result 'C' 'Stick-Scan' 'FAIL' $_.Exception.Message }
+} -InCheck
+
+Register-Action 'C6' 'C' 'Microsoft Defender Offline-Scan VOR dem Windows-Start (Neustart!)' 'reboot' {
+    if (-not (Test-DefenderActive)) { Add-Result 'C' 'Offline-Scan' 'FAIL' 'Defender ist nicht der aktive Virenschutz - Offline-Scan nicht moeglich'; return }
+    if (-not (Get-Command Start-MpWDOScan -ErrorAction SilentlyContinue)) { Add-Result 'C' 'Offline-Scan' 'FAIL' 'Start-MpWDOScan fehlt (Windows zu alt)'; return }
+    Write-Warn 'Der PC startet SOFORT neu. Defender scannt dann ca. 15 Minuten, bevor Windows hochfaehrt.'
+    Write-Warn 'Alles speichern! Ergebnis danach: Windows-Sicherheit > Schutzverlauf.'
+    Add-Result 'C' 'Offline-Scan' 'INFO' 'angestossen - PC startet neu'
+    Save-Report | Out-Null
+    Start-MpWDOScan
+}
+
+Register-Action 'C7' 'C' 'Microsoft Safety Scanner (msert) laden und scannen' 'repair' {
+    $toolDir = Join-Path $script:StickRoot '2H4Y\TOOLS'
+    New-Item -ItemType Directory -Force -Path $toolDir -ErrorAction SilentlyContinue | Out-Null
+    $exe = Join-Path $toolDir 'msert.exe'
+    $url = 'https://go.microsoft.com/fwlink/?LinkId=212732'      # 64 Bit
+    if (-not [Environment]::Is64BitOperatingSystem) { $url = 'https://go.microsoft.com/fwlink/?LinkId=212733' }
+    $old = Get-Item -LiteralPath $exe -ErrorAction SilentlyContinue
+    if (-not $old -or $old.LastWriteTime -lt (Get-Date).AddDays(-9)) {
+        Write-Info 'lade aktuelle Version von Microsoft (ca. 200 MB) ...'
+        try {
+            $pp = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -Uri $url -OutFile "$exe.part" -UseBasicParsing -ErrorAction Stop
+            $ProgressPreference = $pp
+            Move-Item -LiteralPath "$exe.part" -Destination $exe -Force
+        } catch { Add-Result 'C' 'Safety Scanner' 'FAIL' "Download fehlgeschlagen: $($_.Exception.Message)"; return }
+    }
+    $sig = Get-AuthenticodeSignature -LiteralPath $exe
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+        Remove-Item -LiteralPath $exe -Force -ErrorAction SilentlyContinue
+        Add-Result 'C' 'Safety Scanner' 'FAIL' 'Signatur NICHT von Microsoft - Datei geloescht'; return
+    }
+    Add-Result 'C' 'Safety Scanner' 'OK' 'Microsoft-Signatur gueltig'
+    $msArgs = @('/Q')
+    if (-not $script:Unattended -and (Confirm-Step 'Vollstaendig scannen (dauert lange)? Nein = Schnellscan')) { $msArgs = @('/Q','/F') }
+    Write-Info 'Scan laeuft ... (Fenster kann still wirken)'
+    $p = Start-Process -FilePath $exe -ArgumentList $msArgs -Wait -PassThru
+    $log = "$env:windir\debug\msert.log"
+    $tail = ''
+    if (Test-Path -LiteralPath $log) {
+        Copy-Item -LiteralPath $log -Destination (Join-Path $script:ReportDir ("msert-{0}-{1}.log" -f $env:COMPUTERNAME,(Get-Date -Format 'yyyyMMdd-HHmmss'))) -ErrorAction SilentlyContinue
+        $tail = ((Get-Content -LiteralPath $log -Tail 6 -ErrorAction SilentlyContinue) -join ' | ')
+    }
+    $st = 'OK'; if ($tail -match 'infected|Infiziert|Detected|Threat') { $st = 'WARN' }
+    Add-Result 'C' 'Safety Scanner Ergebnis' $st "Exitcode $($p.ExitCode) $tail"
+}
+
+Register-Action 'C8' 'C' 'Bedrohungsverlauf (Defender)' 'info' {
+    $d = @(Get-MpThreatDetection -ErrorAction SilentlyContinue | Where-Object { $_.InitialDetectionTime -gt (Get-Date).AddDays(-30) })
+    if ($d.Count -eq 0) { Add-Result 'C' 'Bedrohungen (30 Tage)' 'OK' 'keine'; return }
+    $names = @{}; foreach ($t in Get-MpThreat -ErrorAction SilentlyContinue) { $names[[string]$t.ThreatID] = $t.ThreatName }
+    foreach ($x in $d | Select-Object -First 15) {
+        $n = $names[[string]$x.ThreatID]; if (-not $n) { $n = "ID $($x.ThreatID)" }
+        Add-Result 'C' "Bedrohung: $n" 'WARN' ("{0:dd.MM. HH:mm} - {1}" -f $x.InitialDetectionTime, (($x.Resources | Select-Object -First 1) -as [string]))
+    }
+} -InCheck
+
+Register-Action 'C9' 'C' 'Autostart-Eintraege pruefen (unsignierte melden)' 'info' {
+    $items = @()
+    foreach ($k in 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run','HKCU:\Software\Microsoft\Windows\CurrentVersion\Run') {
+        $p = Get-ItemProperty -LiteralPath $k -ErrorAction SilentlyContinue
+        if ($p) { foreach ($n in $p.PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' }) { $items += [pscustomobject]@{ Name = $n.Name; Cmd = [string]$n.Value } } }
+    }
+    foreach ($f in "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup") {
+        Get-ChildItem -LiteralPath $f -File -ErrorAction SilentlyContinue | ForEach-Object { $items += [pscustomobject]@{ Name = $_.Name; Cmd = $_.FullName } }
+    }
+    $flag = 0
+    foreach ($i in $items) {
+        $path = $i.Cmd.Trim()
+        if ($path -match '^"([^"]+)"') { $path = $Matches[1] } elseif ($path -match '^(\S+\.(exe|dll|cmd|bat|ps1|vbs|js|lnk))') { $path = $Matches[1] }
+        $path = [Environment]::ExpandEnvironmentVariables($path)
+        $st = 'INFO'; $info = $i.Cmd
+        if (Test-Path -LiteralPath $path -PathType Leaf) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $path -ErrorAction SilentlyContinue
+            if ($sig -and $sig.Status -eq 'Valid') { $st = 'OK'; $info = ($sig.SignerCertificate.Subject -replace '^CN=([^,]+).*','$1') }
+            elseif ($path -notmatch '\.lnk$') { $st = 'WARN'; $flag++; $info = "UNSIGNIERT: $path" }
+        }
+        Add-Result 'C' "Autostart: $($i.Name)" $st $info
+    }
+    $tasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskPath -notlike '\Microsoft\*' -and $_.State -ne 'Disabled' })
+    foreach ($t in $tasks) { Add-Result 'C' "Aufgabe: $($t.TaskPath)$($t.TaskName)" 'INFO' (($t.Actions | Select-Object -First 1).Execute) }
+    if ($flag -eq 0) { Add-Result 'C' 'Autostart' 'OK' "$($items.Count) Eintraege, keine unsignierten" }
+} -InCheck
+
+Register-Action 'C10' 'C' 'Firewall und SmartScreen' 'info' {
+    foreach ($p in Get-NetFirewallProfile -ErrorAction SilentlyContinue) {
+        Add-Result 'C' "Firewall $($p.Name)" $(if ($p.Enabled) {'OK'} else {'FAIL'}) $(if ($p.Enabled) {'an'} else {'AUS'})
+    }
+    $ss = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer' -Name SmartScreenEnabled -ErrorAction SilentlyContinue).SmartScreenEnabled
+    if ($ss -eq 'Off') { Add-Result 'C' 'SmartScreen' 'WARN' 'aus' } else { Add-Result 'C' 'SmartScreen' 'OK' "an ($ss)" }
+} -InCheck
+
+# ---------------------------------------------------------------- D Autostart
+function Get-StickId {
+    $f = Join-Path $script:StickRoot '2H4Y\STICK.ID'
+    if (-not (Test-Path -LiteralPath $f)) { try { [guid]::NewGuid().ToString() | Set-Content -LiteralPath $f -Encoding ASCII } catch {} }
+    return (Get-Content -LiteralPath $f -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+
+Register-Action 'D1' 'D' 'Autostart einrichten / aendern' 'repair' {
+    $cfg = Read-Config
+    if (-not $script:Unattended) { Write-Line '  Was soll von allein laufen? (Enter = so lassen)' Cyan }
+    foreach ($k in @($cfg.Keys)) {
+        if ($script:Unattended) { break }
+        if ($k -eq 'UpdateCheckOnStart') { continue }
+        $cur = if ($cfg[$k]) { 'j' } else { 'n' }
+        $a = Read-Host ("   {0,-22} [{1}]" -f $k, $cur)
+        if ($a -match '^(j|y)') { $cfg[$k] = $true } elseif ($a -match '^n') { $cfg[$k] = $false }
+    }
+    Save-Config $cfg
+    if (-not ($cfg.AutoOnBoot -or $cfg.AutoOnPlug)) { Add-Result 'D' 'Autostart' 'INFO' 'kein Ausloeser gewaehlt - nichts eingerichtet'; return }
+
+    # Lokale, geschuetzte Kopie: die Aufgabe startet NIE Code direkt vom Stick
+    New-Item -ItemType Directory -Force -Path $script:InstallDir | Out-Null
+    Copy-Item -LiteralPath (Join-Path $script:Here 'AutoGuard.ps1') -Destination $script:InstallDir -Force
+    Copy-Item -LiteralPath (Join-Path $script:Here 'VERSION') -Destination $script:InstallDir -Force
+    ($cfg | ConvertTo-Json) | Set-Content -LiteralPath (Join-Path $script:InstallDir 'config.json') -Encoding UTF8
+    (Get-StickId) | Set-Content -LiteralPath (Join-Path $script:InstallDir 'STICK.ID') -Encoding ASCII
+    & icacls.exe $script:InstallDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T /Q | Out-Null
+
+    $triggers = @()
+    if ($cfg.AutoOnBoot) { $t = New-ScheduledTaskTrigger -AtStartup; $t.Delay = 'PT2M'; $triggers += $t }
+    if ($cfg.AutoOnPlug) {
+        & wevtutil.exe sl 'Microsoft-Windows-Partition/Diagnostic' /e:true 2>$null | Out-Null
+        $cls = Get-CimClass -ClassName MSFT_TaskEventTrigger -Namespace 'Root/Microsoft/Windows/TaskScheduler'
+        $et = New-CimInstance -CimClass $cls -ClientOnly
+        $et.Enabled = $true
+        $et.Subscription = '<QueryList><Query Id="0" Path="Microsoft-Windows-Partition/Diagnostic"><Select Path="Microsoft-Windows-Partition/Diagnostic">*[System[(EventID=1006)]]</Select></Query></QueryList>'
+        $triggers += $et
+    }
+    $ps = "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe"
+    $act = New-ScheduledTaskAction -Execute $ps -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "{0}"' -f (Join-Path $script:InstallDir 'AutoGuard.ps1'))
+    $pr  = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -RunLevel Highest
+    $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Hours 3)
+    try {
+        Register-ScheduledTask -TaskName $script:TaskName -TaskPath '\2H4Y\' -Action $act -Trigger $triggers -Principal $pr -Settings $set -Description '2H4Y StickDoc: automatische Pruefung (Defender, Sticks, Gesundheit). Entfernen: StickDoc > Autostart > entfernen.' -Force -ErrorAction Stop | Out-Null
+        $w = @(); if ($cfg.AutoOnBoot) { $w += 'bei jedem Windows-Start' }; if ($cfg.AutoOnPlug) { $w += 'beim Einstecken' }
+        Add-Result 'D' 'Autostart' 'OK' ("eingerichtet: " + ($w -join ' + '))
+    } catch { Add-Result 'D' 'Autostart' 'FAIL' $_.Exception.Message }
+}
+
+Register-Action 'D2' 'D' 'Autostart-Status und letzte Laeufe' 'info' {
+    $t = Get-ScheduledTask -TaskName $script:TaskName -TaskPath '\2H4Y\' -ErrorAction SilentlyContinue
+    if (-not $t) { Add-Result 'D' 'Autostart' 'INFO' 'nicht eingerichtet'; return }
+    $i = $t | Get-ScheduledTaskInfo
+    Add-Result 'D' 'Autostart' 'OK' ("Status {0}, letzter Lauf {1}, Ergebnis {2}" -f $t.State, $i.LastRunTime, $i.LastTaskResult)
+    $log = Join-Path $script:InstallDir 'AutoGuard.log'
+    if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 15 | ForEach-Object { Write-Line "   $_" DarkGray } }
+} -InCheck
+
+Register-Action 'D3' 'D' 'Autostart entfernen' 'repair' {
+    Unregister-ScheduledTask -TaskName $script:TaskName -TaskPath '\2H4Y\' -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $script:InstallDir -Recurse -Force -ErrorAction SilentlyContinue
+    Add-Result 'D' 'Autostart' 'OK' 'entfernt'
+}
+
+# ---------------------------------------------------------------- E Update
+function Get-LatestRelease {
+    $h = @{ 'User-Agent' = '2H4Y-StickDoc'; 'Accept' = 'application/vnd.github+json' }
+    $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($script:UpdateRepo)/releases?per_page=50" -Headers $h -TimeoutSec 8 -ErrorAction Stop
+    $best = $null
+    foreach ($r in $rel) {
+        if ($r.draft -or -not $r.tag_name.StartsWith($script:UpdatePrefix)) { continue }
+        $v = $r.tag_name.Substring($script:UpdatePrefix.Length)
+        try { $vv = [version]$v } catch { continue }
+        if (-not $best -or $vv -gt $best.V) { $best = [pscustomobject]@{ V = $vv; Release = $r } }
+    }
+    return $best
+}
+
+function Test-UpdateQuiet {
+    try {
+        $b = Get-LatestRelease
+        if ($b -and $b.V -gt [version]$script:Version) { return $b.V.ToString() }
+    } catch {}
+    return $null
+}
+
+Register-Action 'E1' 'E' 'Nach Updates suchen und installieren' 'repair' {
+    try { $b = Get-LatestRelease } catch { Add-Result 'E' 'Update' 'FAIL' "GitHub nicht erreichbar: $($_.Exception.Message)"; return }
+    if (-not $b) { Add-Result 'E' 'Update' 'INFO' 'noch keine Version auf GitHub'; return }
+    if ($b.V -le [version]$script:Version) { Add-Result 'E' 'Update' 'OK' "aktuell (v$($script:Version))"; return }
+    Write-Line "  Neue Version v$($b.V):" Magenta
+    ($b.Release.body -split "`r?`n") | Select-Object -First 15 | ForEach-Object { Write-Line "   $_" Gray }
+    if (-not (Confirm-Step "Jetzt auf v$($b.V) aktualisieren? (Einstellungen bleiben)")) { return }
+    $zipA = $b.Release.assets | Where-Object { $_.name -like '*.zip' } | Select-Object -First 1
+    $shaA = $b.Release.assets | Where-Object { $_.name -like '*.sha256' } | Select-Object -First 1
+    if (-not $zipA -or -not $shaA) { Add-Result 'E' 'Update' 'FAIL' 'Release unvollstaendig'; return }
+    $tmp = Join-Path $env:TEMP ("stickdoc-upd-" + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+        $zip = Join-Path $tmp $zipA.name
+        Invoke-WebRequest -Uri $zipA.browser_download_url -OutFile $zip -UseBasicParsing -ErrorAction Stop
+        $want = ((Invoke-WebRequest -Uri $shaA.browser_download_url -UseBasicParsing -ErrorAction Stop).Content -as [string]).Trim().Split(' ')[0].ToLower()
+        $have = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
+        if ($want -ne $have) { Add-Result 'E' 'Update' 'FAIL' 'Pruefsumme falsch - abgebrochen, nichts geaendert'; return }
+        Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $tmp 'x') -Force
+        $src = Join-Path $tmp 'x'
+        Get-ChildItem -LiteralPath $src -Recurse -File | Unblock-File -ErrorAction SilentlyContinue
+        # alles kopieren ausser der eigenen config.json
+        Get-ChildItem -LiteralPath $src -Recurse -File | ForEach-Object {
+            $rel = $_.FullName.Substring($src.Length).TrimStart('\')
+            if ($rel -ieq '2H4Y\WIN\config.json' -and (Test-Path -LiteralPath $script:ConfigPath)) { return }
+            $dst = Join-Path $script:StickRoot $rel
+            New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
+            Copy-Item -LiteralPath $_.FullName -Destination $dst -Force
+        }
+        # neue Schalter in die eigene Konfiguration uebernehmen
+        Save-Config (Read-Config)
+        # installierten Autostart mitziehen
+        if (Test-Path -LiteralPath (Join-Path $script:InstallDir 'AutoGuard.ps1')) {
+            Copy-Item -LiteralPath (Join-Path $script:Here 'AutoGuard.ps1') -Destination $script:InstallDir -Force
+            Copy-Item -LiteralPath (Join-Path $script:Here 'VERSION') -Destination $script:InstallDir -Force
+        }
+        Add-Result 'E' 'Update' 'OK' "auf v$($b.V) aktualisiert - StickDoc bitte neu starten"
+        $script:Restart = $true
+    } catch { Add-Result 'E' 'Update' 'FAIL' $_.Exception.Message }
+    finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+# ================================================================== BERICHT
+function ConvertTo-Html-Safe([string]$s) { return [System.Net.WebUtility]::HtmlEncode($s) }
+
+function Save-Report {
+    if ($script:Results.Count -eq 0) { return $null }
+    $file = Join-Path $script:ReportDir ("StickDoc-{0}-{1}.html" -f $env:COMPUTERNAME, $script:StartedAt.ToString('yyyyMMdd-HHmmss'))
+    $rows = foreach ($r in $script:Results) {
+        "<tr class='$($r.Status)'><td>$($r.Time.ToString('HH:mm:ss'))</td><td>$(ConvertTo-Html-Safe $script:Categories[$r.Cat])</td><td>$(ConvertTo-Html-Safe $r.Title)</td><td><b>$($r.Status)</b></td><td>$(ConvertTo-Html-Safe $r.Detail)</td></tr>"
+    }
+    $cnt = $script:Results | Group-Object Status | ForEach-Object { "$($_.Name): $($_.Count)" }
+    $html = @"
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>2H4Y StickDoc - $env:COMPUTERNAME</title>
+<style>body{background:#07070d;color:#d8d8f0;font:14px Consolas,monospace;margin:24px}
+h1{color:#ff2bd6;letter-spacing:2px;margin:0}h2{color:#18e0ff;font-size:13px;margin:4px 0 18px}
+table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #1d1d33;padding:6px 8px;vertical-align:top}
+tr.OK b{color:#2bff88}tr.WARN b{color:#ffd21f}tr.FAIL b{color:#ff3b5c}tr.INFO b{color:#18e0ff}
+tr.FAIL{background:#2a0b14}tr.WARN{background:#221d07}</style></head><body>
+<h1>2H4Y // STICKDOC</h1><h2>2HARD4YOU // MITTELTHUERINGEN 777 &middot; v$($script:Version) &middot; $env:COMPUTERNAME &middot; $($script:StartedAt.ToString('dd.MM.yyyy HH:mm')) &middot; $($cnt -join ' &middot; ')</h2>
+<table>$($rows -join "`n")</table></body></html>
+"@
+    try { Set-Content -LiteralPath $file -Value $html -Encoding UTF8 -ErrorAction Stop; return $file } catch { return $null }
+}
+
+# ================================================================== ABLAUF
+function Invoke-Action($a) {
+    Write-Line ''
+    Write-Line ("  >>> [{0}] {1}" -f $a.Id, $a.Title) Magenta
+    if (-not $script:Unattended -and $a.Kind -eq 'reboot' -and -not (Confirm-Step 'Das startet den PC neu bzw. aendert den naechsten Start. Weiter?')) { return }
+    if (-not $script:Unattended -and $a.Kind -eq 'repair' -and $a.Cat -ne 'E' -and $a.Cat -ne 'D' -and -not (Confirm-Step 'Ausfuehren?')) { return }
+    try { & $a.Do } catch { Add-Result $a.Cat $a.Title 'FAIL' $_.Exception.Message }
+}
+
+function Invoke-FullCheck {
+    $script:Unattended = $true
+    foreach ($a in $script:Actions | Where-Object { $_.InCheck }) { Invoke-Action $a }
+    $script:Unattended = $false
+    $f = Save-Report
+    $bad = @($script:Results | Where-Object { $_.Status -in 'WARN','FAIL' }).Count
+    Write-Line ''
+    if ($bad -eq 0) { Write-Ok 'Komplett-Check: alles gruen' } else { Write-Warn "Komplett-Check: $bad Punkte zum Anschauen" }
+    if ($f) { Write-Info "Bericht: $f"; if (-not $NoPause) { Start-Process $f -ErrorAction SilentlyContinue } }
+}
+
+function Show-Category([string]$cat) {
+    while ($true) {
+        Show-Banner
+        Write-Line "  === $($script:Categories[$cat]) ===" Cyan
+        $list = @($script:Actions | Where-Object { $_.Cat -eq $cat })
+        for ($i = 0; $i -lt $list.Count; $i++) {
+            $tag = switch ($list[$i].Kind) { 'info' { '' } 'repair' { ' *' } 'reboot' { ' (Neustart)' } }
+            $col = if ($list[$i].Kind -eq 'reboot') { 'Yellow' } else { 'White' }
+            Write-Line ("   [{0}] {1}{2}" -f ($i + 1), $list[$i].Title, $tag) $col
+        }
+        Write-Line '   [0] zurueck          * = aendert etwas am System' DarkGray
+        $c = Read-Host '  Auswahl'
+        if ($c -eq '0' -or $c -eq '') { return }
+        $n = 0
+        if ([int]::TryParse($c, [ref]$n) -and $n -ge 1 -and $n -le $list.Count) {
+            Invoke-Action $list[$n - 1]
+            Save-Report | Out-Null
+            if ($script:Restart) { return }
+            Read-Host '  Weiter mit Enter' | Out-Null
+        }
+    }
+}
+
+function Show-Main {
+    $script:UpdateHint = $null
+    if ((Read-Config).UpdateCheckOnStart) { $script:UpdateHint = Test-UpdateQuiet }
+    while ($true) {
+        Show-Banner
+        if ($script:UpdateHint) { Write-Line "  >>> NEUE VERSION v$($script:UpdateHint) verfuegbar - Menue 5 <<<" Yellow; Write-Line '' }
+        $i = 1
+        foreach ($k in $script:Categories.Keys) { Write-Line ("   [{0}] {1}" -f $i, $script:Categories[$k]) White; $i++ }
+        Write-Line '   [6] Komplett-Check (automatisch, mit Bericht)' Green
+        Write-Line '   [7] Berichte-Ordner oeffnen' DarkGray
+        Write-Line '   [0] Ende' DarkGray
+        $c = Read-Host '  Auswahl'
+        switch ($c) {
+            '1' { Show-Category 'A' }
+            '2' { Show-Category 'B' }
+            '3' { Show-Category 'C' }
+            '4' { Show-Category 'D' }
+            '5' { Show-Category 'E' }
+            '6' { Invoke-FullCheck; Read-Host '  Weiter mit Enter' | Out-Null }
+            '7' { Start-Process explorer.exe $script:ReportDir }
+            '0' { return }
+        }
+        if ($script:Restart) { Write-Warn 'Bitte StickDoc neu starten (START.cmd).'; Read-Host '  Enter' | Out-Null; return }
+    }
+}
+
+# ---------------------------------------------------------------- Einstieg
+$script:Unattended = $false
+$script:Restart = $false
+
+if ($SelfTest) {
+    $ids = $script:Actions | ForEach-Object Id
+    $dup = $ids | Group-Object | Where-Object Count -gt 1
+    if ($dup) { Write-Error "doppelte IDs: $($dup.Name -join ',')"; exit 1 }
+    foreach ($a in $script:Actions) { if (-not $script:Categories.Contains($a.Cat)) { Write-Error "unbekannte Kategorie $($a.Cat)"; exit 1 } }
+    "SELFTEST OK: $($script:Actions.Count) Aktionen in $($script:Categories.Count) Kategorien, v$($script:Version)"
+    exit 0
+}
+
+if (-not (Test-Admin)) {
+    $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$($MyInvocation.MyCommand.Path)`"")
+    if ($Run) { $argList += @('-Run', $Run) }
+    if ($NoPause) { $argList += '-NoPause' }
+    if ($InstallAutostart) { $argList += '-InstallAutostart' }
+    if ($RemoveAutostart) { $argList += '-RemoveAutostart' }
+    try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -ErrorAction Stop }
+    catch { Write-Bad 'Ohne Administratorrechte geht es nicht.'; Start-Sleep 4 }
+    exit
+}
+
+$Host.UI.RawUI.WindowTitle = "2H4Y // STICKDOC v$($script:Version)"
+if ($InstallAutostart -or $RemoveAutostart) {
+    $script:Unattended = $true
+    $id = 'D1'; if ($RemoveAutostart) { $id = 'D3' }
+    & ($script:Actions | Where-Object Id -eq $id).Do
+    if (@($script:Results | Where-Object Status -eq 'FAIL').Count) { exit 2 }
+    exit 0
+}
+if ($Run -ieq 'Check') { Show-Banner; Invoke-FullCheck }
+elseif ($Run) {
+    $a = $script:Actions | Where-Object { $_.Id -ieq $Run } | Select-Object -First 1
+    if ($a) { Show-Banner; Invoke-Action $a; $f = Save-Report; if ($f) { Write-Info "Bericht: $f" } }
+    else { Write-Bad "Unbekannte Aktion: $Run" }
+}
+else { Show-Main; Save-Report | Out-Null }
+if ($NoPause -eq $false -and $Run) { Read-Host '  Fertig - Enter zum Schliessen' | Out-Null }
