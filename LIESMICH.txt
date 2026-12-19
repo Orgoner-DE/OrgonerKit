@@ -1,0 +1,33 @@
+﻿1312er BRETT PRO X // NI TRAKTOR S3 + 14-BIT MIDI // v7.0 NEON GLOW
+====================================================================
+
+NEU IN v7.0
+1. Komplett ueberarbeitetes Design: Neon-Glow auf Buttons, Pads, Jogwheels,
+   Drehreglern mit leuchtendem Wertebogen, Glas-Panels.
+2. Wellenformen neu gerendert: Glow-Halo + heller Kern, scharf auf HiDPI-Displays,
+   leuchtende Hotcue-, Loop- und Playhead-Marker.
+3. LED-Segment-VU-Meter mit Peak-Hold, Master-Meter mit Glow; Fader nutzen die volle Hoehe.
+4. Touch-Bedienung: Drehregler, Jogwheel und Wellenform-Scrubbing funktionieren jetzt
+   auch auf Tablet/Handy (vorher nur mit Maus).
+5. Niedrige Latenz: Audio-Kontext im Modus "interactive"; iOS mit 5-ms-Puffer;
+   Windows-Fenster wird im Hintergrund nicht gedrosselt.
+6. Apps fuer Android und iOS mit WebMIDI-Bruecke: Traktor S3 im MIDI-Modus
+   funktioniert auch am Tablet (USB-OTG / Kamera-Adapter / Bluetooth-MIDI).
+
+v6 (MIDI-Fixes, weiterhin enthalten)
+- 14-Bit-Fader (MSB+LSB) werden beim LEARN erkannt, getrennte Deck-Tabs A/B/C/D,
+  Endlos-Encoder (63/65, 127/1), Doppelbelegungen werden entfernt,
+  Auto-Connect + LED-Feedback + Mapping Export/Import (.json).
+
+INSTALLATION
+- Windows 10/11: 1312er-BRETT-PRO-X-7.0.0-Setup.exe starten (ohne Adminrechte)
+  oder die portable ZIP entpacken und PORTABLE_START.vbs starten.
+- Android: 1312er-BRETT-PRO-X-7.0.0.apk installieren.
+- iPhone/iPad: 1312er-BRETT-PRO-X-7.0.0-unsigned.ipa mit AltStore oder Sideloadly installieren.
+
+PROJEKTAUFBAU
+  1312er-BRETT-PRO-X.html   -> die eine Quelle fuer alle Plattformen
+  sync-web.sh               -> kopiert sie in Android_APK_Projekt und iOS_Projekt
+  Android_APK_Projekt/      -> WebView-App (Java), Signatur in keystore/ (nicht im Repository)
+  iOS_Projekt/              -> WKWebView-App (Swift, XcodeGen), CoreMIDI-Bruecke
+  .github/workflows/        -> baut APK, IPA und Windows-Setup per GitHub Actions

@@ -1,0 +1,40 @@
+apply plugin: 'com.android.application'
+
+// Signatur: Passwort aus Umgebungsvariable (GitHub Actions) oder keystore/keystore.properties (lokal).
+// Schlüssel und Passwort liegen NICHT im Repository.
+def ksProps = new Properties()
+def ksPropsFile = rootProject.file('keystore/keystore.properties')
+if (ksPropsFile.exists()) ksPropsFile.withInputStream { ksProps.load(it) }
+def ksPassword = System.getenv('BRETT_KEYSTORE_PASSWORD') ?: ksProps.getProperty('password')
+
+android {
+    namespace 'com.brett1312.prox'
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.brett1312.prox"
+        minSdk 24
+        targetSdk 35
+        versionCode 3
+        versionName "7.0.0"
+    }
+    signingConfigs {
+        release {
+            storeFile rootProject.file('keystore/brett1312.jks')
+            storePassword ksPassword
+            keyAlias 'brett1312'
+            keyPassword ksPassword
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

@@ -1,0 +1,35 @@
+name: BrettProX
+options:
+  bundleIdPrefix: com.brett1312
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  BrettProX:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Assets.xcassets
+      - path: www
+        type: folder
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: 1312er BRETT PRO X
+        CFBundleShortVersionString: "7.0.0"
+        CFBundleVersion: "3"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIBackgroundModes: [audio]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.brett1312.prox
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""

@@ -1,0 +1,89 @@
+name: 1312er BRETT PRO X – Builds
+on:
+  push:
+    branches: [brett-pro-x]
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  VER: 7.0.0
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v6
+        with: { gradle-version: '8.11.1' }
+      - name: Keystore aus Secret
+        run: |
+          mkdir -p Android_APK_Projekt/keystore
+          echo "${{ secrets.BRETT_KEYSTORE_B64 }}" | base64 -d > Android_APK_Projekt/keystore/brett1312.jks
+      - run: sh ./sync-web.sh && gradle -p Android_APK_Projekt assembleRelease --no-daemon
+        env:
+          BRETT_KEYSTORE_PASSWORD: ${{ secrets.BRETT_KEYSTORE_PASSWORD }}
+      - run: cp Android_APK_Projekt/app/build/outputs/apk/release/app-release.apk 1312er-BRETT-PRO-X-$VER.apk
+      - uses: actions/upload-artifact@v7
+        with: { name: apk, path: '1312er-BRETT-PRO-X-*.apk' }
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - run: |
+          sh ./sync-web.sh
+          cd iOS_Projekt && xcodegen generate
+          xcodebuild -project BrettProX.xcodeproj -scheme BrettProX -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/BrettProX.app Payload/
+          zip -qry ../1312er-BRETT-PRO-X-$VER-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with: { name: ipa, path: '1312er-BRETT-PRO-X-*-unsigned.ipa' }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup-EXE (IExpress) + Portable-ZIP
+        shell: pwsh
+        run: |
+          $src = $env:GITHUB_WORKSPACE.TrimEnd('\') + '\'
+          New-Item -ItemType Directory -Force out | Out-Null
+          $target = Join-Path $env:GITHUB_WORKSPACE "out\1312er-BRETT-PRO-X-$env:VER-Setup.exe"
+          $files = '1312er-BRETT-PRO-X.html','1312er_BRETT_PRO_X.ico','SETUP_WINDOWS_10.bat','setup_gui.ps1','uninstall_gui.ps1','PORTABLE_START.vbs','local_server.ps1'
+          $sed = @('[Version]','Class=IEXPRESS','SEDVersion=3','[Options]','PackagePurpose=InstallApp','ShowInstallProgramWindow=0',
+            'HideExtractAnimation=1','UseLongFileName=1','InsideCompressed=0','CAB_FixedSize=0','CAB_ResvCodeSigning=0','RebootMode=N',
+            'InstallPrompt=','DisplayLicense=','FinishMessage=',"TargetName=$target","FriendlyName=1312er BRETT PRO X $env:VER Setup",
+            'AppLaunched=cmd.exe /c SETUP_WINDOWS_10.bat','PostInstallCmd=<None>','AdminQuietInstCmd=','UserQuietInstCmd=',
+            'SourceFiles=SourceFiles','[Strings]')
+          for ($i = 0; $i -lt $files.Count; $i++) { $sed += "FILE$i=`"$($files[$i])`"" }
+          $sed += '[SourceFiles]', "SourceFiles0=$src", '[SourceFiles0]'
+          for ($i = 0; $i -lt $files.Count; $i++) { $sed += "%FILE$i%=" }
+          $sed | Set-Content -Encoding ascii build.sed
+          Start-Process "$env:SystemRoot\System32\iexpress.exe" -ArgumentList '/N','/Q',(Resolve-Path build.sed) -Wait
+          if (-not (Test-Path $target)) { throw 'IExpress hat keine EXE erzeugt' }
+          $tmp = New-Item -ItemType Directory -Force 'portable\1312er-BRETT-PRO-X'
+          Copy-Item ($files + 'LIESMICH.txt') $tmp
+          Compress-Archive -Path 'portable\1312er-BRETT-PRO-X' -DestinationPath "out\1312er-BRETT-PRO-X-$env:VER-Windows-Portable.zip"
+      - uses: actions/upload-artifact@v7
+        with: { name: windows, path: out/* }
+
+  release:
+    needs: [android, ios, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with: { path: dist, merge-multiple: true }
+      - uses: softprops/action-gh-release@v3.0.6
+        with:
+          tag_name: brett-pro-x-v${{ env.VER }}
+          name: 1312er BRETT PRO X v${{ env.VER }} – Neon Glow
+          body: |
+            Neon-Glow-Überarbeitung mit Touch-Bedienung, Low-Latency-Audio und WebMIDI-Brücke für die Apps.
+            - Android: `.apk` installieren (signiert)
+            - iOS/iPadOS: `-unsigned.ipa` mit AltStore oder Sideloadly installieren
+            - Windows 10/11: `-Setup.exe` (ohne Adminrechte) oder die portable ZIP
+          files: dist/*
