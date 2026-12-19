@@ -1,0 +1,26 @@
+{
+  "name": "pixielab",
+  "productName": "PIXIE LAB 777",
+  "version": "1.0.0",
+  "description": "WPS/Pixie-Dust Lern-Simulation — 2HARD4YOU",
+  "main": "main.js",
+  "author": "2HARD4YOU // Mittelthüringen 777",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^31.7.6",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "de.h4y.pixielab",
+    "productName": "PIXIE LAB 777",
+    "files": ["main.js", "index.html", "build/icon.ico"],
+    "directories": { "output": "dist" },
+    "win": { "target": ["nsis"], "icon": "build/icon.ico" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "PIXIE-LAB-777-Setup-${version}.${ext}"
+    }
+  }
+}

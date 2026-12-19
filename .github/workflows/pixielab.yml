@@ -1,0 +1,40 @@
+name: Build PIXIE LAB (exe)
+on:
+  push:
+    branches: [pixielab]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Version = 1.0.<run>
+        shell: bash
+        run: |
+          V="1.0.${{ github.run_number }}"
+          npm version "$V" --no-git-tag-version --allow-same-version
+          # In-App-Version im Spiel setzen (für die Update-Prüfung)
+          sed -i "s/const VERSION = \"[0-9.]*\";/const VERSION = \"$V\";/" index.html
+          echo "APPV=$V" >> $GITHUB_ENV
+      - name: Install
+        run: npm install
+      - name: Build Windows-Installer
+        run: npx electron-builder --win nsis --publish never
+      - name: Inhalt dist
+        shell: bash
+        run: ls -la dist
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pixielab-${{ github.run_number }}
+          name: PIXIE LAB 777 ${{ env.APPV }}
+          body: |
+            PIXIE LAB 777 — WPS/Pixie-Dust Lern-Simulation (2HARD4YOU).
+            Windows-Installer. Erfundene Router, kein echter Angriff, kein Exploit.
+            Doppelklick → installieren. Update-Funktion eingebaut.
+          files: dist/*.exe
