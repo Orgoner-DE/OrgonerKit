@@ -5,10 +5,11 @@
   Kategorien:
     1  Allgemeine Fehlerbehebung
     2  Start & Boot (Fehler 1962, Bootreihenfolge, Wiederherstellung)
-    3  Security - Microsoft (Defender, Offline-Scan vor dem Windows-Start, Safety Scanner)
-    4  Autostart (laeuft von allein: bei jedem Windows-Start und/oder beim Einstecken)
-    5  Update
-    6  Komplett-Check (alles Ungefaehrliche automatisch, mit Bericht)
+    3  Windows 10 (bootfaehiger Installationsstick mit Autoskript, Rueckkehr von Windows 11)
+    4  Security - Microsoft (Defender, Offline-Scan vor dem Windows-Start, Safety Scanner)
+    5  Autostart (laeuft von allein: bei jedem Windows-Start und/oder beim Einstecken)
+    6  Update
+    7  Komplett-Check (alles Ungefaehrliche automatisch, mit Bericht)
 
   Aufruf:  START.cmd  (Doppelklick)   oder   StickDoc.ps1 [-Run <Id|Check>] [-NoPause] [-SelfTest]
 #>
@@ -16,6 +17,9 @@
 param(
     [string]$Run = '',
     [switch]$NoPause,
+    [string]$Iso = '',
+    [ValidateSet('','Pro','Home')][string]$Edition = '',
+    [switch]$Yes,
     [switch]$InstallAutostart,
     [switch]$RemoveAutostart,
     [switch]$SelfTest
@@ -104,6 +108,7 @@ function Show-Banner {
 }
 
 function Confirm-Step([string]$Question) {
+    if ($script:AutoYes) { Write-Line "  $Question -> ja (automatisch)" DarkGray; return $true }
     $a = Read-Host "  $Question [j/N]"
     return ($a -match '^(j|ja|y|yes)$')
 }
@@ -136,6 +141,7 @@ function Register-Action([string]$Id, [string]$Cat, [string]$Title, [string]$Kin
 $script:Categories = [ordered]@{
     'A' = 'Allgemeine Fehlerbehebung'
     'B' = 'Start & Boot (Fehler 1962)'
+    'W' = 'Windows 10 (Installationsstick / zurueck von 11)'
     'C' = 'Security - Microsoft'
     'D' = 'Autostart (laeuft von allein)'
     'E' = 'Update'
@@ -576,6 +582,301 @@ Register-Action 'E1' 'E' 'Nach Updates suchen und installieren' 'repair' {
     finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+# ---------------------------------------------------------------- W Windows 10
+# Installationsstick (bootfaehig, mit Autoskript) + Rueckkehr von Windows 11 auf 10
+
+$script:Win10Keys = @{                      # generische Installationsschluessel von Microsoft (aktivieren nichts, waehlen nur die Edition)
+    'Pro'  = 'VK7JG-NPHTM-C97JM-9MPGT-3V66T'
+    'Home' = 'YTMG3-N6DKC-DKB77-7M9GH-8HVX7'
+}
+$script:Win10Items = @('boot','efi','sources','support','bootmgr','bootmgr.efi','setup.exe','autounattend.xml')
+
+function Get-CurrentEdition {
+    $e = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -ErrorAction SilentlyContinue).EditionID
+    if ($e -match '^Core') { return 'Home' }
+    return 'Pro'
+}
+
+function Get-StickInfo {
+    $dl = $script:StickRoot.Substring(0, 1)
+    $vol = Get-Volume -DriveLetter $dl -ErrorAction SilentlyContinue
+    $part = Get-Partition -DriveLetter $dl -ErrorAction SilentlyContinue
+    $disk = $null; if ($part) { $disk = $part | Get-Disk -ErrorAction SilentlyContinue }
+    return [pscustomobject]@{ Letter = $dl; Volume = $vol; Partition = $part; Disk = $disk }
+}
+
+function Select-IsoFile {
+    if ($script:IsoArg) { return $script:IsoArg }
+    $cand = @()
+    foreach ($p in @((Join-Path $script:StickRoot '2H4Y\ISO'), "$env:USERPROFILE\Downloads", "$env:USERPROFILE\Desktop")) {
+        $cand += @(Get-ChildItem -LiteralPath $p -Filter *.iso -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending)
+    }
+    if ($cand.Count) {
+        Write-Line '  Gefundene ISO-Dateien:' Cyan
+        for ($i = 0; $i -lt [math]::Min($cand.Count, 9); $i++) { Write-Line ("   [{0}] {1}  ({2:N1} GB)" -f ($i + 1), $cand[$i].FullName, ($cand[$i].Length / 1GB)) White }
+    }
+    Write-Line '   [D] Datei auswaehlen ...' White
+    $a = Read-Host '  Auswahl'
+    $n = 0
+    if ([int]::TryParse($a, [ref]$n) -and $n -ge 1 -and $n -le $cand.Count) { return $cand[$n - 1].FullName }
+    if ($a -match '^[dD]') {
+        Add-Type -AssemblyName System.Windows.Forms
+        $dlg = New-Object System.Windows.Forms.OpenFileDialog
+        $dlg.Filter = 'Windows-ISO (*.iso)|*.iso'
+        $dlg.Title = 'Windows-10-ISO waehlen'
+        if ($dlg.ShowDialog() -eq 'OK') { return $dlg.FileName }
+    }
+    return $null
+}
+
+Register-Action 'W1' 'W' 'Vorbereitung: Lizenz, Edition, BitLocker, Festplatten' 'info' {
+    $cv = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+    $build = [int]$cv.CurrentBuildNumber
+    $name = if ($build -ge 22000) { 'Windows 11' } else { 'Windows 10' }
+    Add-Result 'W' 'Installiert' 'INFO' ("{0} {1} ({2}, Build {3})" -f $name, $cv.EditionID, $cv.DisplayVersion, $build)
+    Add-Result 'W' 'Passende Win10-Edition' 'INFO' ("Windows 10 {0} - dann aktiviert die digitale Lizenz von allein" -f (Get-CurrentEdition))
+    $lic = Get-CimInstance SoftwareLicensingProduct -Filter "PartialProductKey IS NOT NULL AND Name LIKE 'Windows%'" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($lic) { Add-Result 'W' 'Aktivierung' $(if ($lic.LicenseStatus -eq 1) {'OK'} else {'WARN'}) $(if ($lic.LicenseStatus -eq 1) {'aktiviert - Lizenz haengt an der Hardware'} else {"nicht aktiviert (Status $($lic.LicenseStatus))"}) }
+    $oem = (Get-CimInstance SoftwareLicensingService -ErrorAction SilentlyContinue).OA3xOriginalProductKeyDescription
+    if ($oem) { Add-Result 'W' 'Schluessel im BIOS' 'OK' "$oem - wird automatisch genutzt" }
+    foreach ($b in @(Get-BitLockerVolume -ErrorAction SilentlyContinue | Where-Object { $_.ProtectionStatus -eq 'On' })) {
+        Add-Result 'W' "BitLocker $($b.MountPoint)" 'WARN' 'verschluesselt - bei Neuinstallation sind die Daten weg; vorher sichern'
+    }
+    $fw = $env:firmware_type
+    $sb = $null; try { $sb = Confirm-SecureBootUEFI -ErrorAction Stop } catch {}
+    Add-Result 'W' 'Start-Modus' 'INFO' ("{0}, Secure Boot {1} - der Win10-Stick startet in beiden Faellen" -f $fw, $(if ($sb) {'an'} elseif ($sb -eq $false) {'aus'} else {'unbekannt'}))
+    foreach ($d in Get-Disk | Sort-Object Number) {
+        $st = 'INFO'; $hint = ''
+        if ($d.BusType -ne 'USB' -and $d.IsBoot) { $st = 'WARN'; $hint = '  <= HIER ist Windows drauf: in der Setup-Partitionsauswahl die Partitionen dieses Datentraegers loeschen' }
+        Add-Result 'W' ("Datentraeger {0}" -f $d.Number) $st ("{0}, {1:N0} GB, {2}{3}" -f $d.FriendlyName, ($d.Size / 1GB), $d.BusType, $hint)
+    }
+    $uw = Get-NativeOutput 'dism.exe' @('/Online', '/Get-OSUninstallWindow')
+    if ($LASTEXITCODE -eq 0 -and $build -ge 22000) { Add-Result 'W' 'Rueckkehr zu Windows 10' 'OK' 'moeglich ohne Neuinstallation - Aktion "Zurueck zu Windows 10"' }
+    Add-Result 'W' 'Sicherheitsupdates Win10' 'INFO' 'Nach der Installation unter Windows Update fuer "Erweiterte Sicherheitsupdates (ESU)" anmelden - sonst keine Sicherheitsupdates mehr'
+} -InCheck
+
+Register-Action 'W2' 'W' 'Windows-10-ISO von Microsoft holen (Media Creation Tool)' 'repair' {
+    $dir = Join-Path $env:TEMP '2H4Y-MCT'; New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $exe = Join-Path $dir 'MediaCreationTool.exe'
+    try {
+        $pp = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/?LinkId=691209' -OutFile $exe -UseBasicParsing -ErrorAction Stop
+        $ProgressPreference = $pp
+    } catch { Add-Result 'W' 'Media Creation Tool' 'FAIL' "Download: $($_.Exception.Message)"; return }
+    $sig = Get-AuthenticodeSignature -LiteralPath $exe
+    if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+        Remove-Item -LiteralPath $exe -Force; Add-Result 'W' 'Media Creation Tool' 'FAIL' 'Signatur NICHT von Microsoft - geloescht'; return
+    }
+    Add-Result 'W' 'Media Creation Tool' 'OK' 'Microsoft-Signatur gueltig'
+    $ed = if ((Get-CurrentEdition) -eq 'Home') { 'Core' } else { 'Professional' }
+    Write-Warn 'Im Tool waehlen: "Installationsmedien fuer einen anderen PC" > "ISO-Datei" > in Downloads speichern.'
+    Write-Warn 'NICHT "USB-Speicherstick" waehlen - das wuerde diesen Stick samt StickDoc loeschen.'
+    Start-Process -FilePath $exe -ArgumentList @('/Eula', 'Accept', '/Retail', '/MediaArch', 'x64', '/MediaLangCode', 'de-DE', '/MediaEdition', $ed) -Wait
+    $iso = Get-ChildItem "$env:USERPROFILE\Downloads", "$env:USERPROFILE\Desktop" -Filter *.iso -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($iso -and $iso.LastWriteTime -gt (Get-Date).AddHours(-3)) { Add-Result 'W' 'Windows-10-ISO' 'OK' $iso.FullName }
+    else { Add-Result 'W' 'Windows-10-ISO' 'INFO' 'keine neue ISO gefunden - beim naechsten Schritt Datei selbst auswaehlen' }
+}
+
+function Write-Autounattend([string]$Path, [string]$Edition) {
+    $key = $script:Win10Keys[$Edition]
+    $intl = @'
+      <InputLocale>0407:00000407</InputLocale>
+      <SystemLocale>de-DE</SystemLocale>
+      <UILanguage>de-DE</UILanguage>
+      <UserLocale>de-DE</UserLocale>
+'@
+    $ns = 'xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
+    $cmp = 'processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS"'
+    $xml = @"
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2H4Y // STICKDOC - Windows 10 $Edition Autoskript. Datentraeger-Auswahl bleibt bewusst manuell (Schutz gegen Loeschen der falschen Platte). -->
+<unattend xmlns="urn:schemas-microsoft-com:unattend">
+  <settings pass="windowsPE">
+    <component name="Microsoft-Windows-International-Core-WinPE" $cmp $ns>
+      <SetupUILanguage><UILanguage>de-DE</UILanguage></SetupUILanguage>
+$intl    </component>
+    <component name="Microsoft-Windows-Setup" $cmp $ns>
+      <UserData>
+        <AcceptEula>true</AcceptEula>
+        <ProductKey><Key>$key</Key><WillShowUI>OnError</WillShowUI></ProductKey>
+      </UserData>
+      <ImageInstall>
+        <OSImage>
+          <InstallFrom><MetaData wcm:action="add"><Key>/IMAGE/INDEX</Key><Value>1</Value></MetaData></InstallFrom>
+          <WillShowUI>OnError</WillShowUI>
+        </OSImage>
+      </ImageInstall>
+      <DiskConfiguration><WillShowUI>Always</WillShowUI></DiskConfiguration>
+    </component>
+  </settings>
+  <settings pass="specialize">
+    <component name="Microsoft-Windows-Shell-Setup" $cmp $ns>
+      <TimeZone>W. Europe Standard Time</TimeZone>
+    </component>
+  </settings>
+  <settings pass="oobeSystem">
+    <component name="Microsoft-Windows-International-Core" $cmp $ns>
+$intl    </component>
+    <component name="Microsoft-Windows-Shell-Setup" $cmp $ns>
+      <OOBE>
+        <HideEULAPage>true</HideEULAPage>
+        <HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>
+        <HideOnlineAccountScreens>true</HideOnlineAccountScreens>
+        <ProtectYourPC>3</ProtectYourPC>
+      </OOBE>
+      <FirstLogonCommands>
+        <SynchronousCommand wcm:action="add">
+          <Order>1</Order>
+          <Description>2H4Y StickDoc nach der Installation</Description>
+          <CommandLine>cmd /c "for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\2H4Y\WIN10\NachInstallation.cmd call %d:\2H4Y\WIN10\NachInstallation.cmd %d"</CommandLine>
+        </SynchronousCommand>
+      </FirstLogonCommands>
+    </component>
+  </settings>
+</unattend>
+"@
+    [IO.File]::WriteAllText($Path, $xml, (New-Object Text.UTF8Encoding($false)))
+}
+
+function Write-PostInstall([string]$Dir) {
+    New-Item -ItemType Directory -Force -Path $Dir | Out-Null
+    $cmd = @(
+        '@echo off'
+        'rem 2H4Y // STICKDOC - laeuft einmal nach der ersten Anmeldung im neuen Windows 10'
+        'start "" ms-settings:windowsupdate'
+        'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%1:\2H4Y\WIN\StickDoc.ps1" -Run Check'
+    ) -join "`r`n"
+    [IO.File]::WriteAllText((Join-Path $Dir 'NachInstallation.cmd'), $cmd + "`r`n", [Text.Encoding]::ASCII)
+}
+
+Register-Action 'W3' 'W' 'Stick zum Windows-10-Installationsstick machen (bootfaehig + Autoskript)' 'repair' {
+    $s = Get-StickInfo
+    if (-not $s.Volume) { Add-Result 'W' 'Stick' 'FAIL' 'Stick-Laufwerk nicht gefunden'; return }
+    $usbOk = ($s.Disk -and ($s.Disk.BusType -eq 'USB')) -or $env:STICKDOC_TEST -eq '1'
+    if (-not $usbOk) { Add-Result 'W' 'Stick' 'FAIL' 'StickDoc laeuft nicht von einem USB-Stick - abgebrochen (Schutz der internen Platte)'; return }
+    if ($s.Volume.FileSystem -ne 'FAT32') { Add-Result 'W' 'Stick' 'FAIL' "Dateisystem $($s.Volume.FileSystem) - UEFI startet nur von FAT32. Erst mit der App 2H4Y USB Format formatieren, StickDoc wieder draufkopieren."; return }
+    if ($s.Volume.Size -lt 7GB) { Add-Result 'W' 'Stick' 'FAIL' 'mindestens 8 GB noetig'; return }
+
+    $iso = Select-IsoFile
+    if (-not $iso -or -not (Test-Path -LiteralPath $iso)) { Add-Result 'W' 'ISO' 'INFO' 'keine ISO gewaehlt - erst "Windows-10-ISO holen"'; return }
+
+    $edition = if ($script:EditionArg) { $script:EditionArg } else { Get-CurrentEdition }
+    if (-not $script:AutoYes) {
+        $a = Read-Host "  Edition: [P]ro oder [H]ome? (Enter = $edition, passend zur Lizenz dieses PCs)"
+        if ($a -match '^[pP]') { $edition = 'Pro' } elseif ($a -match '^[hH]') { $edition = 'Home' }
+    }
+
+    $mounted = $null; $src = $iso; $tmpWim = $null
+    try {
+        if ((Get-Item -LiteralPath $iso).PSIsContainer -eq $false) {
+            $mounted = Mount-DiskImage -ImagePath $iso -PassThru -ErrorAction Stop
+            $src = (($mounted | Get-Volume).DriveLetter + ':\')
+        }
+        $img = @('sources\install.wim', 'sources\install.esd') | ForEach-Object { Join-Path $src $_ } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+        if (-not $img) { Add-Result 'W' 'ISO' 'FAIL' 'keine Windows-Installations-ISO (sources\install.wim/esd fehlt)'; return }
+        $images = @(Get-WindowsImage -ImagePath $img -ErrorAction Stop)
+        $pick = $images | Where-Object { $_.ImageName -match "Windows 10 $Edition$" } | Select-Object -First 1
+        if (-not $pick -and $images.Count -eq 1) { $pick = $images[0] }
+        if (-not $pick) { Add-Result 'W' 'ISO' 'FAIL' ("Edition Windows 10 $Edition nicht in der ISO (" + (($images | ForEach-Object ImageName) -join ', ') + ')'); return }
+        $det = Get-WindowsImage -ImagePath $img -Index $pick.ImageIndex
+        $bld = 0; if ($det.Version) { $bld = ([version]$det.Version).Build }
+        if ($bld -ge 22000 -and $env:STICKDOC_TEST -ne '1') { Add-Result 'W' 'ISO' 'FAIL' "Das ist eine Windows-11-ISO (Build $bld) - bitte Windows 10 nehmen"; return }
+        Add-Result 'W' 'ISO' 'OK' ("{0} (Build {1})" -f $pick.ImageName, $bld)
+
+        $need = (Get-ChildItem -LiteralPath $src -Recurse -File | Measure-Object Length -Sum).Sum + 300MB
+        if ($s.Volume.SizeRemaining -lt $need) { Add-Result 'W' 'Stick' 'FAIL' ("zu wenig Platz: {0:N1} GB frei, {1:N1} GB noetig" -f ($s.Volume.SizeRemaining / 1GB), ($need / 1GB)); return }
+        if (-not (Confirm-Step "Windows-10-$Edition-Installation auf den Stick schreiben? StickDoc und Berichte bleiben drauf")) { return }
+
+        $root = $script:StickRoot
+        # vorhandenen Boot-Doktor / alten Bootloader sichern
+        if (Test-Path -LiteralPath (Join-Path $root 'EFI')) {
+            $bk = Join-Path $root ('2H4Y\BOOT-BACKUP-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+            New-Item -ItemType Directory -Force -Path $bk | Out-Null
+            foreach ($it in 'EFI', 'boot', 'syslinux', 'bootmgr', 'bootmgr.efi') {
+                $p = Join-Path $root $it; if (Test-Path -LiteralPath $p) { Move-Item -LiteralPath $p -Destination $bk -Force }
+            }
+            Add-Result 'W' 'Alter Bootloader' 'INFO' "gesichert nach $bk (zurueck mit Aktion 'Windows-10-Teile entfernen')"
+        }
+
+        Write-Info 'kopiere Installationsdateien ...'
+        $rs = $src.TrimEnd('\'); if ($rs -match '^[A-Za-z]:$') { $rs += '\.' }
+        $rd = $root.TrimEnd('\'); if ($rd -match '^[A-Za-z]:$') { $rd += '\.' }
+        & robocopy.exe $rs $rd /E /XF install.wim install.esd autorun.inf /R:1 /W:1 /NFL /NDL /NJH /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { Add-Result 'W' 'Kopieren' 'FAIL' "robocopy Fehler $LASTEXITCODE"; return }
+        Get-ChildItem -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\2H4Y\\' -and ($_.Attributes -band [IO.FileAttributes]::ReadOnly) } | ForEach-Object { $_.Attributes = $_.Attributes -bxor [IO.FileAttributes]::ReadOnly }
+
+        Write-Info "bereite Windows 10 $Edition vor (Export, bei Bedarf in 3,8-GB-Teile fuer FAT32) ..."
+        $tmpWim = Join-Path $env:TEMP ('2h4y-install-' + [guid]::NewGuid().ToString('N') + '.wim')
+        Export-WindowsImage -SourceImagePath $img -SourceIndex $pick.ImageIndex -DestinationImagePath $tmpWim -CompressionType max -ErrorAction Stop | Out-Null
+        $dstSrc = Join-Path $root 'sources'
+        Remove-Item -LiteralPath (Join-Path $dstSrc 'install.wim'), (Join-Path $dstSrc 'install.swm') -Force -ErrorAction SilentlyContinue
+        Get-ChildItem -LiteralPath $dstSrc -Filter 'install*.swm' -ErrorAction SilentlyContinue | Remove-Item -Force
+        if ((Get-Item -LiteralPath $tmpWim).Length -lt 3.95GB) {
+            Copy-Item -LiteralPath $tmpWim -Destination (Join-Path $dstSrc 'install.wim') -Force
+        } else {
+            $rc = Invoke-Native 'dism.exe' @('/Split-Image', "/ImageFile:$tmpWim", "/SWMFile:$(Join-Path $dstSrc 'install.swm')", '/FileSize:3800')
+            if ($rc -ne 0) { Add-Result 'W' 'Aufteilen' 'FAIL' "DISM Exitcode $rc"; return }
+        }
+        Add-Result 'W' 'Windows-Abbild' 'OK' "Windows 10 $Edition auf dem Stick"
+
+        # BIOS/Legacy-Start zusaetzlich zu UEFI
+        $bs = Join-Path $src 'boot\bootsect.exe'
+        if ((Test-Path -LiteralPath $bs) -and $s.Disk.BusType -eq 'USB') {
+            $rc = Invoke-Native $bs @('/nt60', "$($s.Letter):", '/force', '/mbr')
+            if ($s.Disk.PartitionStyle -eq 'MBR' -and $s.Partition) { Set-Partition -DriveLetter $s.Letter -IsActive $true -ErrorAction SilentlyContinue }
+            Add-Result 'W' 'Startbereich (BIOS)' $(if ($rc -eq 0) {'OK'} else {'WARN'}) $(if ($rc -eq 0) {'BIOS- und UEFI-Start'} else {"bootsect Exitcode $rc - UEFI-Start geht trotzdem"})
+        }
+
+        Write-Autounattend (Join-Path $root 'autounattend.xml') $Edition
+        Write-PostInstall (Join-Path $root '2H4Y\WIN10')
+        [xml](Get-Content -LiteralPath (Join-Path $root 'autounattend.xml') -Raw) | Out-Null
+        Add-Result 'W' 'Autoskript' 'OK' 'autounattend.xml: Deutsch, Lizenzvertrag, Edition, Datenschutz und Online-Konto werden automatisch erledigt; nach dem ersten Anmelden laeuft der StickDoc-Check'
+        @{ Edition = $Edition; Built = (Get-Date).ToString('o'); Iso = (Split-Path $iso -Leaf) } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root '2H4Y\WIN10\stick.json') -Encoding UTF8
+        Add-Result 'W' 'Fertig' 'OK' 'PC neu starten, Boot-Menue (F12/F11/Esc/F8), Stick waehlen. In der Partitionsauswahl die Partitionen der internen Platte loeschen, "Nicht zugewiesener Speicher" > Weiter.'
+    } catch { Add-Result 'W' 'Windows-10-Stick' 'FAIL' $_.Exception.Message }
+    finally {
+        if ($mounted) { Dismount-DiskImage -ImagePath $iso -ErrorAction SilentlyContinue | Out-Null }
+        if ($tmpWim) { Remove-Item -LiteralPath $tmpWim -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+Register-Action 'W4' 'W' 'Zurueck zu Windows 10 ohne Neuinstallation (innerhalb der Frist)' 'reboot' {
+    $build = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion').CurrentBuildNumber
+    if ($build -lt 22000) { Add-Result 'W' 'Rueckkehr' 'INFO' 'hier laeuft schon Windows 10'; return }
+    $out = Get-NativeOutput 'dism.exe' @('/Online', '/Get-OSUninstallWindow')
+    if ($LASTEXITCODE -ne 0) {
+        Add-Result 'W' 'Rueckkehr' 'INFO' 'Frist abgelaufen oder Windows.old fehlt - dann Neuinstallation mit dem Windows-10-Stick'
+        return
+    }
+    $days = ''; if ($out -match '(\d+)\s*$') { $days = $Matches[1] }
+    Add-Result 'W' 'Rueckkehr' 'OK' "moeglich (Frist $days Tage). Dateien und die meisten Einstellungen bleiben, nach dem Upgrade installierte Programme muessen neu."
+    Write-Warn 'Der PC startet gleich neu und stellt Windows 10 wieder her. Laptop ans Netzteil! Alles speichern.'
+    if (-not (Confirm-Step 'Jetzt zu Windows 10 zurueckkehren?')) { return }
+    Save-Report | Out-Null
+    [void](Invoke-Native 'dism.exe' @('/Online', '/Initiate-OSUninstall', '/Quiet'))
+}
+
+Register-Action 'W5' 'W' 'Rueckkehr-Frist auf 60 Tage verlaengern (vorsorglich)' 'repair' {
+    $out = Get-NativeOutput 'dism.exe' @('/Online', '/Get-OSUninstallWindow')
+    if ($LASTEXITCODE -ne 0) { Add-Result 'W' 'Rueckkehr-Frist' 'INFO' 'keine Rueckkehr moeglich (kein frisches Upgrade)'; return }
+    $rc = Invoke-Native 'dism.exe' @('/Online', '/Set-OSUninstallWindow', '/Value:60')
+    Add-Result 'W' 'Rueckkehr-Frist' $(if ($rc -eq 0) {'OK'} else {'FAIL'}) $(if ($rc -eq 0) {'60 Tage ab dem Upgrade'} else {"Exitcode $rc"})
+}
+
+Register-Action 'W6' 'W' 'Windows-10-Teile vom Stick entfernen (Boot-Doktor zurueck)' 'repair' {
+    $root = $script:StickRoot
+    if (-not (Test-Path -LiteralPath (Join-Path $root 'sources\boot.wim')) -and -not (Test-Path -LiteralPath (Join-Path $root 'autounattend.xml'))) { Add-Result 'W' 'Entfernen' 'INFO' 'keine Windows-10-Installation auf dem Stick'; return }
+    if (-not (Confirm-Step 'Windows-10-Installationsdateien vom Stick loeschen?')) { return }
+    foreach ($it in $script:Win10Items) { Remove-Item -LiteralPath (Join-Path $root $it) -Recurse -Force -ErrorAction SilentlyContinue }
+    Remove-Item -LiteralPath (Join-Path $root '2H4Y\WIN10') -Recurse -Force -ErrorAction SilentlyContinue
+    $bk = Get-ChildItem -LiteralPath (Join-Path $root '2H4Y') -Directory -Filter 'BOOT-BACKUP-*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+    if ($bk) {
+        Get-ChildItem -LiteralPath $bk.FullName -Force | Move-Item -Destination $root -Force
+        Remove-Item -LiteralPath $bk.FullName -Recurse -Force -ErrorAction SilentlyContinue
+        Add-Result 'W' 'Entfernen' 'OK' 'Windows 10 entfernt, vorheriger Bootloader (Boot-Doktor) wiederhergestellt'
+    } else { Add-Result 'W' 'Entfernen' 'OK' 'Windows 10 entfernt' }
+}
+
 # ================================================================== BERICHT
 function ConvertTo-Html-Safe([string]$s) { return [System.Net.WebUtility]::HtmlEncode($s) }
 
@@ -604,7 +905,7 @@ function Invoke-Action($a) {
     Write-Line ''
     Write-Line ("  >>> [{0}] {1}" -f $a.Id, $a.Title) Magenta
     if (-not $script:Unattended -and $a.Kind -eq 'reboot' -and -not (Confirm-Step 'Das startet den PC neu bzw. aendert den naechsten Start. Weiter?')) { return }
-    if (-not $script:Unattended -and $a.Kind -eq 'repair' -and $a.Cat -ne 'E' -and $a.Cat -ne 'D' -and -not (Confirm-Step 'Ausfuehren?')) { return }
+    if (-not $script:Unattended -and $a.Kind -eq 'repair' -and $a.Cat -notin 'D','E','W' -and -not (Confirm-Step 'Ausfuehren?')) { return }
     try { & $a.Do } catch { Add-Result $a.Cat $a.Title 'FAIL' $_.Exception.Message }
 }
 
@@ -647,22 +948,20 @@ function Show-Main {
     if ((Read-Config).UpdateCheckOnStart) { $script:UpdateHint = Test-UpdateQuiet }
     while ($true) {
         Show-Banner
-        if ($script:UpdateHint) { Write-Line "  >>> NEUE VERSION v$($script:UpdateHint) verfuegbar - Menue 5 <<<" Yellow; Write-Line '' }
-        $i = 1
-        foreach ($k in $script:Categories.Keys) { Write-Line ("   [{0}] {1}" -f $i, $script:Categories[$k]) White; $i++ }
-        Write-Line '   [6] Komplett-Check (automatisch, mit Bericht)' Green
-        Write-Line '   [7] Berichte-Ordner oeffnen' DarkGray
+        if ($script:UpdateHint) { Write-Line "  >>> NEUE VERSION v$($script:UpdateHint) verfuegbar - Menue 6 <<<" Yellow; Write-Line '' }
+        $keys = @($script:Categories.Keys)
+        for ($i = 0; $i -lt $keys.Count; $i++) { Write-Line ("   [{0}] {1}" -f ($i + 1), $script:Categories[$keys[$i]]) White }
+        $nCheck = $keys.Count + 1; $nRep = $keys.Count + 2
+        Write-Line "   [$nCheck] Komplett-Check (automatisch, mit Bericht)" Green
+        Write-Line "   [$nRep] Berichte-Ordner oeffnen" DarkGray
         Write-Line '   [0] Ende' DarkGray
         $c = Read-Host '  Auswahl'
-        switch ($c) {
-            '1' { Show-Category 'A' }
-            '2' { Show-Category 'B' }
-            '3' { Show-Category 'C' }
-            '4' { Show-Category 'D' }
-            '5' { Show-Category 'E' }
-            '6' { Invoke-FullCheck; Read-Host '  Weiter mit Enter' | Out-Null }
-            '7' { Start-Process explorer.exe $script:ReportDir }
-            '0' { return }
+        $n = 0
+        if ($c -eq '0') { return }
+        if ([int]::TryParse($c, [ref]$n)) {
+            if ($n -ge 1 -and $n -le $keys.Count) { Show-Category $keys[$n - 1] }
+            elseif ($n -eq $nCheck) { Invoke-FullCheck; Read-Host '  Weiter mit Enter' | Out-Null }
+            elseif ($n -eq $nRep) { Start-Process explorer.exe $script:ReportDir }
         }
         if ($script:Restart) { Write-Warn 'Bitte StickDoc neu starten (START.cmd).'; Read-Host '  Enter' | Out-Null; return }
     }
@@ -671,6 +970,9 @@ function Show-Main {
 # ---------------------------------------------------------------- Einstieg
 $script:Unattended = $false
 $script:Restart = $false
+$script:AutoYes = [bool]$Yes
+$script:IsoArg = $Iso
+$script:EditionArg = $Edition
 
 if ($SelfTest) {
     $ids = $script:Actions | ForEach-Object Id
@@ -685,6 +987,9 @@ if (-not (Test-Admin)) {
     $argList = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$($MyInvocation.MyCommand.Path)`"")
     if ($Run) { $argList += @('-Run', $Run) }
     if ($NoPause) { $argList += '-NoPause' }
+    if ($Yes) { $argList += '-Yes' }
+    if ($Iso) { $argList += @('-Iso', "`"$Iso`"") }
+    if ($Edition) { $argList += @('-Edition', $Edition) }
     if ($InstallAutostart) { $argList += '-InstallAutostart' }
     if ($RemoveAutostart) { $argList += '-RemoveAutostart' }
     try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -ErrorAction Stop }

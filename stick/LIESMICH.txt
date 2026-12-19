@@ -9,13 +9,17 @@ Kategorien im Menue
                                 Windows Update reparieren, Temp aufraeumen, Problem-Treiber, Ereignisprotokoll
   2 Start & Boot (Fehler 1962)  BCD sichern, Bootreihenfolge pruefen/reparieren, WinRE, Wiederherstellungspunkt,
                                 erweiterte Startoptionen, abgesicherter Modus, ist der Stick bootfaehig?
-  3 Security - Microsoft        Defender-Status, Signaturen, Schnell-/Komplettscan, Stick scannen,
+  3 Windows 10                  Vorbereitung (Lizenz, Edition, BitLocker, welche Platte), Windows-10-ISO von
+                                Microsoft holen, Stick zum Win10-Installationsstick machen (UEFI + BIOS,
+                                Autoskript autounattend.xml), Rueckkehr von Windows 11 ohne Neuinstallation
+                                (innerhalb der Frist), Frist verlaengern, Win10-Teile wieder entfernen
+  4 Security - Microsoft        Defender-Status, Signaturen, Schnell-/Komplettscan, Stick scannen,
                                 Microsoft Defender OFFLINE-Scan (Neustart, scannt VOR dem Windows-Start),
                                 Microsoft Safety Scanner (laedt msert.exe von Microsoft, prueft die Signatur),
                                 Bedrohungsverlauf, Autostart-Eintraege, Firewall/SmartScreen
-  4 Autostart                   richtet eine geplante Aufgabe ein, die VON ALLEIN laeuft:
+  5 Autostart                   richtet eine geplante Aufgabe ein, die VON ALLEIN laeuft:
                                 bei jedem Windows-Start und/oder beim Einstecken eines Sticks
-  5 Update                      neue Version von GitHub holen (Einstellungen bleiben)
+  6 Update                      neue Version von GitHub holen (Einstellungen bleiben)
 
 Warum nicht autorun.inf?
   Windows startet seit Windows 7 nichts mehr automatisch von USB-Sticks (Schutz gegen Viren).
@@ -23,3 +27,16 @@ Warum nicht autorun.inf?
 
 Berichte: Ordner 2H4Y\REPORTS auf dem Stick
 Updates:  https://github.com/Orgoner-DE/OrgonerKit/releases  (Tags stickdoc-...)
+
+Windows 10 installieren (auch wenn Windows 11 drauf ist)
+  1. StickDoc > Windows 10 > Vorbereitung  (zeigt Edition/Lizenz und welche Platte Windows hat)
+  2. > Windows-10-ISO holen  (Media Creation Tool, "ISO-Datei" waehlen, NICHT "USB-Stick")
+  3. > Stick zum Installationsstick machen  (Stick muss FAT32 sein, mind. 8 GB)
+  4. PC neu starten, Boot-Menue (F12/F11/Esc/F8), Stick waehlen
+  5. Setup laeuft von allein bis zur Partitionsauswahl: Partitionen der INTERNEN Platte loeschen,
+     "Nicht zugewiesener Speicher" > Weiter. Danach wieder automatisch.
+  6. Nach der ersten Anmeldung: Windows Update oeffnet sich -> fuer ESU anmelden (Sicherheitsupdates),
+     StickDoc-Check laeuft.
+  Die Partitionsauswahl bleibt absichtlich von Hand: am Stick-PC ist nicht vorher klar,
+  welche Nummer die interne Platte hat - ein Fehlgriff wuerde die falsche Platte loeschen.
+  Solange autounattend.xml auf dem Stick ist: Stick bei anderen Windows-Installationen abziehen.

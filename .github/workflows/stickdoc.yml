@@ -11,10 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Version = 1.0.<run>
+      - name: Version = 1.1.<run>
         shell: pwsh
         run: |
-          $v = "1.0.${{ github.run_number }}"
+          $v = "1.1.${{ github.run_number }}"
           Set-Content -Path stick/2H4Y/WIN/VERSION -Value $v -NoNewline -Encoding ascii
           "APPV=$v" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
@@ -42,7 +42,7 @@ jobs:
         shell: powershell
         run: |
           $s = "stick/2H4Y/WIN/StickDoc.ps1"
-          foreach ($id in 'A1','A8','A9','B7','C9','C10','D2') {
+          foreach ($id in 'A1','A8','A9','B7','W1','C9','C10','D2') {
             powershell -NoProfile -ExecutionPolicy Bypass -File $s -Run $id -NoPause
             if ($LASTEXITCODE) { throw "$id fehlgeschlagen" }
           }
@@ -65,6 +65,42 @@ jobs:
           if (Get-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard' -ErrorAction SilentlyContinue) { throw 'Aufgabe nicht entfernt' }
           Get-ChildItem stick/2H4Y/REPORTS
 
+      - name: Windows-10-Stick (virtueller FAT32-Stick + Test-Abbild)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          "create vdisk file=D:\stick.vhd maximum=9000 type=expandable`nselect vdisk file=D:\stick.vhd`nattach vdisk`ncreate partition primary`nformat fs=fat32 quick label=2H4Y`nassign letter=S" | Set-Content D:\dp.txt -Encoding ascii
+          diskpart /s D:\dp.txt | Out-Null
+          (Get-Volume -DriveLetter S).FileSystem
+          Copy-Item stick\* S:\ -Recurse -Force
+          New-Item -ItemType Directory S:\EFI\BOOT -Force | Out-Null
+          Set-Content S:\EFI\BOOT\BOOTX64.EFI 'bootdoktor' -NoNewline
+          # Test-"ISO" als Ordner mit echtem WIM
+          foreach ($d in 'boot','efi\boot','sources','support','cap\Windows') { New-Item -ItemType Directory "D:\fakeiso\$d" -Force | Out-Null }
+          'x' | Set-Content D:\fakeiso\bootmgr; 'x' | Set-Content D:\fakeiso\setup.exe; 'x' | Set-Content D:\fakeiso\efi\boot\bootx64.efi; 'x' | Set-Content D:\fakeiso\sources\boot.wim; 'x' | Set-Content D:\fakeiso\autorun.inf
+          'testdaten' | Set-Content D:\fakeiso\cap\Windows\test.txt
+          New-WindowsImage -CapturePath D:\fakeiso\cap -ImagePath D:\fakeiso\sources\install.wim -Name 'Windows 10 Pro' | Out-Null
+          Remove-Item D:\fakeiso\cap -Recurse -Force
+          $env:STICKDOC_TEST = '1'
+          $ErrorActionPreference = 'Continue'
+          powershell -NoProfile -ExecutionPolicy Bypass -File S:\2H4Y\WIN\StickDoc.ps1 -Run W3 -Iso D:\fakeiso -Edition Pro -Yes -NoPause
+          $ErrorActionPreference = 'Stop'
+          foreach ($f in 'S:\autounattend.xml','S:\sources\install.wim','S:\sources\boot.wim','S:\efi\boot\bootx64.efi','S:\bootmgr','S:\2H4Y\WIN10\NachInstallation.cmd','S:\2H4Y\WIN\StickDoc.ps1') { if (-not (Test-Path $f)) { throw "fehlt: $f" } }
+          if ((Get-Content S:\autorun.inf -Raw) -notmatch 'STICKDOC') { throw 'autorun.inf ueberschrieben' }
+          [xml]$x = Get-Content S:\autounattend.xml -Raw
+          $k = $x.unattend.settings[0].component[1].UserData.ProductKey.Key; "Key: $k"; if ($k -ne 'VK7JG-NPHTM-C97JM-9MPGT-3V66T') { throw 'falscher Key' }
+          Get-WindowsImage -ImagePath S:\sources\install.wim | Format-List ImageIndex,ImageName | Out-String
+          if (-not (Get-ChildItem S:\2H4Y -Directory -Filter 'BOOT-BACKUP-*')) { throw 'kein Boot-Backup' }
+          Get-Content S:\autounattend.xml
+          $ErrorActionPreference = 'Continue'
+          powershell -NoProfile -ExecutionPolicy Bypass -File S:\2H4Y\WIN\StickDoc.ps1 -Run W6 -Yes -NoPause
+          $ErrorActionPreference = 'Stop'
+          if (Test-Path S:\sources) { throw 'sources nicht entfernt' }
+          if (Test-Path S:\autounattend.xml) { throw 'autounattend nicht entfernt' }
+          if ((Get-Content S:\EFI\BOOT\BOOTX64.EFI -Raw) -ne 'bootdoktor') { throw 'Boot-Doktor nicht wiederhergestellt' }
+          if (-not (Test-Path S:\2H4Y\WIN\StickDoc.ps1)) { throw 'StickDoc weg' }
+          'WIN10-TEST OK'
+
       - name: Paket bauen
         shell: pwsh
         run: |
@@ -83,7 +119,7 @@ jobs:
           body: |
             2H4Y // STICKDOC - Werkzeugkasten fuer den USB-Stick (2HARD4YOU // MITTELTHUERINGEN 777)
             ZIP auf die Wurzel des Sticks entpacken, START.cmd doppelklicken.
-            Kategorien: Allgemeine Fehlerbehebung | Start & Boot (Fehler 1962) | Security - Microsoft (Defender, Offline-Scan vor dem Windows-Start, Safety Scanner) | Autostart (von allein) | Update
+            Kategorien: Allgemeine Fehlerbehebung | Start & Boot (Fehler 1962) | Windows 10 (bootfaehiger Installationsstick mit Autoskript, Rueckkehr von Windows 11) | Security - Microsoft (Defender, Offline-Scan vor dem Windows-Start, Safety Scanner) | Autostart (von allein) | Update
             Auf windows-latest getestet: Syntax PS 5.1/7, Selbsttest, Praxistest inkl. Autostart-Aufgabe.
           files: |
             ${{ env.ZIP }}
