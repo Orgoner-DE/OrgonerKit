@@ -11,10 +11,10 @@ jobs:
   android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with: { gradle-version: '8.9' }
       - name: Keystore aus Secret
         run: |
@@ -24,12 +24,12 @@ jobs:
         env:
           SL_KEYSTORE_PASSWORD: ${{ secrets.SAMPLELIVE_KEYSTORE_PASSWORD }}
       - run: cp android/app/build/outputs/apk/release/app-release.apk SampleLive10-$(jq -r .version $VER_FILE).apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: apk, path: 'SampleLive10-*.apk' }
   ios:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: brew install xcodegen
       - run: |
           sh ./sync-web.sh
@@ -40,26 +40,26 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" MARKETING_VERSION=$VER CURRENT_PROJECT_VERSION=$CODE build
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/SampleLive.app Payload/
           zip -qry ../SampleLive10-$VER-unsigned.ipa Payload
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: ipa, path: 'SampleLive10-*-unsigned.ipa' }
   windows:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y nsis
       - run: cd windows && mkdir -p out && makensis -V2 -DVER=$(jq -r .version ../$VER_FILE) installer.nsi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: exe, path: windows/out/*.exe }
   release:
     needs: [android, ios, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: v
         run: echo "ver=$(jq -r .version $VER_FILE)" >> $GITHUB_OUTPUT
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8.0.2
         with: { path: dist, merge-multiple: true }
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3.0.6
         with:
           tag_name: sample-live-v${{ steps.v.outputs.ver }}
           name: Sample Live 10 v${{ steps.v.outputs.ver }}
