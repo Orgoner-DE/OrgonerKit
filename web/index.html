@@ -25,7 +25,7 @@ body[data-skin=silber] .k .dial::after{background:#f2f2ef}
 body[data-skin=silber] .disp{background:#160404;color:var(--led);text-shadow:0 0 8px #ff2a1f99}body[data-skin=silber] .disp small{color:#c24a40}
 body[data-skin=silber] select,body[data-skin=silber] textarea{background:#fff!important;border-color:#a7a9a6!important;color:#16181a!important}
 body[data-skin=silber] .pb.hit{background:#7a1a16}
-body[data-skin=silber] .note{color:#b9bcc0}
+body[data-skin=silber] .note{color:#b9bcc0}body[data-skin=silber] .panel .note{color:var(--dim)}
 body[data-skin=rot]{--bg:#2a0a0c;--ink:#fff4ec;--dim:#f3b9a9;--ac:#ffd23f;--led:#ffd23f}
 body[data-skin=rot] .panel{background:linear-gradient(#8e191e,#661014);border-color:#a8323a;box-shadow:0 20px 40px #0009,inset 0 1px #ffffff22}
 body[data-skin=rot] .btn,body[data-skin=rot] .pb,body[data-skin=rot] .st{background:#4d0c10;border-color:#9a2b32}
@@ -50,7 +50,7 @@ header h1 small{display:block;font:600 12px Inter;color:var(--dim)}
 .btn.grn.on{background:var(--ok);border-color:var(--ok);color:#06140f}
 </style>
 <header>
-  <h1>2H4Y // SAMPLE LIVE 10<small id="ver">v1.2.0 · Controller &amp; Sampler für Korg volca sample</small></h1>
+  <h1>2H4Y // SAMPLE LIVE 10<small id="ver">v1.3.0 · Controller &amp; Sampler für Korg volca sample</small></h1>
   <select id="skin" aria-label="Optik"><option value="silber">Optik: Silber (Original-Farbton)</option><option value="">Optik: 777 Nacht</option><option value="rot">Optik: Thüringer Rot</option></select>
   <button class="btn" id="midiBtn">MIDI verbinden</button>
   <button class="btn" id="updBtn">Update prüfen</button>
@@ -135,6 +135,7 @@ main{max-width:1240px;margin:auto;padding:0 16px 40px;display:grid;gap:14px}
 select,input[type=number]{background:#0f1318;border:1px solid #33404d;border-radius:8px;min-height:44px;padding:0 10px;font-size:16px;width:100%}
 label.f{display:grid;gap:4px;font-size:13px;color:var(--dim)}
 .chs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.mled{font:700 11px "Space Grotesk";padding:2px 7px;border-radius:6px;background:#2a323c;color:#6b7580}.mled.on{background:var(--ok);color:#06140f}
 #log{font:12px ui-monospace,monospace;background:#05080a;border-radius:10px;padding:8px;height:120px;overflow:auto;color:#9fd8b8;white-space:pre-wrap;margin-top:10px}
 .note{font-size:13px;color:var(--dim)}
 </style>
@@ -148,7 +149,12 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--dim)}
 </section>
 
 <section class="panel">
-  <div class="sec" style="margin-top:0">MIDI</div>
+  <div class="sec" style="margin-top:0">MIDI <span class="mled" id="ledIn">IN</span><span class="mled" id="ledOut">OUT</span></div>
+  <div class="row" style="margin-bottom:10px" role="radiogroup" aria-label="Verbindungsart">
+    <button class="btn" id="linkUsb" data-link="usb">USB-MIDI direkt</button>
+    <button class="btn" id="linkDin" data-link="din">MIDI-DIN (5-Pol über Interface)</button>
+  </div>
+  <p class="note" id="linkHelp" style="margin:0 0 10px"></p>
   <div class="grid2" style="gap:8px">
     <label class="f">Ausgang (zum volca)<select id="mOut"></select></label>
     <label class="f">Eingang (vom volca / Keyboard)<select id="mIn"></select></label>
@@ -157,7 +163,7 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--dim)}
   </div>
   <div class="sec">KANAL JE PART</div>
   <div class="chs" id="chs"></div>
-  <div class="tp"><button class="btn" id="sendAll">Alle Werte senden</button><button class="btn" id="panic">Panik (Noten aus)</button></div>
+  <div class="tp"><button class="btn grn" id="testLink">Verbindung testen</button><button class="btn" id="sendAll">Alle Werte senden</button><button class="btn" id="panic">Panik (Noten aus)</button></div>
   <div id="log"></div>
 </section>
 </div>
@@ -194,7 +200,7 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--dim)}
 </script>
 <script>
 {
-const VERSION='1.2.0';
+const VERSION='1.3.0';
 const RELEASE_URL='https://github.com/Orgoner-DE/OrgonerKit/releases';
 const UPDATE_URL='https://orgoner-de.github.io/sample-live/version.json';
 const $=id=>document.getElementById(id);
@@ -217,8 +223,8 @@ const DEFSTEPS=[[0,4,8,12],[4,12],[0,2,4,6,8,10,12,14],[2,6,10,14],[12],[11,14],
 
 function newPart(i){const p={};PARAMS.forEach(q=>p[q.k]=q.d);p.sample=i;
  return{p,rev:false,loop:false,verb:false,mute:false,solo:false,steps:Array.from({length:16},(_,s)=>DEFSTEPS[i].includes(s)),active:16,motion:{},ch:i,user:null}}
-function newState(){return{v:1,tempo:120,swing:0,rev:50,vol:100,mode:'both',clk:'off',parts:Array.from({length:10},(_,i)=>newPart(i)),mem:Array(10).fill(null)}}
-let S=load()||newState();
+function newState(){return{v:1,tempo:120,swing:0,rev:50,vol:100,mode:'both',clk:'off',link:'usb',parts:Array.from({length:10},(_,i)=>newPart(i)),mem:Array(10).fill(null)}}
+let S=load()||newState();if(!S.link)S.link='usb';
 let sel=0,playing=false,recOn=false,saveMode=false,actMode=false;
 function load(){try{const j=JSON.parse(localStorage.getItem('2h4y-sl10'));return j&&j.v===1?j:null}catch(e){return null}}
 let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('2h4y-sl10',JSON.stringify(S))}catch(e){}},300)}
@@ -277,23 +283,59 @@ function flash(i,t){const ms=Math.max(0,(t-ac.currentTime)*1000);setTimeout(()=>
 
 /* ---------- MIDI ---------- */
 let midi=null,mOut=null,mIn=null;
-function msend(data,t){if(!mOut)return;try{const ts=t!=null&&ac?performance.now()+Math.max(0,(t-ac.currentTime)*1000):undefined;mOut.send(data,ts)}catch(e){}}
+/* Zwei Verbindungsarten: USB-MIDI direkt oder 5-Pol-DIN über USB-MIDI-Interface.
+   DIN hat nur 31,25 kBaud (~3 Byte/ms): Regler-Daten werden zusammengefasst und gedrosselt, Noten/Clock haben Vorrang. */
+const LINK={usb:{name:'USB-MIDI direkt',bpms:40,auto:/volca|korg/i},
+            din:{name:'MIDI-DIN (5-Pol über Interface)',bpms:2.2,auto:/interface|um-one|um-1|midisport|uno|ch345|usb2.0-midi|usb midi|mio|midi ?1|port ?1|cable|kabel/i}};
+const ccQ=new Map();let budget=0,lastFlush=0,cOut=0,cIn=0;
+function led(id){const e=$(id);if(!e)return;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),60)}
+function rawSend(d,ts){if(!mOut)return false;try{mOut.send(d,ts);cOut++;led('ledOut');return true}catch(e){log('Senden fehlgeschlagen ('+e.message+') – Verbindung prüfen.');mOut=null;return false}}
+function msend(data,t){if(!mOut)return;
+ const ts=t!=null&&ac?performance.now()+Math.max(0,(t-ac.currentTime)*1000):undefined;
+ const st=data[0];
+ if((st&0xF0)===0xB0){ /* Regler: zum Zeitpunkt in die Warteschlange, gleiche Controller überschreiben sich */
+   const go=()=>{ccQ.set(st<<8|data[1],data);flushSoon()};const w=ts?ts-performance.now():0;w>2?setTimeout(go,w):go();return}
+ rawSend(data,ts)}
+let flushT=0;function flushSoon(){if(!flushT)flushT=setTimeout(flushCC,0)}
+function flushCC(){flushT=0;const now=performance.now(),L=LINK[S.link]||LINK.usb;
+ budget=Math.min(L.bpms*8,budget+(now-lastFlush)*L.bpms);lastFlush=now;
+ for(const[k,d]of ccQ){if(budget<3)break;if(!rawSend(d)){ccQ.clear();return}ccQ.delete(k);budget-=3}
+ if(ccQ.size)flushT=setTimeout(flushCC,4)}
 function sendCC(i,k,v,t){const q=PARAMS.find(x=>x.k===k);if(!q||q.cc==null||S.mode==='int')return;msend([0xB0|S.parts[i].ch,q.cc,clamp(Math.round(v),0,127)],t)}
-function sendNote(i,t,vel=100,semi=0){if(S.mode==='int')return;const ch=S.parts[i].ch,n=clamp(60+semi,0,127);msend([0x90|ch,n,vel],t);msend([0x80|ch,n,0],(t??ac.currentTime)+0.1)}
+function sendNote(i,t,vel=100,semi=0){if(S.mode==='int')return;const ch=S.parts[i].ch,n=clamp(60+semi,0,127);msend([0x90|ch,n,vel],t);msend([0x80|ch,n,0],(t??(ac?ac.currentTime:0))+0.1)}
 async function connectMidi(){
- if(!navigator.requestMIDIAccess){log('Kein Web-MIDI in diesem Browser (Chrome/Edge nutzen).');return}
- try{midi=await navigator.requestMIDIAccess({sysex:false});midi.onstatechange=fillPorts;fillPorts();$('midiBtn').classList.add('on');$('midiBtn').textContent='MIDI aktiv';log('MIDI verbunden.')}
- catch(e){log('MIDI-Zugriff verweigert: '+e.message+' (In der Vorschau blockiert – GitHub-Pages-Version nutzen.)')}}
+ if(!navigator.requestMIDIAccess){log('Kein Web-MIDI in diesem Browser (Chrome/Edge oder die App nutzen).');return}
+ try{midi=await navigator.requestMIDIAccess({sysex:false});
+  midi.onstatechange=e=>{const p=e&&e.port;if(p)log((p.type==='input'?'Eingang ':'Ausgang ')+p.name+': '+(p.state==='connected'?'verbunden':'getrennt'));fillPorts()};
+  fillPorts();$('midiBtn').classList.add('on');$('midiBtn').textContent='MIDI aktiv';log('MIDI bereit – Verbindungsart: '+LINK[S.link].name)}
+ catch(e){log('MIDI-Zugriff verweigert: '+e.message+' (In der Vorschau blockiert – App, Windows-Version oder GitHub-Pages nutzen.)')}}
+function portKey(k){return'2h4y-sl10-'+S.link+'-'+k}
 function fillPorts(){if(!midi)return;
- const o=[...midi.outputs.values()],n=[...midi.inputs.values()],so=localStorage.getItem('2h4y-sl10-out'),si=localStorage.getItem('2h4y-sl10-in');
+ const o=[...midi.outputs.values()].filter(p=>p.state!=='disconnected'),n=[...midi.inputs.values()].filter(p=>p.state!=='disconnected');
+ let so='',si='';try{so=localStorage.getItem(portKey('out'))||'';si=localStorage.getItem(portKey('in'))||''}catch(e){}
+ const curO=$('mOut').value,curI=$('mIn').value;
  $('mOut').innerHTML='<option value="">— keiner —</option>'+o.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
  $('mIn').innerHTML='<option value="">— keiner —</option>'+n.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
- const auto=x=>x.find(p=>/volca|korg/i.test(p.name));
- $('mOut').value=o.some(p=>p.id===so)?so:(auto(o)?.id||'');$('mIn').value=n.some(p=>p.id===si)?si:(auto(n)?.id||'');pickPorts()}
-function pickPorts(){if(!midi)return;if(mIn)mIn.onmidimessage=null;
- mOut=midi.outputs.get($('mOut').value)||null;mIn=midi.inputs.get($('mIn').value)||null;if(mIn)mIn.onmidimessage=onMidi;
- try{localStorage.setItem('2h4y-sl10-out',$('mOut').value);localStorage.setItem('2h4y-sl10-in',$('mIn').value)}catch(e){}
- log('Aus: '+(mOut?mOut.name:'—')+' | Ein: '+(mIn?mIn.name:'—'))}
+ const re=LINK[S.link].auto,auto=x=>x.find(p=>re.test(p.name))||(x.length===1?x[0]:null);
+ const has=(l,id)=>id&&l.some(p=>p.id===id);
+ const pick=(list,cur,saved)=>has(list,saved)?saved:saved?'':has(list,cur)?cur:(auto(list)?.id||''); /* gewähltes Gerät weg → keiner, kommt es zurück → wieder gewählt */
+ $('mOut').value=pick(o,curO,so);$('mIn').value=pick(n,curI,si);
+ if(!so&&$('mOut').value||!si&&$('mIn').value)try{if(!so)localStorage.setItem(portKey('out'),$('mOut').value);if(!si)localStorage.setItem(portKey('in'),$('mIn').value)}catch(e){}
+ pickPorts(true)}
+function pickPorts(quiet){if(!midi)return;if(mIn)mIn.onmidimessage=null;
+ const nO=midi.outputs.get($('mOut').value)||null,nI=midi.inputs.get($('mIn').value)||null,chg=nO!==mOut||nI!==mIn;
+ mOut=nO;mIn=nI;if(mIn)mIn.onmidimessage=e=>{cIn++;led('ledIn');onMidi(e)};
+ if(mOut&&mOut.open)mOut.open().catch(()=>log('Ausgang '+mOut.name+' ist belegt (anderes Programm schließen).'));
+ if(mIn&&mIn.open)mIn.open().catch(()=>log('Eingang '+mIn.name+' ist belegt (anderes Programm schließen).'));
+ if(!quiet)try{localStorage.setItem(portKey('out'),$('mOut').value);localStorage.setItem(portKey('in'),$('mIn').value)}catch(e){}
+ ccQ.clear();budget=0;lastFlush=performance.now();
+ if(chg||!quiet)log('['+LINK[S.link].name+'] Aus: '+(mOut?mOut.name:'—')+' | Ein: '+(mIn?mIn.name:'—'))}
+function testLink(){
+ if(!mOut&&!mIn){log('Test: kein Port gewählt. Erst „MIDI verbinden“, dann Ausgang/Eingang wählen.');return}
+ audio();const i0=cIn;
+ if(mOut){sendCC(sel,'level',S.parts[sel].p.level);sendNote(sel,ac.currentTime+0.02,110);log('Test: Note + Level an Part '+(sel+1)+' (Kanal '+(S.parts[sel].ch+1)+') über '+mOut.name+' gesendet – der volca sollte jetzt spielen.')}
+ else log('Test: kein Ausgang gewählt.');
+ if(mIn){log('Test: Eingang '+mIn.name+' wartet 3 s auf Daten – Taste am Keyboard/Gerät drücken …');setTimeout(()=>log(cIn>i0?'Test: Eingang ok ('+(cIn-i0)+' Nachrichten empfangen).':'Test: am Eingang kam nichts an. Kabel/Interface prüfen; das volca sample (Original) hat selbst kein MIDI OUT.'),3000)}}
 let clkTicks=0;
 function onMidi(e){const[s,a,b]=e.data,st=s&0xF0,ch=s&0x0F;
  if(s===0xF8){if(S.clk==='in'&&playing){if(clkTicks%6===0){audio();doStep(ac.currentTime+0.005)}clkTicks++}return}
@@ -376,10 +418,16 @@ $('exp').onclick=async()=>{const j=JSON.stringify(S);try{await navigator.clipboa
 $('impGo').onclick=()=>{try{const j=JSON.parse($('imp').value);if(j.v!==1||!Array.isArray(j.parts))throw 0;S=j;redraw();save();log('Import ok.')}catch(e){log('Import fehlgeschlagen: kein gültiges Pattern-JSON.')}};
 let resetArm=0;$('initAll').onclick=()=>{if(Date.now()-resetArm>3000){resetArm=Date.now();$('initAll').textContent='Nochmal tippen zum Bestätigen';return}
  const mem=S.mem;S=newState();S.mem=mem;userBufs={};$('initAll').textContent='Alles zurücksetzen';redraw();save();log('Zurückgesetzt (Pattern-Speicher bleibt).')};
-$('midiBtn').onclick=connectMidi;$('mOut').onchange=pickPorts;$('mIn').onchange=pickPorts;
+$('midiBtn').onclick=connectMidi;$('mOut').onchange=()=>pickPorts(false);$('mIn').onchange=()=>pickPorts(false);
 $('mode').onchange=e=>{S.mode=e.target.value;save()};$('clk').onchange=e=>{S.clk=e.target.value;if(playing)setPlay(true);save()};
-$('sendAll').onclick=sendAll;
-$('panic').onclick=()=>{for(let c=0;c<16;c++)msend([0xB0|c,123,0]);log('All Notes Off gesendet.')};
+$('sendAll').onclick=sendAll;$('testLink').onclick=testLink;
+const LHELP={usb:'Gerät per USB-Kabel direkt (z. B. volca sample2, Keyboards mit USB). Handy: USB-OTG-Adapter. Volle Geschwindigkeit.',
+ din:'Klassische MIDI-Buchsen über ein USB-MIDI-Interface (z. B. volca sample Original: Interface-OUT → MIDI IN am volca). Regler-Daten werden auf DIN-Tempo gedrosselt – kein Datenstau.'};
+function drawLink(){$('linkUsb').classList.toggle('on',S.link==='usb');$('linkDin').classList.toggle('on',S.link==='din');
+ $('linkUsb').setAttribute('aria-pressed',S.link==='usb');$('linkDin').setAttribute('aria-pressed',S.link==='din');$('linkHelp').textContent=LHELP[S.link]}
+for(const b of[$('linkUsb'),$('linkDin')])b.onclick=()=>{S.link=b.dataset.link;save();drawLink();$('mOut').value='';$('mIn').value='';fillPorts();if(!midi)log('Verbindungsart: '+LINK[S.link].name+' – jetzt „MIDI verbinden“.')};
+drawLink();
+$('panic').onclick=()=>{ccQ.clear();for(let c=0;c<16;c++){rawSend([0xB0|c,123,0]);rawSend([0xB0|c,120,0])}log('All Notes Off gesendet.')};
 
 /* ---------- Eigene Samples (IndexedDB) ---------- */
 function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('2h4y-sl10',1);r.onupgradeneeded=()=>r.result.createObjectStore('s');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}

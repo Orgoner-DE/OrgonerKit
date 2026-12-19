@@ -1,7 +1,9 @@
 ; 2H4Y Sample Live 10 – Windows-Setup (ohne Adminrechte)
 Unicode true
 !define APP "2H4Y Sample Live 10"
-!define VER "1.2.0"
+!ifndef VER
+  !define VER "1.3.0"
+!endif
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\2H4YSampleLive10"
 Name "${APP} ${VER}"
 OutFile "out\SampleLive10-Setup-${VER}.exe"

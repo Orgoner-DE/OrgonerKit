@@ -1,4 +1,6 @@
 plugins { id 'com.android.application' }
+def appVer = new groovy.json.JsonSlurper().parse(rootProject.file('../web/version.json')).version
+def vp = appVer.tokenize('.').collect { it as int }
 android {
     namespace 'de.orgoner.samplelive'
     compileSdk 34
@@ -6,8 +8,8 @@ android {
         applicationId 'de.orgoner.samplelive'
         minSdk 23
         targetSdk 34
-        versionCode 3
-        versionName '1.2.0'
+        versionCode vp[0] * 10000 + vp[1] * 100 + vp[2]
+        versionName appVer
     }
     signingConfigs {
         release {

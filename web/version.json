@@ -1,1 +1,1 @@
-{"version":"1.2.0","notes":"Android-, iOS- und Windows-Version mit nativer MIDI-Brücke"}
+{"version":"1.3.0","notes":"USB-MIDI und MIDI-DIN wählbar, Verbindungstest, Drosselung für 5-Pol-MIDI"}

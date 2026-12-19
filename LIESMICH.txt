@@ -1,9 +1,9 @@
-2H4Y // SAMPLE LIVE 10  – v1.2.0
+2H4Y // SAMPLE LIVE 10  – v1.3.0
 Controller & Sampler für das Korg volca sample (eigenes Panel-Design)
 
 FERTIG ZUM BENUTZEN
   web/index.html              -> Browser-Version (Chrome/Edge mit Web-MIDI; Safari: nur interner Klang)
-  windows/out/SampleLive10-Setup-1.2.0.exe
+  windows/out/SampleLive10-Setup-1.3.0.exe
                               -> Windows 10/11 Setup, ohne Adminrechte.
                                  Sucht Edge/Chrome; fehlt beides, lädt es Edge automatisch per winget.
                                  Startet als eigenes App-Fenster, Daten bleiben bei Updates erhalten.
@@ -11,7 +11,7 @@ FERTIG ZUM BENUTZEN
 QUELLEN (werden per GitHub Actions gebaut)
   android/   -> APK (Java, WebView + android.media.midi, USB-OTG/BLE-MIDI), signiert mit android/keystore
   ios/       -> IPA unsigniert (Swift, WKWebView + CoreMIDI), Installation per AltStore/Sideloadly
-  .github/workflows/sample-live.yml -> baut APK, IPA und EXE und legt sie als Release "sample-live-v1.2.0" ab
+  .github/workflows/sample-live.yml -> baut APK, IPA und EXE und legt sie als Release "sample-live-v1.3.0" ab
   sync-web.sh -> kopiert web/ in beide App-Hüllen (eine Quelle für alles)
 
 UPDATE-FUNKTION
@@ -19,12 +19,19 @@ UPDATE-FUNKTION
   Browser: lädt die neue Version direkt. Apps/Windows: öffnet die GitHub-Releases zum Laden.
   Pattern, Samples und Einstellungen bleiben erhalten.
 
+VERBINDUNGSARTEN (im MIDI-Bereich umschaltbar, Ports je Art getrennt gemerkt)
+  USB-MIDI direkt   -> Gerät mit USB-MIDI (z. B. volca sample2), Handy per USB-OTG. Volle Geschwindigkeit.
+  MIDI-DIN (5-Pol)  -> klassische Buchsen über USB-MIDI-Interface (z. B. volca sample Original:
+                       Interface-OUT -> MIDI IN am volca). Regler-Daten gedrosselt auf ~2,2 Byte/ms
+                       (DIN-Grenze 3,1), gleiche Regler werden zusammengefasst, Noten und Clock haben Vorrang.
+  "Verbindung testen" sendet eine Testnote und prüft 3 s lang, ob am Eingang etwas ankommt.
+  Gerät abgezogen -> Port wird auf "keiner" gesetzt; wieder eingesteckt -> automatisch wieder gewählt.
+  Hinweis: Das volca sample (Original) hat kein MIDI OUT – Eingang dort z. B. für ein Keyboard nutzen.
+
 MIDI (volca sample)
   Part 1–10 = Kanal 1–10 (änderbar). CC: Level 7, Pan 10, Start 40, Länge 41, Hi-Cut 42,
   Speed 43, Pitch-EG 44–46, Amp-EG 47/48. Noten lösen Parts aus, Clock senden/empfangen.
 
-SIGNATUR (APK)
   Keystore und Passwort sind NICHT im Repository (nur lokal in android/keystore/, siehe PASSWORT.txt dort).
   GitHub Actions nutzt die Secrets SAMPLELIVE_KEYSTORE_B64 und SAMPLELIVE_KEYSTORE_PASSWORD.
   Lokaler Build: Umgebungsvariable SL_KEYSTORE_PASSWORD setzen oder gradle -PslKeystorePassword=...
-  Gleiche Signatur = APK-Updates ohne Deinstallieren.

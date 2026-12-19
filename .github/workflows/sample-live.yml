@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+env:
+  VER_FILE: web/version.json
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -21,9 +23,9 @@ jobs:
       - run: sh ./sync-web.sh && gradle -p android assembleRelease --no-daemon
         env:
           SL_KEYSTORE_PASSWORD: ${{ secrets.SAMPLELIVE_KEYSTORE_PASSWORD }}
-      - run: cp android/app/build/outputs/apk/release/app-release.apk SampleLive10-1.2.0.apk
+      - run: cp android/app/build/outputs/apk/release/app-release.apk SampleLive10-$(jq -r .version $VER_FILE).apk
       - uses: actions/upload-artifact@v4
-        with: { name: apk, path: SampleLive10-1.2.0.apk }
+        with: { name: apk, path: 'SampleLive10-*.apk' }
   ios:
     runs-on: macos-latest
     steps:
@@ -31,30 +33,34 @@ jobs:
       - run: brew install xcodegen
       - run: |
           sh ./sync-web.sh
+          VER=$(jq -r .version $VER_FILE); CODE=$(echo $VER | awk -F. '{print $1*10000+$2*100+$3}')
           cd ios && xcodegen generate
           xcodebuild -project SampleLive.xcodeproj -scheme SampleLive -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" MARKETING_VERSION=$VER CURRENT_PROJECT_VERSION=$CODE build
           mkdir -p Payload && cp -R build/Build/Products/Release-iphoneos/SampleLive.app Payload/
-          zip -qry ../SampleLive10-1.2.0-unsigned.ipa Payload
+          zip -qry ../SampleLive10-$VER-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
-        with: { name: ipa, path: SampleLive10-1.2.0-unsigned.ipa }
+        with: { name: ipa, path: 'SampleLive10-*-unsigned.ipa' }
   windows:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y nsis
-      - run: cd windows && mkdir -p out && makensis -V2 installer.nsi
+      - run: cd windows && mkdir -p out && makensis -V2 -DVER=$(jq -r .version ../$VER_FILE) installer.nsi
       - uses: actions/upload-artifact@v4
         with: { name: exe, path: windows/out/*.exe }
   release:
     needs: [android, ios, windows]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: echo "ver=$(jq -r .version $VER_FILE)" >> $GITHUB_OUTPUT
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: sample-live-v1.2.0
-          name: Sample Live 10 v1.2.0
+          tag_name: sample-live-v${{ steps.v.outputs.ver }}
+          name: Sample Live 10 v${{ steps.v.outputs.ver }}
           files: dist/*
