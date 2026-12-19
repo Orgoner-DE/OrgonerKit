@@ -67,6 +67,9 @@ public class MainActivity extends Activity {
         ws.setAllowContentAccess(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
         ws.setOffscreenPreRaster(true);
+        ws.setUseWideViewPort(true);      // Viewport-Breite der Web-App beachten ...
+        ws.setLoadWithOverviewMode(true); // ... und passend verkleinert anzeigen
+        ws.setTextZoom(100);              // Systemschriftgröße darf das Layout nicht sprengen
 
         webView.addJavascriptInterface(new MidiBridge(), "AndroidMidi");
         webView.setWebViewClient(new WebViewClient());

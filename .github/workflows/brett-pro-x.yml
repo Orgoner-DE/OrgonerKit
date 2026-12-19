@@ -1,12 +1,12 @@
 name: 1312er BRETT PRO X – Builds
 on:
   push:
-    branches: [brett-pro-x]
+    branches: [brett-pro-x, 'brett-pro-x-*']   # Nebenzweige: nur bauen, kein Release
   workflow_dispatch:
 permissions:
   contents: write
 env:
-  VER: 7.0.0
+  VER: 7.0.1
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -72,6 +72,7 @@ jobs:
         with: { name: windows, path: out/* }
 
   release:
+    if: github.ref == 'refs/heads/brett-pro-x'
     needs: [android, ios, windows]
     runs-on: ubuntu-latest
     steps:

@@ -3,6 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<script>
+/* Touch-Geräte: Oberfläche für eine feste Mindestgröße zeichnen, das Gerät verkleinert sie passend.
+   Handys bekommen zusätzlich das kompakte Layout mit einklappbarer Trackliste. PC bleibt unverändert. */
+(function () {
+  if (!window.matchMedia('(pointer: coarse)').matches) return;
+  var a = Math.max(screen.width, screen.height), b = Math.min(screen.width, screen.height);
+  var phone = b < 600;
+  var w = Math.ceil(Math.max(a, phone ? 1160 : 1180, (phone ? 504 : 700) * a / b));
+  document.querySelector('meta[name=viewport]').content = 'width=' + w + ', user-scalable=no';
+  document.documentElement.classList.add('touch');
+  if (phone) document.documentElement.classList.add('compact');
+})();
+</script>
 <meta name="theme-color" content="#05060b">
 <script>
 /* WebMIDI-Brücke für die App-Hüllen (iOS: CoreMIDI über webkit.messageHandlers.midi,
@@ -123,6 +136,33 @@
   .app-shell > * { position: relative; }
   .app-shell.layout-browser { grid-template-rows: 54px 168px 1fr; }
   .app-shell.layout-2d .deck-bottom-row { display: none; }
+
+  /* === TOUCH / HANDY (Klassen setzt das Script im Kopf) === */
+  html.touch { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  .touch .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .touch .workspace { grid-template-columns: minmax(0, 1fr) 318px minmax(0, 1fr); }
+  .compact .workspace { grid-template-columns: minmax(0, 1fr) 286px minmax(0, 1fr); }
+  .compact .s3-deck-body { grid-template-columns: 70px minmax(0, 1fr) 70px; }
+  #btnTracks { display: none; }
+  .compact #btnTracks { display: inline-block; padding: 4px 12px; }
+  .compact .app-shell { grid-template-rows: 54px minmax(0, 1fr) 34px; }
+  .compact .app-shell:not(.layout-browser) .tb-body,
+  .compact .app-shell:not(.layout-browser) #btnBrowserView,
+  .compact .app-shell:not(.layout-browser) #btnBrowserStar,
+  .compact .app-shell:not(.layout-browser) #btnBrowserPrep { display: none; }
+  .compact .app-shell.layout-browser { grid-template-rows: 54px minmax(0, 1fr); }
+  .compact .app-shell.layout-browser .workspace { display: none; }
+  .compact .tb-bar { flex-wrap: nowrap; white-space: nowrap; }
+  .compact .tb-row { padding-top: 7px; padding-bottom: 7px; }
+  .compact .tree-node { padding: 8px 6px; }
+  /* 2D auf dem Handy: nur Deck A/B, dafür große Bedienelemente */
+  .compact .layout-2d .s3-deck-body { grid-template-columns: 96px minmax(0, 1fr) 70px; }
+  .compact .layout-2d .s3-jog { zoom: 1.4; }
+  .compact .layout-2d .s3-pads { grid-template-columns: repeat(4, 1fr); }
+  .compact .layout-2d .s3-pad { height: 32px; font-size: 12px; }
+  .compact .layout-2d .s3-trans-row button { padding: 10px 0; font-size: 9px; letter-spacing: 0; }
+  .compact .layout-2d .s3-mode-row > button { padding: 7px 1px; }
+  .compact .layout-2d .enc-mini button { padding: 6px 5px; }
 
   /* Gemeinsame Glas-Oberfläche */
   .global-bar, .deck, .s3-mixer, .traktor-browser {
@@ -650,6 +690,7 @@
     <div class="tb-bar">
       <input id="folderInputFallback" type="file" webkitdirectory directory multiple style="display:none">
       <input id="fileInput" type="file" accept="audio/*" multiple style="display:none">
+      <button id="btnTracks" class="on-butter">▲ TRACKS</button>
       <button id="btnAddFolder" class="on-sky">+ ORDNER HINZUFÜGEN</button>
       <button id="btnAddFiles" class="on-mint">+ DATEIEN</button>
       <input id="browserSearch" class="tb-search" type="text" placeholder="Suche in Sammlung / Ordner...">
@@ -3029,16 +3070,21 @@
   document.getElementById('btnSnap').onclick = e => { snapOn = !snapOn; e.target.classList.toggle('on-sky', snapOn); };
   document.getElementById('btnQuant').onclick = e => { quantOn = !quantOn; e.target.classList.toggle('on-sky', quantOn); };
 
-  function toggleLayout() {
-    layoutMode = (layoutMode + 1) % 3;
+  let lastDeckLayout = 0; // Deck-Ansicht, zu der die Trackliste auf dem Handy zurückkehrt
+  function setLayout(mode) {
+    layoutMode = mode;
+    if (mode !== 2) lastDeckLayout = mode;
     const sh = document.getElementById('appShell');
     sh.classList.remove('layout-2d', 'layout-browser');
     if (layoutMode === 1) sh.classList.add('layout-2d');
     if (layoutMode === 2) sh.classList.add('layout-browser');
     document.getElementById('btnLayout').textContent = ['4D', '2D', 'BRW'][layoutMode];
+    document.getElementById('btnTracks').textContent = layoutMode === 2 ? '▼ DECKS' : '▲ TRACKS';
     setTimeout(() => DECK_IDS.forEach(drawStripe), 60);
   }
+  function toggleLayout() { setLayout((layoutMode + 1) % 3); }
   document.getElementById('btnLayout').onclick = toggleLayout;
+  document.getElementById('btnTracks').onclick = () => setLayout(layoutMode === 2 ? lastDeckLayout : 2);
 
   document.getElementById('btnRec').onclick = () => {
     ensureAudio();
