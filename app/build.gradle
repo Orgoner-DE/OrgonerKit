@@ -1,0 +1,38 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+
+android {
+    namespace 'de.twohard4you.stickflash'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.twohard4you.stickflash'
+        minSdk 29
+        targetSdk 34
+        versionCode 100 + runNo
+        versionName "1.0." + runNo
+    }
+
+    // Fester Schluessel: Updates installieren ueber die alte Version, Einstellungen bleiben
+    signingConfigs {
+        h4y {
+            storeFile file('h4y-stickflash.keystore')
+            storePassword 'h4ystick777'
+            keyAlias 'h4y'
+            keyPassword 'h4ystick777'
+        }
+    }
+    buildTypes {
+        debug   { signingConfig signingConfigs.h4y }
+        release { signingConfig signingConfigs.h4y; minifyEnabled false }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError false }
+}

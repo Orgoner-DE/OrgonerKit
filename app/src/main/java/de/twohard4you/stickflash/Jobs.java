@@ -1,0 +1,242 @@
+package de.twohard4you.stickflash;
+
+import android.content.ContentResolver;
+import android.net.Uri;
+import android.os.ParcelFileDescriptor;
+
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+/** Die eigentliche Arbeit: StickDoc aufspielen, Windows-10-Installation schreiben, entfernen. */
+public final class Jobs {
+
+    public interface Ui {
+        void log(String s, int level);                  // 0 info, 1 ok, 2 warn, 3 fehler
+        void progress(long done, long total, String label);
+        boolean cancelled();
+    }
+
+    static final long FAT32_MAX = 4294967295L;
+    static final String[] WIN_ITEMS = {"boot", "efi", "sources", "support", "bootmgr", "bootmgr.efi", "setup.exe", "autounattend.xml"};
+
+    // ------------------------------------------------------------------ StickDoc
+    public static String stickDocVersion(Saf s) {
+        try { String v = s.readText("2H4Y/WIN/VERSION", 64); return v == null ? null : v.trim(); } catch (IOException e) { return null; }
+    }
+
+    public static String installStickDoc(Saf s, File cacheDir, Ui ui) throws Exception {
+        ui.log("Suche neueste StickDoc-Version auf GitHub ...", 0);
+        Net.Release r = Net.latest("stickdoc-");
+        if (r == null || r.zipUrl == null) throw new IOException("keine StickDoc-Version auf GitHub gefunden");
+        String have = stickDocVersion(s);
+        ui.log("GitHub: v" + r.version + (have != null ? "   |   Stick: v" + have : "   |   Stick: noch kein StickDoc"), 0);
+        File zip = new File(cacheDir, "stickdoc.zip");
+        Net.downloadVerified(r.zipUrl, r.shaUrl, zip, (d, t) -> { ui.progress(d, t, "Lade StickDoc"); return !ui.cancelled(); });
+        ui.log("Download geprueft (SHA-256)", 1);
+        boolean hasConfig = s.find("2H4Y/WIN/config.json") != null;
+        int n = 0;
+        long total = zip.length(), done = 0;
+        try (ZipInputStream z = new ZipInputStream(new FileInputStream(zip))) {
+            ZipEntry e; byte[] buf = new byte[65536];
+            while ((e = z.getNextEntry()) != null) {
+                String name = e.getName().replace('\\', '/');
+                if (e.isDirectory() || name.contains("..")) continue;
+                if (hasConfig && name.equalsIgnoreCase("2H4Y/WIN/config.json")) { ui.log("Einstellungen (config.json) bleiben erhalten", 0); continue; }
+                try (OutputStream os = new BufferedOutputStream(s.create(name), 1 << 16)) {
+                    int c; while ((c = z.read(buf)) > 0) { os.write(buf, 0, c); done += c; }
+                }
+                n++;
+                ui.progress(Math.min(done, total), total, "Schreibe " + name);
+                if (ui.cancelled()) throw new IOException("abgebrochen");
+            }
+        }
+        zip.delete();
+        ui.log("StickDoc v" + r.version + " auf dem Stick (" + n + " Dateien)", 1);
+        return r.version;
+    }
+
+    // ------------------------------------------------------------------ ISO
+    public static final class IsoInfo {
+        public Udf udf; public Udf.Node root; public List<Udf.Node> files = new ArrayList<>();
+        public Udf.Node install; public boolean esd; public boolean split; public long totalBytes;
+        public List<String> editions = new ArrayList<>();
+        public ParcelFileDescriptor pfd; public FileChannel ch;
+        public void close() { try { if (ch != null) ch.close(); } catch (IOException ignored) {} try { if (pfd != null) pfd.close(); } catch (IOException ignored) {} }
+    }
+
+    public static IsoInfo analyzeIso(ContentResolver cr, Uri iso) throws Exception {
+        IsoInfo i = new IsoInfo();
+        i.pfd = cr.openFileDescriptor(iso, "r");
+        if (i.pfd == null) throw new IOException("ISO nicht lesbar");
+        i.ch = new FileInputStream(i.pfd.getFileDescriptor()).getChannel();
+        final FileChannel ch = i.ch;
+        i.udf = new Udf(new Udf.Source() {
+            public int read(long p, byte[] b, int o, int l) throws IOException { return ch.read(ByteBuffer.wrap(b, o, l), p); }
+            public long size() throws IOException { return ch.size(); }
+        });
+        i.root = i.udf.readTree();
+        List<Udf.Node> all = new ArrayList<>();
+        Udf.walk(i.root, all);
+        for (Udf.Node n : all) {
+            if (n.dir) continue;
+            if (n.path.equalsIgnoreCase("autorun.inf")) continue;
+            i.files.add(n); i.totalBytes += n.size;
+            if (n.path.equalsIgnoreCase("sources/install.wim")) i.install = n;
+            if (n.path.equalsIgnoreCase("sources/install.esd") && i.install == null) { i.install = n; i.esd = true; }
+        }
+        if (i.install == null) throw new IOException("Keine Windows-Installations-ISO (sources/install.wim/.esd fehlt)");
+        final Udf u = i.udf; final Udf.Node w = i.install;
+        i.editions = WimSplit.readImageNames((p, b, o, l) -> u.readAt(w, p, b, o, l));
+        i.split = w.size > FAT32_MAX;
+        return i;
+    }
+
+    // ------------------------------------------------------------------ Windows 10
+    public static void writeWin10(Saf s, IsoInfo iso, int imageIndex, String editionName, Ui ui) throws Exception {
+        if (iso.split && iso.esd) throw new IOException("install.esd ist groesser als 4 GB und kann auf dem Handy nicht geteilt werden. "
+                + "Nimm die ISO direkt von der Microsoft-Seite (mit install.wim) oder bau den Stick am PC mit StickDoc > Windows 10.");
+        long free = s.freeBytes();
+        long need = iso.totalBytes + 64L * 1024 * 1024;
+        if (free >= 0 && free < need) throw new IOException(String.format(Locale.GERMANY, "zu wenig Platz: %.1f GB frei, %.1f GB noetig", free / 1e9, need / 1e9));
+
+        // vorhandenes aufraeumen bzw. Boot-Doktor sichern
+        boolean oldWin = s.find("autounattend.xml") != null && s.find("sources") != null;
+        if (oldWin) {
+            ui.log("Alte Windows-Installation auf dem Stick wird ersetzt", 0);
+            for (String it : WIN_ITEMS) s.delete(it);
+        } else {
+            String bk = "2H4Y/BOOT-BACKUP-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date());
+            boolean any = false;
+            for (String it : new String[]{"EFI", "boot", "syslinux", "bootmgr", "bootmgr.efi", "sources", "support", "setup.exe"}) {
+                if (s.find(it) != null) { s.move(it, bk); any = true; }
+            }
+            if (any) ui.log("Vorheriger Bootloader (z. B. Boot-Doktor) gesichert: " + bk, 1);
+        }
+
+        long total = iso.totalBytes, done = 0;
+        byte[] buf = new byte[4 << 20];
+        int n = 0;
+        for (Udf.Node f : iso.files) {
+            if (ui.cancelled()) throw new IOException("abgebrochen");
+            if (f == iso.install && iso.split) continue;
+            final long base = done;
+            try (OutputStream os = new BufferedOutputStream(s.create(f.path), 1 << 20)) {
+                final long[] d = {0};
+                iso.udf.copy(f, (b, o, l) -> {
+                    os.write(b, o, l); d[0] += l;
+                    ui.progress(base + d[0], total, f.path);
+                    if (ui.cancelled()) throw new IOException("abgebrochen");
+                }, buf);
+            }
+            done += f.size; n++;
+        }
+        ui.log(n + " Dateien kopiert", 1);
+
+        if (iso.split) {
+            ui.log("install.wim ist groesser als 4 GB - wird fuer FAT32 in Teile zerlegt (wie DISM /Split-Image)", 0);
+            final Udf u = iso.udf; final Udf.Node w = iso.install;
+            WimSplit ws = new WimSplit((p, b, o, l) -> u.readAt(w, p, b, o, l));
+            ws.open();
+            final long base = done;
+            int parts = ws.split(WimSplit.DEFAULT_PART,
+                    (p, name) -> new BufferedOutputStream(s.create("sources/" + name), 1 << 20),
+                    (d, t, p, ps) -> { ui.progress(base + d, total, "install.swm Teil " + p + "/" + ps); return !ui.cancelled(); });
+            ui.log("Windows-Abbild in " + parts + " Teile zerlegt", 1);
+        }
+
+        s.writeText("autounattend.xml", unattend(imageIndex, editionName), true);
+        s.writeText("2H4Y/WIN10/NachInstallation.cmd",
+                "@echo off\nrem 2H4Y // STICKDOC - laeuft einmal nach der ersten Anmeldung im neuen Windows 10\n"
+                        + "start \"\" ms-settings:windowsupdate\n"
+                        + "if exist \"%1:\\2H4Y\\WIN\\StickDoc.ps1\" powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"%1:\\2H4Y\\WIN\\StickDoc.ps1\" -Run Check\n", true);
+        s.writeText("2H4Y/WIN10/stick.json", "{\n  \"Edition\": \"" + editionName.replace("\"", "") + "\",\n  \"Index\": " + imageIndex
+                + ",\n  \"Built\": \"" + new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).format(new Date()) + "\",\n  \"By\": \"2H4Y StickFlash (Handy)\"\n}\n", true);
+        ui.log("Autoskript autounattend.xml geschrieben (" + editionName + ")", 1);
+    }
+
+    public static String removeWin10(Saf s, Ui ui) throws IOException {
+        for (String it : WIN_ITEMS) s.delete(it);
+        s.delete("2H4Y/WIN10");
+        Saf.Entry h = s.find("2H4Y");
+        String restored = null;
+        if (h != null) {
+            Saf.Entry best = null;
+            for (Saf.Entry e : s.list(h.id)) if (e.isDir() && e.name.startsWith("BOOT-BACKUP-") && (best == null || e.name.compareTo(best.name) > 0)) best = e;
+            if (best != null) {
+                for (Saf.Entry c : s.list(best.id)) s.move("2H4Y/" + best.name + "/" + c.name, "");
+                s.delete("2H4Y/" + best.name);
+                restored = best.name;
+            }
+        }
+        ui.log(restored != null ? "Windows 10 entfernt, Bootloader aus " + restored + " zurueck" : "Windows 10 entfernt", 1);
+        return restored;
+    }
+
+    public static String unattend(int index, String edition) {
+        String cmp = "processorArchitecture=\"amd64\" publicKeyToken=\"31bf3856ad364e35\" language=\"neutral\" versionScope=\"nonSxS\" xmlns:wcm=\"http://schemas.microsoft.com/WMIConfig/2002/State\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\"";
+        String intl = "      <InputLocale>0407:00000407</InputLocale>\n      <SystemLocale>de-DE</SystemLocale>\n      <UILanguage>de-DE</UILanguage>\n      <UserLocale>de-DE</UserLocale>\n";
+        String key = edition.matches("(?i).*\\bHome\\b.*") ? "YTMG3-N6DKC-DKB77-7M9GH-8HVX7" : "VK7JG-NPHTM-C97JM-9MPGT-3V66T";
+        boolean knownKey = edition.matches("(?i)Windows 10 (Home|Pro)");
+        String pk = knownKey ? "        <ProductKey><Key>" + key + "</Key><WillShowUI>OnError</WillShowUI></ProductKey>\n" : "";
+        String ed = edition.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        return "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                + "<!-- 2H4Y // STICKFLASH - " + ed + " Autoskript. Datentraeger-Auswahl bleibt bewusst manuell (Schutz gegen Loeschen der falschen Platte). -->\n"
+                + "<unattend xmlns=\"urn:schemas-microsoft-com:unattend\">\n"
+                + "  <settings pass=\"windowsPE\">\n"
+                + "    <component name=\"Microsoft-Windows-International-Core-WinPE\" " + cmp + ">\n"
+                + "      <SetupUILanguage><UILanguage>de-DE</UILanguage></SetupUILanguage>\n" + intl
+                + "    </component>\n"
+                + "    <component name=\"Microsoft-Windows-Setup\" " + cmp + ">\n"
+                + "      <UserData>\n        <AcceptEula>true</AcceptEula>\n" + pk + "      </UserData>\n"
+                + "      <ImageInstall>\n        <OSImage>\n"
+                + "          <InstallFrom><MetaData wcm:action=\"add\"><Key>/IMAGE/INDEX</Key><Value>" + index + "</Value></MetaData></InstallFrom>\n"
+                + "          <WillShowUI>OnError</WillShowUI>\n        </OSImage>\n      </ImageInstall>\n"
+                + "      <DiskConfiguration><WillShowUI>Always</WillShowUI></DiskConfiguration>\n"
+                + "    </component>\n  </settings>\n"
+                + "  <settings pass=\"specialize\">\n"
+                + "    <component name=\"Microsoft-Windows-Shell-Setup\" " + cmp + ">\n      <TimeZone>W. Europe Standard Time</TimeZone>\n    </component>\n  </settings>\n"
+                + "  <settings pass=\"oobeSystem\">\n"
+                + "    <component name=\"Microsoft-Windows-International-Core\" " + cmp + ">\n" + intl + "    </component>\n"
+                + "    <component name=\"Microsoft-Windows-Shell-Setup\" " + cmp + ">\n"
+                + "      <OOBE>\n        <HideEULAPage>true</HideEULAPage>\n        <HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>\n"
+                + "        <HideOnlineAccountScreens>true</HideOnlineAccountScreens>\n        <ProtectYourPC>3</ProtectYourPC>\n      </OOBE>\n"
+                + "      <FirstLogonCommands>\n        <SynchronousCommand wcm:action=\"add\">\n          <Order>1</Order>\n"
+                + "          <Description>2H4Y StickDoc nach der Installation</Description>\n"
+                + "          <CommandLine>cmd /c \"for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\\2H4Y\\WIN10\\NachInstallation.cmd call %d:\\2H4Y\\WIN10\\NachInstallation.cmd %d\"</CommandLine>\n"
+                + "        </SynchronousCommand>\n      </FirstLogonCommands>\n"
+                + "    </component>\n  </settings>\n</unattend>\n";
+    }
+
+    /** Berichte auf dem Stick (neueste zuerst). */
+    public static List<Saf.Entry> reports(Saf s) throws IOException {
+        Saf.Entry d = s.find("2H4Y/REPORTS");
+        List<Saf.Entry> out = new ArrayList<>();
+        if (d == null) return out;
+        out.addAll(s.list(d.id));
+        out.sort((a, b) -> Long.compare(b.modified, a.modified));
+        return out;
+    }
+
+    public static String readAll(Saf s, Saf.Entry e, int max) throws IOException {
+        try (InputStream in = s.open(e.id)) {
+            byte[] b = new byte[(int) Math.min(max, Math.max(e.size, 1024))];
+            int n = 0, r;
+            while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+            String t = new String(b, 0, n, java.nio.charset.StandardCharsets.UTF_8);
+            return t.startsWith("\uFEFF") ? t.substring(1) : t;
+        }
+    }
+}

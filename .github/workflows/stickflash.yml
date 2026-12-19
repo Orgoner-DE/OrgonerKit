@@ -1,0 +1,106 @@
+name: Build 2H4Y StickFlash (APK)
+on:
+  push:
+    branches: [stickflash]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  kette:
+    # ISO (UDF) lesen + install.wim teilen, gegen wimlib geprueft
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Werkzeuge
+        run: sudo apt-get update -q && sudo apt-get install -y -q wimtools genisoimage
+      - name: Test-Abbild + Test-ISO bauen
+        run: |
+          set -e
+          mkdir -p w/img1/Windows/System32 w/img2/Users iso/sources iso/efi/boot iso/boot/de-de parts
+          for i in $(seq 1 40); do head -c $((RANDOM*150)) /dev/urandom > w/img1/Windows/System32/f$i.dll; done
+          for i in $(seq 1 20); do yes "2H4Y $i" | head -c 2000000 > w/img1/Windows/t$i.txt; done
+          head -c 25000000 /dev/urandom > w/img2/Users/big.bin
+          wimlib-imagex capture w/img1 iso/sources/install.wim "Windows 10 Home" --compress=LZX
+          wimlib-imagex append w/img2 iso/sources/install.wim "Windows 10 Pro"
+          echo x > iso/efi/boot/bootx64.efi; echo y > iso/setup.exe; echo z > iso/autorun.inf
+          for i in $(seq 1 200); do echo $i > iso/boot/de-de/f$i.mui; done
+          genisoimage -quiet -udf -J -r -o test.iso iso
+          ls -la test.iso iso/sources/install.wim
+      - name: Java-Kette (wie in der App)
+        run: |
+          set -e
+          mkdir -p cls
+          javac -d cls app/src/main/java/de/twohard4you/stickflash/Udf.java app/src/main/java/de/twohard4you/stickflash/WimSplit.java tools/test/IsoSplitTest.java
+          java -cp cls IsoSplitTest test.iso parts 30000000 iso
+          ls -la parts
+      - name: Mit wimlib pruefen
+        run: |
+          set -e
+          wimlib-imagex verify parts/install.swm --ref="parts/install*.swm"
+          for i in 1 2; do wimlib-imagex apply parts/install.swm $i ap$i --ref="parts/install*.swm" >/dev/null; diff -r ap$i w/img$i; echo "Abbild $i identisch"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swm
+          path: |
+            parts
+            w
+
+  dism:
+    # Gegenprobe mit Microsofts eigenem DISM
+    needs: kette
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: swm
+          path: t
+      - name: DISM liest und entpackt die Teile
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dism /Get-WimInfo /WimFile:t\parts\install.swm
+          if ($LASTEXITCODE) { throw 'Get-WimInfo' }
+          foreach ($i in 1,2) {
+            New-Item -ItemType Directory "C:\ap$i" -Force | Out-Null
+            dism /Apply-Image /ImageFile:t\parts\install.swm /SWMFile:t\parts\install*.swm /Index:$i /ApplyDir:C:\ap$i
+            if ($LASTEXITCODE) { throw "Apply $i" }
+          }
+          $a = (Get-FileHash C:\ap2\Users\big.bin).Hash; $b = (Get-FileHash t\w\img2\Users\big.bin).Hash
+          if ($a -ne $b) { throw 'Inhalt falsch' }
+          $n1 = (Get-ChildItem C:\ap1 -Recurse -File).Count; $n2 = (Get-ChildItem t\w\img1 -Recurse -File).Count
+          "Dateien Abbild 1: $n1 / $n2"; if ($n1 -ne $n2) { throw 'Dateizahl' }
+          'DISM OK'
+
+  apk:
+    needs: dism
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - run: gradle assembleRelease --no-daemon
+      - name: Paket
+        run: |
+          set -e
+          mkdir out
+          cp app/build/outputs/apk/release/app-release.apk out/StickFlash.apk
+          cd out && sha256sum StickFlash.apk > StickFlash.apk.sha256 && cat StickFlash.apk.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: stickflash-${{ github.run_number }}
+          name: 2H4Y StickFlash 1.0.${{ github.run_number }}
+          body: |
+            2H4Y // STICKFLASH - Handy-App fuer den USB-Stick (2HARD4YOU // MITTELTHUERINGEN 777)
+            • StickDoc (Windows-Werkzeugkasten) aufspielen und aktuell halten
+            • Windows-10-Installationsstick bauen: bootfaehig (UEFI), Autoskript, install.wim > 4 GB wird fuer FAT32 geteilt
+            • Berichte vom Stick ansehen und teilen
+            Getestet: UDF-Leser + WIM-Teilung gegen wimlib und Microsoft DISM.
+            Installieren: StickFlash.apk. Update-Funktion eingebaut.
+          files: |
+            out/StickFlash.apk
+            out/StickFlash.apk.sha256
