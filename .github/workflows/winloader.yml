@@ -1,0 +1,38 @@
+name: Build 2H4Y WinLoader
+on:
+  push:
+    branches: [winloader]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Werkzeuge
+        run: sudo apt-get update -q && sudo apt-get install -y -q wimtools jq curl kmod zstd cpio zip
+      - name: Bauen
+        run: |
+          V="1.0.${{ github.run_number }}"
+          echo "APPV=$V" >> $GITHUB_ENV
+          sudo ./build.sh "$V"
+          sudo chown -R $USER out
+          unzip -l out/WinLoader-$V.zip
+      - name: Initrd-Selbsttest (Programme starten)
+        run: |
+          set -e
+          mkdir t && cd t && zcat ../work/initrd.img | sudo cpio -id --quiet
+          for p in curl jq wimlib-imagex dmsetup busybox; do sudo chroot . /bin/$p --version 2>&1 | head -1; done
+          sudo chroot . /bin/sh -n /init && echo "init: Syntax ok"
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: winloader-${{ env.APPV }}
+          name: 2H4Y WinLoader ${{ env.APPV }}
+          body: |
+            2H4Y // WINLOADER - der Stick laedt Windows 10 beim Booten selbst von Microsoft, macht sich zum Installationsstick (Autoskript) und startet ins Setup.
+            Secure-Boot-faehig (signierte Ubuntu-Bootkette: shim, GRUB, Kernel). Internet per LAN oder Handy-USB-Tethering. Schreibt nur auf den Stick.
+            ZIP auf die Wurzel eines FAT32-Sticks (ab 16 GB) entpacken - oder per Knopf in der Handy-App StickFlash.
+          files: |
+            out/WinLoader-${{ env.APPV }}.zip
+            out/WinLoader-${{ env.APPV }}.zip.sha256

@@ -1,0 +1,283 @@
+#!/bin/sh
+# 2H4Y // WINLOADER  -  2HARD4YOU // MITTELTHUERINGEN 777
+# Startet vom USB-Stick, laedt Windows 10 von Microsoft, bereitet den Stick als
+# Windows-Installationsstick vor (Autoskript) und startet neu ins Windows-Setup.
+# Fasst NUR den Stick an - interne Festplatten werden nicht beschrieben.
+
+export PATH=/bin:/sbin:/usr/bin
+export LD_LIBRARY_PATH=/lib:/usr/lib
+export CURL_CA_BUNDLE=/etc/ssl/ca.crt
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mkdir -p /dev/pts /tmp /run /mnt/stick /mnt/iso
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmp /tmp
+exec </dev/console >/dev/console 2>&1
+echo 1 > /proc/sys/kernel/printk 2>/dev/null
+
+M='\033[1;35m'; C='\033[1;36m'; G='\033[1;32m'; Y='\033[1;33m'; R='\033[1;31m'; N='\033[0m'
+VER=$(cat /etc/winloader.version 2>/dev/null)
+say()  { printf "$C[..]$N %s\n" "$*"; log "$*"; }
+ok()   { printf "$G[OK]$N %s\n" "$*"; log "OK $*"; }
+warn() { printf "$Y[!!]$N %s\n" "$*"; log "WARN $*"; }
+bad()  { printf "$R[XX]$N %s\n" "$*"; log "FEHLER $*"; }
+LOG=/tmp/winloader.log
+log()  { echo "$(date '+%F %T') $*" >> $LOG; }
+banner() {
+  clear
+  printf "$M  ____  _   _ _  _ __   __  __        _____ _   _ _     ___    _    ____  _____ ____\n"
+  printf " |___ \\| | | | || |\\ \\ / /  \\ \\      / /_ _| \\ | | |   / _ \\  / \\  |  _ \\| ____|  _ \\\\\n"
+  printf "   __) | |_| | || |_\\ V /    \\ \\ /\\ / / | ||  \\| | |  | | | |/ _ \\ | | | |  _| | |_) |\n"
+  printf "$C  / __/|  _  |__   _|| |      \\ V  V /  | || |\\  | |__| |_| / ___ \\| |_| | |___|  _ <\n"
+  printf " |_____|_| |_|  |_|  |_|       \\_/\\_/  |___|_| \\_|_____\\___/_/   \\_\\____/|_____|_| \\_\\\\\n"
+  printf "$M        2HARD4YOU // MITTELTHUERINGEN 777    WinLoader v$VER$N\n\n"
+}
+
+finish_fail() {
+  bad "$1"
+  [ -d /mnt/stick/2H4Y ] && { mkdir -p /mnt/stick/2H4Y/REPORTS; cat $LOG >> /mnt/stick/2H4Y/REPORTS/WinLoader.log; sync; }
+  echo
+  printf "$Y  [R] nochmal versuchen   [S] Shell (Experten)   [A] ausschalten   (sonst Neustart in 120 s)$N\n"
+  read -t 120 -n 1 k
+  case "$k" in
+    r|R) umount /mnt/iso 2>/dev/null; dmsetup remove winiso 2>/dev/null; umount /mnt/stick 2>/dev/null; exec /init ;;
+    s|S) /bin/sh ;;
+    a|A) sync; umount /mnt/stick 2>/dev/null; poweroff -f ;;
+  esac
+  sync; umount /mnt/stick 2>/dev/null; reboot -f
+}
+
+banner
+CMD=$(cat /proc/cmdline)
+case "$CMD" in *h4y.mode=fresh*) FRESH=1 ;; *) FRESH=0 ;; esac
+
+# ---------------------------------------------------------------- Treiber
+say "lade Treiber ..."
+for m in xhci_pci ehci_pci ohci_pci uhci_hcd usb_storage uas udf nls_cp437 nls_iso8859_1 nls_utf8 \
+         e1000e e1000 igb igc r8169 tg3 alx atl1c bnx2 virtio_net virtio_pci \
+         r8152 cdc_ether cdc_ncm rndis_host ipheth ax88179_178a asix; do
+  modprobe -q $m 2>/dev/null
+done
+sleep 3
+
+# ---------------------------------------------------------------- Stick finden
+find_stick() {
+  for dev in $(ls /sys/class/block | grep -E '^(sd[a-z]+[0-9]*|nvme[0-9]+n[0-9]+p[0-9]+|vd[a-z]+[0-9]*)$'); do
+    mount -t vfat -o rw,utf8 /dev/$dev /mnt/stick 2>/dev/null || continue
+    if [ -f /mnt/stick/2H4Y/BOOT/winloader.id ]; then STICKDEV=$dev; return 0; fi
+    umount /mnt/stick
+  done
+  return 1
+}
+i=0
+while ! find_stick; do
+  i=$((i+1)); [ $i -gt 15 ] && finish_fail "Stick nicht gefunden (FAT32 mit 2H4Y/BOOT/winloader.id)"
+  sleep 2
+done
+ok "Stick gefunden: /dev/$STICKDEV"
+W=/mnt/stick/2H4Y/WINLOAD
+mkdir -p $W /mnt/stick/2H4Y/REPORTS
+
+# Einstellungen (vom Handy/PC aus aenderbar)
+EDITION=Pro; LANGNAME=German; LOCALE=de-DE; URL=""; PRODUCT=2618
+[ -f $W/winload.conf ] && { tr -d '\r' < $W/winload.conf > /tmp/wl.conf; . /tmp/wl.conf 2>/dev/null; }
+[ -f $W/url.txt ] && URL=$(tr -d '\r\n ' < $W/url.txt)
+
+if [ "$FRESH" = 1 ]; then
+  warn "Neu laden: alte Windows-Dateien auf dem Stick werden ersetzt"
+  rm -rf /mnt/stick/sources /mnt/stick/support /mnt/stick/boot /mnt/stick/EFI/2H4Y /mnt/stick/EFI/Microsoft /mnt/stick/bootmgr /mnt/stick/bootmgr.efi /mnt/stick/setup.exe /mnt/stick/autounattend.xml $W/ready $W/iso.*
+fi
+if [ -f $W/ready ] && [ -f /mnt/stick/EFI/2H4Y/winsetup.efi ]; then
+  ok "Windows-Installation ist schon auf dem Stick - starte neu ins Setup"
+  sleep 5; sync; umount /mnt/stick; reboot -f
+fi
+
+printf "\n$M  Edition: Windows 10 $EDITION   (in 8 s:  [P] Pro   [H] Home   [Enter] weiter)$N\n"
+read -t 8 -n 1 k
+case "$k" in p|P) EDITION=Pro ;; h|H) EDITION=Home ;; esac
+echo; say "Edition: Windows 10 $EDITION"
+
+# ---------------------------------------------------------------- Teile schon da?
+# FAT32 erlaubt keine Dateien > 4 GB: die ISO wird in 2-GB-Teilen (iso.000, iso.001, ...) gespeichert
+CH=2147483648
+SPLITAT=4000000000
+for a in $CMD; do case "$a" in h4y.chunk=*) CH=${a#h4y.chunk=} ;; h4y.split=*) SPLITAT=${a#h4y.split=} ;; esac; done
+CH=$(( CH / 1048576 * 1048576 ))   # Teile muessen ganze Sektoren sein (Device-Mapper)
+HAVEALL=0
+[ -f $W/iso.len ] && [ -f $W/iso.done ] && HAVEALL=1
+[ $HAVEALL = 1 ] && ok "Windows-Download liegt schon auf dem Stick - kein neuer Download"
+
+# ---------------------------------------------------------------- Netzwerk
+net_up() {
+  for n in $(ls /sys/class/net | grep -v '^lo$'); do
+    ip link set $n up 2>/dev/null
+  done
+  sleep 2
+  for n in $(ls /sys/class/net | grep -v '^lo$'); do
+    [ "$(cat /sys/class/net/$n/carrier 2>/dev/null)" = 1 ] || continue
+    if udhcpc -i $n -n -q -t 4 -T 3 -s /etc/udhcpc.script >/dev/null 2>&1; then IFACE=$n; return 0; fi
+  done
+  return 1
+}
+if [ $HAVEALL = 0 ]; then
+  say "verbinde mit dem Internet ..."
+  t=0
+  while ! net_up; do
+    [ $t = 0 ] && { warn "Kein Netz. Jetzt LAN-Kabel einstecken ODER Handy per USB anschliessen und"; warn "am Handy 'USB-Tethering' einschalten. Ich versuche es weiter ..."; }
+    t=$((t+1)); [ $t -gt 60 ] && finish_fail "keine Internetverbindung (LAN oder USB-Tethering)"
+    modprobe -q cdc_ether; modprobe -q rndis_host; modprobe -q ipheth
+    sleep 3
+  done
+  ok "Internet ueber $IFACE ($(ip -4 addr show $IFACE | awk '/inet /{print $2}'))"
+  # Uhrzeit fuer HTTPS ungefaehr richtig? (Datum aus HTTP-Header)
+  d=$(curl -sI --max-time 10 https://www.microsoft.com 2>/dev/null | grep -i '^date:' | cut -d' ' -f2- | tr -d '\r')
+  [ -n "$d" ] && date -s "$(date -D '%a, %d %b %Y %H:%M:%S GMT' -d "$d" '+%Y-%m-%d %H:%M:%S' 2>/dev/null)" >/dev/null 2>&1
+fi
+
+# ---------------------------------------------------------------- Download-Link
+UA="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"
+ms_link() {
+  SID=$(cat /proc/sys/kernel/random/uuid)
+  curl -s --max-time 20 -A "$UA" "https://vlscppe.microsoft.com/tags?org_id=y6jn8c31&session_id=$SID" >/dev/null
+  js=$(curl -s --max-time 20 -A "$UA" "https://ov-df.microsoft.com/mdt.js?instanceId=560dc9f3-1aa5-4a2f-b63c-9e18f8d0e175&PageId=si&session_id=$SID")
+  w=$(echo "$js" | grep -o '[?&]w=[A-F0-9]*' | head -1 | cut -d= -f2)
+  rt=$(echo "$js" | grep -o 'rticks="+\?[0-9]*' | head -1 | grep -o '[0-9]*$')
+  if [ -n "$w" ] && [ -n "$rt" ]; then
+    curl -s --max-time 20 -A "$UA" "https://ov-df.microsoft.com/?session_id=$SID&CustomerId=560dc9f3-1aa5-4a2f-b63c-9e18f8d0e175&PageId=si&w=$w&mdt=$(date +%s)000&rticks=$rt" >/dev/null
+  fi
+  for a in 1 2 3; do
+    sku=$(curl -s --max-time 30 -A "$UA" "https://www.microsoft.com/software-download-connector/api/getskuinformationbyproductedition?profile=606624d44113&productEditionId=$PRODUCT&SKU=undefined&friendlyFileName=undefined&Locale=$LOCALE&sessionID=$SID" \
+          | jq -r --arg l "$LANGNAME" '.Skus[]? | select(.Language==$l) | .Id' 2>/dev/null | head -1)
+    [ -n "$sku" ] && break; sleep 2
+  done
+  [ -z "$sku" ] && { echo "SKU"; return 1; }
+  r=$(curl -s --max-time 30 -A "$UA" -H "Referer: https://www.microsoft.com/de-de/software-download/windows10ISO" \
+      "https://www.microsoft.com/software-download-connector/api/GetProductDownloadLinksBySku?profile=606624d44113&productEditionId=undefined&SKU=$sku&friendlyFileName=undefined&Locale=$LOCALE&sessionID=$SID")
+  echo "$r" | jq -r '.ProductDownloadOptions[]?.Uri' 2>/dev/null | grep -i 'x64' | head -1
+}
+
+if [ $HAVEALL = 0 ]; then
+  if [ -z "$URL" ]; then
+    say "frage bei Microsoft nach dem Windows-10-Download ($LANGNAME, 64 Bit) ..."
+    URL=$(ms_link)
+    case "$URL" in http*) ok "Download-Link von Microsoft erhalten (24 h gueltig)" ;;
+      *) URL=""; bad "Microsoft hat keinen Link herausgegeben (Schutz gegen Automaten, Code 715-123130 o. ae.)"
+         warn "Loesung: am Handy in StickFlash > WINDOWS 10 > 'Download-Link fuer den WinLoader' eintragen"
+         warn "(den Link von der Microsoft-Seite im Handy-Browser kopieren) und nochmal vom Stick starten."
+         finish_fail "kein Download-Link" ;;
+    esac
+  else ok "Download-Link aus 2H4Y/WINLOAD/url.txt"; fi
+
+  LEN=$(curl -sIL --max-time 30 -A "$UA" "$URL" | tr -d '\r' | awk 'tolower($1)=="content-length:"{l=$2} END{print l}')
+  case "$LEN" in ''|*[!0-9]*) finish_fail "Download-Link funktioniert nicht (abgelaufen? Links gelten 24 h)" ;; esac
+  [ "$LEN" -lt 50000000 ] && finish_fail "Download zu klein ($LEN Bytes) - falscher Link?"
+  if [ -f $W/iso.len ] && [ "$(cat $W/iso.len)" != "$LEN" ]; then warn "anderer Download als vorher - fange neu an"; rm -f $W/iso.*; fi
+  echo $LEN > $W/iso.len
+  NEED=$(( LEN / 512 + 500000 ))
+  FREE=$(df -k /mnt/stick | awk 'NR==2{print $4}')
+  HAVE=0; for f in $W/iso.[0-9]*; do [ -f "$f" ] && HAVE=$((HAVE + $(stat -c %s "$f") / 1024)); done
+  [ $((FREE + HAVE)) -lt $NEED ] && finish_fail "zu wenig Platz auf dem Stick: $(((FREE+HAVE)/1024/1024)) GB, ca. $((NEED/1024/1024)) GB noetig (Stick ab 16 GB)"
+  PARTS=$(( (LEN + CH - 1) / CH ))
+  say "lade Windows 10: $((LEN/1024/1024)) MB in $PARTS Teilen - je nach Leitung 10-60 Minuten"
+  i=0
+  while [ $i -lt $PARTS ]; do
+    st=$((i * CH)); en=$((st + CH - 1)); [ $en -ge $LEN ] && en=$((LEN - 1)); want=$((en - st + 1))
+    f=$W/iso.$(printf %03d $i)
+    a=0
+    while :; do
+      have=0; [ -f $f ] && have=$(stat -c %s $f)
+      [ $have -eq $want ] && break
+      [ $have -gt $want ] && { rm -f $f; have=0; }
+      a=$((a+1)); [ $a -gt 8 ] && finish_fail "Download bricht immer wieder ab (Teil $((i+1)))"
+      printf "$C  Teil $((i+1))/$PARTS$N\n"
+      curl -L -A "$UA" --fail --connect-timeout 20 --speed-limit 1024 --speed-time 60 -r $((st + have))-$en --progress-bar "$URL" >> $f || { warn "Unterbrechung - setze fort"; sleep 5; }
+    done
+    sync
+    i=$((i+1))
+  done
+  date > $W/iso.done
+  ok "Download fertig"
+fi
+
+# ---------------------------------------------------------------- Teile zu einem Laufwerk zusammensetzen
+LEN=$(cat $W/iso.len)
+TABLE=""; OFF=0
+for f in $W/iso.[0-9]*; do
+  L=$(losetup -f) || finish_fail "kein freies Loop-Geraet"
+  losetup -r $L $f || finish_fail "Loop $f"
+  SEC=$(( $(stat -c %s $f) / 512 ))
+  TABLE="$TABLE$OFF $SEC linear $L 0
+"
+  OFF=$((OFF + SEC))
+done
+printf "%s" "$TABLE" | dmsetup create winiso --readonly --noudevsync 2>/dev/null || finish_fail "ISO-Teile lassen sich nicht zusammensetzen"
+dmsetup mknodes >/dev/null 2>&1
+ISODEV=/dev/mapper/winiso; [ -b $ISODEV ] || ISODEV=/dev/dm-0
+
+# ---------------------------------------------------------------- Entpacken
+mount -t udf -o ro $ISODEV /mnt/iso 2>/dev/null || { rm -f $W/iso.done; finish_fail "ISO laesst sich nicht oeffnen (kaputter Download? Beim naechsten Start wird geprueft)"; }
+[ -f /mnt/iso/sources/boot.wim ] || finish_fail "keine Windows-Installations-ISO"
+IMG=/mnt/iso/sources/install.wim; [ -f $IMG ] || IMG=/mnt/iso/sources/install.esd
+[ -f $IMG ] || finish_fail "install.wim/esd fehlt in der ISO"
+INFO=$(wimlib-imagex info "$IMG" 2>/dev/null)
+echo "$INFO" | grep -q "Windows 11" && warn "Achtung: das ist eine Windows-11-ISO"
+IDX=$(echo "$INFO" | awk -v e="Windows 10 $EDITION" '/^Index:/{i=$2} /^Name:/{sub(/^Name: */,""); if($0==e){print i; exit}}')
+[ -z "$IDX" ] && { IDX=1; warn "Edition 'Windows 10 $EDITION' nicht gefunden - nehme Abbild 1"; }
+NAME=$(echo "$INFO" | awk -v x="$IDX" '/^Index:/{i=$2} /^Name:/ && i==x {sub(/^Name: */,""); print; exit}')
+ok "Abbild $IDX: $NAME"
+
+say "kopiere Setup-Dateien auf den Stick ..."
+cd /mnt/iso
+find . -type d | while read d; do mkdir -p "/mnt/stick/$d"; done
+find . -type f | while read f; do
+  case "$f" in
+    ./sources/install.wim|./sources/install.esd|./autorun.inf) continue ;;
+    ./efi/boot/bootx64.efi) mkdir -p /mnt/stick/EFI/2H4Y; cp "$f" /mnt/stick/EFI/2H4Y/winsetup.efi; continue ;;
+    ./efi/boot/*) continue ;;
+  esac
+  cp "$f" "/mnt/stick/$f" || finish_fail "Kopieren: $f"
+done
+cd /
+ok "Setup-Dateien kopiert"
+
+say "bereite das Windows-Abbild fuer FAT32 vor (Teile < 4 GB) ..."
+rm -f /mnt/stick/sources/install.wim /mnt/stick/sources/install*.swm
+S=$(stat -c %s "$IMG")
+case "$IMG" in
+  *.wim)
+    if [ "$S" -gt "$SPLITAT" ]; then
+      wimlib-imagex split "$IMG" /mnt/stick/sources/install.swm $(( SPLITAT < 4000000000 ? SPLITAT/1048576 : 3800 )) || finish_fail "Teilen fehlgeschlagen"
+    else cp "$IMG" /mnt/stick/sources/install.wim || finish_fail "Kopieren install.wim"; fi
+    UIDX=$IDX ;;
+  *)
+    # ESD (solide): nur die gewaehlte Edition nicht-solide exportieren - im Arbeitsspeicher
+    MEM=$(awk '/MemAvailable/{print $2}' /proc/meminfo)
+    [ $MEM -lt $((S / 1024 + 1500000)) ] && finish_fail "install.esd braucht zum Umwandeln mehr Arbeitsspeicher ($((MEM/1024)) MB frei). Bitte am PC mit StickDoc > Windows 10 bauen."
+    mkdir -p /tmp/w; mount -t tmpfs -o size=$((MEM*9/10))k tmpw /tmp/w
+    wimlib-imagex export "$IMG" "$IDX" /tmp/w/one.wim --compress=LZX || finish_fail "Umwandeln der ESD fehlgeschlagen"
+    if [ $(stat -c %s /tmp/w/one.wim) -gt 4000000000 ]; then wimlib-imagex split /tmp/w/one.wim /mnt/stick/sources/install.swm 3800 || finish_fail "Teilen"
+    else cp /tmp/w/one.wim /mnt/stick/sources/install.wim; fi
+    umount /tmp/w; UIDX=1 ;;
+esac
+umount /mnt/iso
+dmsetup remove winiso 2>/dev/null; for l in /dev/loop*; do losetup -d $l 2>/dev/null; done
+ok "Windows-Abbild bereit"
+
+# ---------------------------------------------------------------- Autoskript
+KEY=VK7JG-NPHTM-C97JM-9MPGT-3V66T; [ "$EDITION" = Home ] && KEY=YTMG3-N6DKC-DKB77-7M9GH-8HVX7
+sed -e "s/@KEY@/$KEY/" -e "s/@INDEX@/$UIDX/" -e "s/@EDITION@/Windows 10 $EDITION/" /etc/autounattend.xml > /mnt/stick/autounattend.xml
+mkdir -p /mnt/stick/2H4Y/WIN10
+cp /etc/NachInstallation.cmd /mnt/stick/2H4Y/WIN10/NachInstallation.cmd
+printf '{\r\n  "Edition": "Windows 10 %s",\r\n  "By": "2H4Y WinLoader %s"\r\n}\r\n' "$EDITION" "$VER" > /mnt/stick/2H4Y/WIN10/stick.json
+ok "Autoskript geschrieben"
+
+[ "${KEEPISO:-0}" = 1 ] || rm -f $W/iso.[0-9]* $W/iso.done $W/iso.len
+date > $W/ready
+cat $LOG >> /mnt/stick/2H4Y/REPORTS/WinLoader.log
+sync; umount /mnt/stick
+echo
+printf "$G  FERTIG. Der PC startet neu - der Stick startet dann automatisch das Windows-Setup.$N\n"
+printf "$Y  Im Setup bei der Partitionsauswahl die Partitionen der INTERNEN Platte loeschen > Weiter.$N\n"
+sleep 15
+reboot -f

@@ -1,0 +1,30 @@
+2H4Y // WINLOADER  -  2HARD4YOU // MITTELTHUERINGEN 777
+======================================================
+
+Was er macht
+  Der Stick startet am PC, laedt Windows 10 direkt von Microsoft, macht sich selbst zum
+  Windows-Installationsstick (mit Autoskript) und startet dann von allein ins Windows-Setup.
+  Er schreibt NUR auf den Stick - interne Festplatten fasst er nicht an.
+
+Was du brauchst
+  - USB-Stick ab 16 GB, FAT32 (formatieren mit der App 2H4Y USB Format)
+  - Internet am PC: LAN-Kabel ODER Handy per USB-Kabel mit "USB-Tethering" an
+  - PC mit UEFI (fast alle ab 2012). Secure Boot darf an bleiben.
+
+Ablauf
+  1. Diese Dateien auf die Wurzel des Sticks (macht die Handy-App StickFlash per Knopf).
+  2. PC aus, Stick rein, einschalten, Boot-Menue (F12/F11/Esc/F8), Stick "UEFI" waehlen.
+  3. Menue: "Windows 10 herunterladen und vorbereiten" (startet nach 6 s von allein).
+  4. Download (ca. 6 GB, in 2-GB-Teilen - Abbruch? einfach neu starten, er macht weiter).
+  5. Danach Neustart -> der Stick startet von allein das Windows-Setup.
+  6. Im Setup bei der Partitionsauswahl die Partitionen der INTERNEN Platte loeschen ->
+     "Nicht zugewiesener Speicher" -> Weiter. Ab da laeuft alles automatisch.
+  7. Nach der ersten Anmeldung oeffnet sich Windows Update: fuer ESU anmelden.
+
+Wenn Microsoft den automatischen Download blockiert (Fehler 715-123130)
+  Am Handy die Microsoft-Seite oeffnen (windows10ISO), Link "64-bit Download" kopieren und in
+  StickFlash > WINDOWS 10 > "Download-Link fuer den WinLoader" eintragen (24 h gueltig).
+  Oder: die Datei 2H4Y\WINLOAD\url.txt mit dem Link anlegen.
+
+Einstellungen: 2H4Y\WINLOAD\winload.conf (Edition Pro/Home, Sprache)
+Protokoll:     2H4Y\REPORTS\WinLoader.log
