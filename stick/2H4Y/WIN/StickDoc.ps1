@@ -468,11 +468,13 @@ Register-Action 'D1' 'D' 'Autostart einrichten / aendern' 'repair' {
 
     # Lokale, geschuetzte Kopie: die Aufgabe startet NIE Code direkt vom Stick
     New-Item -ItemType Directory -Force -Path $script:InstallDir | Out-Null
+    # Ordner nur fuer SYSTEM + Administratoren; Dateien erben das
+    & icacls.exe $script:InstallDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /Q | Out-Null
+    Get-ChildItem -LiteralPath $script:InstallDir -Force -ErrorAction SilentlyContinue | ForEach-Object { & icacls.exe $_.FullName /reset /T /Q | Out-Null }
     Copy-Item -LiteralPath (Join-Path $script:Here 'AutoGuard.ps1') -Destination $script:InstallDir -Force
     Copy-Item -LiteralPath (Join-Path $script:Here 'VERSION') -Destination $script:InstallDir -Force
     ($cfg | ConvertTo-Json) | Set-Content -LiteralPath (Join-Path $script:InstallDir 'config.json') -Encoding UTF8
     (Get-StickId) | Set-Content -LiteralPath (Join-Path $script:InstallDir 'STICK.ID') -Encoding ASCII
-    & icacls.exe $script:InstallDir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T /Q | Out-Null
 
     $triggers = @()
     if ($cfg.AutoOnBoot) { $t = New-ScheduledTaskTrigger -AtStartup; $t.Delay = 'PT2M'; $triggers += $t }

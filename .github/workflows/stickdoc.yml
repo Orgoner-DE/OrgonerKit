@@ -52,6 +52,7 @@ jobs:
           $t = Get-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard'
           $t.Triggers | Format-List | Out-String
           Get-ChildItem "$env:ProgramData\2H4Y\StickDoc" | Format-Table Name,Length | Out-String
+          icacls "$env:ProgramData\2H4Y\StickDoc\AutoGuard.ps1"
           Start-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard'
           Start-Sleep 20
           Get-ScheduledTask -TaskPath '\2H4Y\' -TaskName '2H4Y StickDoc AutoGuard' | Get-ScheduledTaskInfo | Format-List | Out-String
