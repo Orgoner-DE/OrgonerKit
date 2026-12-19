@@ -1,0 +1,2 @@
+-keepclassmembers class de.orgoner.samplelive.MainActivity$Bridge { @android.webkit.JavascriptInterface <methods>; }
+-keepattributes JavascriptInterface

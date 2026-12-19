@@ -1,0 +1,30 @@
+2H4Y // SAMPLE LIVE 10  – v1.2.0
+Controller & Sampler für das Korg volca sample (eigenes Panel-Design)
+
+FERTIG ZUM BENUTZEN
+  web/index.html              -> Browser-Version (Chrome/Edge mit Web-MIDI; Safari: nur interner Klang)
+  windows/out/SampleLive10-Setup-1.2.0.exe
+                              -> Windows 10/11 Setup, ohne Adminrechte.
+                                 Sucht Edge/Chrome; fehlt beides, lädt es Edge automatisch per winget.
+                                 Startet als eigenes App-Fenster, Daten bleiben bei Updates erhalten.
+
+QUELLEN (werden per GitHub Actions gebaut)
+  android/   -> APK (Java, WebView + android.media.midi, USB-OTG/BLE-MIDI), signiert mit android/keystore
+  ios/       -> IPA unsigniert (Swift, WKWebView + CoreMIDI), Installation per AltStore/Sideloadly
+  .github/workflows/sample-live.yml -> baut APK, IPA und EXE und legt sie als Release "sample-live-v1.2.0" ab
+  sync-web.sh -> kopiert web/ in beide App-Hüllen (eine Quelle für alles)
+
+UPDATE-FUNKTION
+  "Update prüfen" fragt orgoner-de.github.io/sample-live/version.json ab.
+  Browser: lädt die neue Version direkt. Apps/Windows: öffnet die GitHub-Releases zum Laden.
+  Pattern, Samples und Einstellungen bleiben erhalten.
+
+MIDI (volca sample)
+  Part 1–10 = Kanal 1–10 (änderbar). CC: Level 7, Pan 10, Start 40, Länge 41, Hi-Cut 42,
+  Speed 43, Pitch-EG 44–46, Amp-EG 47/48. Noten lösen Parts aus, Clock senden/empfangen.
+
+SIGNATUR (APK)
+  Keystore und Passwort sind NICHT im Repository (nur lokal in android/keystore/, siehe PASSWORT.txt dort).
+  GitHub Actions nutzt die Secrets SAMPLELIVE_KEYSTORE_B64 und SAMPLELIVE_KEYSTORE_PASSWORD.
+  Lokaler Build: Umgebungsvariable SL_KEYSTORE_PASSWORD setzen oder gradle -PslKeystorePassword=...
+  Gleiche Signatur = APK-Updates ohne Deinstallieren.

@@ -1,0 +1,20 @@
+# Signaturschlüssel nie hochladen
+android/keystore/
+*.jks
+*.keystore
+
+# Build-Ergebnisse (baut GitHub Actions)
+windows/out/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+ios/build/
+ios/Payload/
+ios/*.xcodeproj/
+*.ipa
+*.apk
+
+# von sync-web.sh erzeugt
+android/app/src/main/assets/www/
+ios/www/

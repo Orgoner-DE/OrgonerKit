@@ -1,0 +1,30 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'de.orgoner.samplelive'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'de.orgoner.samplelive'
+        minSdk 23
+        targetSdk 34
+        versionCode 3
+        versionName '1.2.0'
+    }
+    signingConfigs {
+        release {
+            // Schlüssel liegt nicht im Repository: lokal android/keystore/, in CI aus GitHub-Secrets
+            storeFile file('../keystore/samplelive.jks')
+            storePassword System.getenv('SL_KEYSTORE_PASSWORD') ?: project.findProperty('slKeystorePassword')
+            keyAlias 'samplelive'
+            keyPassword System.getenv('SL_KEYSTORE_PASSWORD') ?: project.findProperty('slKeystorePassword')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
