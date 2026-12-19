@@ -68,6 +68,76 @@ public final class Jobs {
         return r.version;
     }
 
+
+    // ------------------------------------------------------------------ WinLoader (Boot-Stick laedt Windows selbst)
+    public static boolean hasWinLoader(Saf s) {
+        try { return s.find("2H4Y/BOOT/winloader.id") != null; } catch (IOException e) { return false; }
+    }
+
+    public static String installWinLoader(Saf s, File cacheDir, Ui ui) throws Exception {
+        ui.log("Suche neueste WinLoader-Version auf GitHub ...", 0);
+        Net.Release r = Net.latest("winloader-");
+        if (r == null || r.zipUrl == null) throw new IOException("kein WinLoader auf GitHub gefunden");
+        File zip = new File(cacheDir, "winloader.zip");
+        Net.downloadVerified(r.zipUrl, r.shaUrl, zip, (d, t) -> { ui.progress(d, t, "Lade WinLoader"); return !ui.cancelled(); });
+        ui.log("Download geprueft (SHA-256)", 1);
+        boolean had = hasWinLoader(s);
+        boolean winOnStick = s.find("autounattend.xml") != null && s.find("sources") != null;
+        // fremden Bootloader sichern (z. B. Boot-Doktor); Windows-Setup-Start umhaengen
+        if (!had && s.find("EFI/BOOT") != null) {
+            if (winOnStick && s.find("EFI/BOOT/bootx64.efi") != null) {
+                copyFile(s, "EFI/BOOT/bootx64.efi", "EFI/2H4Y/winsetup.efi");
+                s.writeText("2H4Y/WINLOAD/ready", "vom Handy gebaut\n", true);
+                ui.log("Windows-Setup auf dem Stick bleibt startbar (EFI/2H4Y/winsetup.efi)", 1);
+            } else {
+                String bk = "2H4Y/BOOT-BACKUP-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date());
+                s.move("EFI", bk);
+                ui.log("Vorheriger Bootloader gesichert: " + bk, 1);
+            }
+        }
+        boolean hasConf = s.find("2H4Y/WINLOAD/winload.conf") != null;
+        long total = zip.length(), done = 0; int n = 0;
+        try (ZipInputStream z = new ZipInputStream(new FileInputStream(zip))) {
+            ZipEntry e; byte[] buf = new byte[65536];
+            while ((e = z.getNextEntry()) != null) {
+                String name = e.getName().replace('\\', '/');
+                if (e.isDirectory() || name.contains("..")) continue;
+                if (hasConf && name.equalsIgnoreCase("2H4Y/WINLOAD/winload.conf")) continue;
+                try (OutputStream os = new BufferedOutputStream(s.create(name), 1 << 16)) {
+                    int c; while ((c = z.read(buf)) > 0) { os.write(buf, 0, c); done += c; }
+                }
+                n++;
+                ui.progress(Math.min(done, total), total, "Schreibe " + name);
+                if (ui.cancelled()) throw new IOException("abgebrochen");
+            }
+        }
+        zip.delete();
+        ui.log("WinLoader v" + r.version + " auf dem Stick (" + n + " Dateien). PC vom Stick starten - der Rest laeuft von allein.", 1);
+        return r.version;
+    }
+
+    static void copyFile(Saf s, String from, String to) throws IOException {
+        Saf.Entry e = s.find(from);
+        if (e == null) throw new IOException(from + " fehlt");
+        try (InputStream in = s.open(e.id); OutputStream os = s.create(to)) {
+            byte[] b = new byte[65536]; int r;
+            while ((r = in.read(b)) > 0) os.write(b, 0, r);
+        }
+    }
+
+    public static void setWinLoaderLink(Saf s, String url) throws IOException {
+        if (url == null || url.trim().isEmpty()) { s.delete("2H4Y/WINLOAD/url.txt"); return; }
+        s.writeText("2H4Y/WINLOAD/url.txt", url.trim() + "\n", true);
+    }
+
+    public static void setWinLoaderEdition(Saf s, String edition) throws IOException {
+        String conf = s.readText("2H4Y/WINLOAD/winload.conf", 8192);
+        if (conf == null) conf = "EDITION=Pro\nLANGNAME=German\nLOCALE=de-DE\nPRODUCT=2618\n";
+        conf = conf.replaceAll("(?m)^EDITION=.*$", "EDITION=" + edition);
+        if (!conf.contains("EDITION=")) conf = "EDITION=" + edition + "\n" + conf;
+        s.writeText("2H4Y/WINLOAD/winload.conf", conf, true);
+    }
+
     // ------------------------------------------------------------------ ISO
     public static final class IsoInfo {
         public Udf udf; public Udf.Node root; public List<Udf.Node> files = new ArrayList<>();
@@ -113,10 +183,14 @@ public final class Jobs {
         if (free >= 0 && free < need) throw new IOException(String.format(Locale.GERMANY, "zu wenig Platz: %.1f GB frei, %.1f GB noetig", free / 1e9, need / 1e9));
 
         // vorhandenes aufraeumen bzw. Boot-Doktor sichern
+        boolean wl = hasWinLoader(s);
         boolean oldWin = s.find("autounattend.xml") != null && s.find("sources") != null;
         if (oldWin) {
             ui.log("Alte Windows-Installation auf dem Stick wird ersetzt", 0);
-            for (String it : WIN_ITEMS) s.delete(it);
+            for (String it : WIN_ITEMS) if (!(wl && it.equals("efi"))) s.delete(it);
+            if (wl) { s.delete("EFI/Microsoft"); s.delete("EFI/2H4Y"); }
+        } else if (wl) {
+            ui.log("WinLoader auf dem Stick: sein Startmenue bleibt, Windows-Setup wird dort eingehaengt", 0);
         } else {
             String bk = "2H4Y/BOOT-BACKUP-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(new Date());
             boolean any = false;
@@ -133,7 +207,9 @@ public final class Jobs {
             if (ui.cancelled()) throw new IOException("abgebrochen");
             if (f == iso.install && iso.split) continue;
             final long base = done;
-            try (OutputStream os = new BufferedOutputStream(s.create(f.path), 1 << 20)) {
+            String target = f.path;
+            if (wl && f.path.equalsIgnoreCase("efi/boot/bootx64.efi")) target = "EFI/2H4Y/winsetup.efi";
+            try (OutputStream os = new BufferedOutputStream(s.create(target), 1 << 20)) {
                 final long[] d = {0};
                 iso.udf.copy(f, (b, o, l) -> {
                     os.write(b, o, l); d[0] += l;
@@ -165,9 +241,16 @@ public final class Jobs {
         s.writeText("2H4Y/WIN10/stick.json", "{\n  \"Edition\": \"" + editionName.replace("\"", "") + "\",\n  \"Index\": " + imageIndex
                 + ",\n  \"Built\": \"" + new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).format(new Date()) + "\",\n  \"By\": \"2H4Y StickFlash (Handy)\"\n}\n", true);
         ui.log("Autoskript autounattend.xml geschrieben (" + editionName + ")", 1);
+        if (wl) { s.writeText("2H4Y/WINLOAD/ready", "vom Handy gebaut\n", true); ui.log("WinLoader-Startmenue startet jetzt automatisch das Windows-Setup", 1); }
     }
 
     public static String removeWin10(Saf s, Ui ui) throws IOException {
+        if (hasWinLoader(s)) {
+            for (String it : WIN_ITEMS) if (!it.equals("efi")) s.delete(it);
+            s.delete("EFI/Microsoft"); s.delete("EFI/2H4Y"); s.delete("2H4Y/WINLOAD/ready"); s.delete("2H4Y/WIN10");
+            ui.log("Windows 10 entfernt - der WinLoader bleibt und laedt beim naechsten Start neu", 1);
+            return null;
+        }
         for (String it : WIN_ITEMS) s.delete(it);
         s.delete("2H4Y/WIN10");
         Saf.Entry h = s.find("2H4Y");

@@ -297,7 +297,7 @@ public class MainActivity extends Activity implements Jobs.Ui {
                 String doc = Jobs.stickDocVersion(s);
                 boolean win = false, efi = false;
                 try { win = s.find("autounattend.xml") != null && s.find("sources") != null; efi = s.find("EFI/BOOT") != null; } catch (Exception ignored) {}
-                final boolean fWin = win, fEfi = efi;
+                final boolean fWin = win, fEfi = efi, fWl = Jobs.hasWinLoader(s);
                 ui.post(() -> {
                     StringBuilder sb = new StringBuilder();
                     sb.append("Laufwerk: ").append(s.volumeName()).append('\n');
@@ -306,6 +306,7 @@ public class MainActivity extends Activity implements Jobs.Ui {
                     sb.append("StickDoc: ").append(doc == null ? "nicht drauf" : "v" + doc).append('\n');
                     sb.append("Windows-10-Installation: ").append(fWin ? "ja" : "nein").append('\n');
                     sb.append("Bootfaehig (UEFI): ").append(fEfi ? "ja" : "nein");
+                    if (fWl) sb.append("\nWinLoader: drauf");
                     st.setText(sb.toString());
                     if (fs != null && !fs.contains("vfat") && !fs.contains("fat32") && !fs.equals("msdos")) {
                         para(c, "Achtung: Zum Starten am PC (UEFI) muss der Stick FAT32 sein. Mit der App 2H4Y USB Format auf FAT32 formatieren und danach hier neu verbinden.", YEL);
@@ -432,6 +433,42 @@ public class MainActivity extends Activity implements Jobs.Ui {
                         Jobs.writeWin10(saf, iso, chosenIndex, chosenName, this);
                         log(String.format(Locale.GERMANY, "FERTIG in %d min. PC neu starten, Boot-Menue (F12/F11/Esc/F8), Stick (UEFI) waehlen.", (System.currentTimeMillis() - t0) / 60000), 1);
                     }, () -> showTab("win")))
+                    .setNegativeButton("Abbrechen", null).show();
+        });
+
+        LinearLayout wlc = card("Oder: WinLoader - der Stick laedt Windows beim Booten selbst", MAG);
+        para(wlc, "Ohne ISO am Handy: Der Stick startet am PC, holt Windows 10 direkt bei Microsoft (LAN-Kabel oder dein Handy per USB-Tethering), macht sich zum Installationsstick und startet danach von allein ins Setup. Stick ab 16 GB, FAT32. Schreibt nur auf den Stick.", TXT);
+        RadioGroup eg = new RadioGroup(this);
+        eg.setOrientation(LinearLayout.HORIZONTAL);
+        for (String e : new String[]{"Pro", "Home"}) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText("Windows 10 " + e); rb.setTextColor(TXT); rb.setTag(e);
+            rb.setButtonTintList(android.content.res.ColorStateList.valueOf(MAG));
+            eg.addView(rb);
+            if (e.equals(prefs.getString("wl_edition", "Pro"))) rb.setChecked(true);
+        }
+        eg.setOnCheckedChangeListener((g, id) -> { View rb = g.findViewById(id); if (rb != null) prefs.edit().putString("wl_edition", (String) rb.getTag()).apply(); });
+        wlc.addView(eg);
+        bigButton("WinLoader auf den Stick", MAG, v -> {
+            if (!needStick()) return;
+            String ed = prefs.getString("wl_edition", "Pro");
+            run("WinLoader aufspielen", () -> { Jobs.installWinLoader(saf, getCacheDir(), this); Jobs.setWinLoaderEdition(saf, ed); log("Edition: Windows 10 " + ed, 1); }, () -> showTab("win"));
+        });
+        bigButton("Download-Link fuer den WinLoader eintragen", DIM, v -> {
+            if (!needStick()) return;
+            android.widget.EditText et = new android.widget.EditText(this);
+            et.setHint("https://software.download.prss.microsoft.com/...");
+            et.setTextColor(TXT); et.setHintTextColor(DIM);
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+                CharSequence t = cm.getPrimaryClip().getItemAt(0).getText();
+                if (t != null && t.toString().startsWith("http")) et.setText(t);
+            }
+            new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("Download-Link (64-bit)")
+                    .setMessage("Nur noetig, wenn Microsoft den automatischen Download blockiert. Auf der Microsoft-Seite (Knopf oben) die Sprache waehlen, dann den Link \"64-bit Download\" lange druecken > Link kopieren und hier einfuegen. Gilt 24 Stunden. Leer = Link loeschen.")
+                    .setView(et)
+                    .setPositiveButton("SPEICHERN", (d, w) -> run("Link speichern", () -> { Jobs.setWinLoaderLink(saf, et.getText().toString()); log(et.getText().toString().trim().isEmpty() ? "Link geloescht - WinLoader fragt selbst bei Microsoft" : "Link auf dem Stick gespeichert (2H4Y/WINLOAD/url.txt)", 1); }, null))
                     .setNegativeButton("Abbrechen", null).show();
         });
 
