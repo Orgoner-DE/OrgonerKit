@@ -99,6 +99,14 @@ public final class Prefs {
         sp(c).edit().putString("heal_times", sb.toString()).apply();
     }
 
+    // ---- Automatik (Einmal-Einrichtung) ----
+    public static boolean autoSys(Context c) { return sp(c).getBoolean("auto_sys", true); }
+    public static void setAutoSys(Context c, boolean on) { sp(c).edit().putBoolean("auto_sys", on).apply(); }
+
+    /** Kabelloses Debugging nach dem Shizuku-Start wieder ausschalten. */
+    public static boolean debugOff(Context c) { return sp(c).getBoolean("debug_off", true); }
+    public static void setDebugOff(Context c, boolean on) { sp(c).edit().putBoolean("debug_off", on).apply(); }
+
     // ---- Checkliste ----
     public static boolean checked(Context c, String key) { return sp(c).getBoolean("chk_" + key, false); }
     public static void setChecked(Context c, String key, boolean v) { sp(c).edit().putBoolean("chk_" + key, v).apply(); }

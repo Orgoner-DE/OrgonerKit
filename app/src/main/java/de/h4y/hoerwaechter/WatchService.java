@@ -59,8 +59,30 @@ public class WatchService extends Service {
     }
 
     private final Runnable eval = this::evaluate;
+    private long sysReadySince;
+    private boolean debugOffDone;
+
+    /** Automatik: System-Modus verbinden und danach Kabelloses Debugging wieder ausschalten. */
+    private void autoSystem() {
+        if (!Sys.ready()) { sysReadySince = 0; Sys.tryBind(); return; }
+        if (sysReadySince == 0) sysReadySince = System.currentTimeMillis();
+        if (debugOffDone || !Prefs.debugOff(this) || !AutoStart.hasWss(this) || !AutoStart.wirelessOn(this)) return;
+        if (System.currentTimeMillis() - sysReadySince < 20_000) return;
+        debugOffDone = true;
+        AutoStart.setWireless(this, false);
+        EventLog.info(this, "Automatik: Kabelloses Debugging nach dem Shizuku-Start ausgeschaltet");
+        h.postDelayed(() -> {
+            if (!Sys.running()) {
+                AutoStart.setWireless(this, true);
+                Prefs.setDebugOff(this, false);
+                EventLog.info(this, "Automatik: Shizuku braucht hier das Kabellose Debugging – wieder eingeschaltet, Option „danach ausschalten“ deaktiviert");
+            }
+        }, 25_000);
+    }
+
     private final Runnable poll = new Runnable() {
         @Override public void run() {
+            autoSystem();
             BtState.get(WatchService.this).connectProxies();
             evaluate();
             h.postDelayed(this, POLL_MS);

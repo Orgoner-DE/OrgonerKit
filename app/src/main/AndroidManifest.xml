@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Wird einmalig über den System-Modus erteilt: Kabelloses Debugging automatisch schalten -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
 
     <!-- Nur für die Update-Funktion (GitHub-Releases) -->
     <uses-permission android:name="android.permission.INTERNET" />

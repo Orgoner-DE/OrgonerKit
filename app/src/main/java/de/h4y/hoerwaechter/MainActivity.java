@@ -415,7 +415,8 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ SYSTEM-MODUS (Shizuku)
 
     private void renderSystem() {
-        boolean inst = Sys.installed(this), run = Sys.running(), gr = Sys.granted(), ready = Sys.ready();
+        boolean run = Sys.running(), inst = run || Sys.installed(this), gr = Sys.granted(), ready = Sys.ready();
+        boolean wss = AutoStart.hasWss(this);
         LinearLayout c = Ui.card(this, ready ? Ui.OK : Ui.CYAN);
         title(c, ready ? "⚡ SYSTEM-MODUS AKTIV" : "⚡ SYSTEM-MODUS (SHIZUKU)", ready ? Ui.OK : Ui.CYAN);
         SpannableStringBuilder sb = new SpannableStringBuilder();
@@ -423,11 +424,29 @@ public class MainActivity extends Activity {
         line(sb, "Shizuku läuft", run ? "ja" : "nein", run ? Ui.OK : Ui.WARN);
         line(sb, "Berechtigung", gr ? "erteilt" : "fehlt", gr ? Ui.OK : Ui.WARN);
         line(sb, "System-Dienst", ready ? Sys.info() : "nicht verbunden", ready ? Ui.OK : Ui.DIM);
+        line(sb, "Automatik", wss ? "eingerichtet" : "noch nicht eingerichtet", wss ? Ui.OK : Ui.DIM);
+        line(sb, "Kabelloses Debugging", AutoStart.wirelessOn(this) ? "an" : "aus", AutoStart.wirelessOn(this) ? Ui.WARN : Ui.OK);
         TextView st = Ui.text(this, sb, 13, Ui.TEXT, false);
         st.setPadding(0, Ui.dp(this, 6), 0, 0);
         c.addView(st);
         if (ready) {
             dim(c, "Mit Systemrechten: Hörgeräte-Profile (ASHA/LE Audio) direkt verbinden und trennen, Auto-Verbinden erzwingen, Bluetooth ohne Rückfrage neu starten. Die Auto-Reparatur verbindet zuerst direkt neu und startet erst danach Bluetooth neu. Hörgerät lange drücken → ⚡-Befehle.");
+            if (!wss) {
+                fullButton(c, "EINMALIG: AUTOMATIK EINRICHTEN", Ui.MAGENTA, v -> {
+                    toastLong("Richte Automatik ein …");
+                    new Thread(() -> {
+                        String r = AutoStart.grantSelf(this);
+                        runOnUiThread(() -> {
+                            toastLong(r.isEmpty() ? "Automatik eingerichtet. Ab jetzt startet der System-Modus nach jedem Neustart von selbst." : "Nicht geklappt: " + r + "\nXiaomi: „USB-Debugging (Sicherheitseinstellungen)“ einschalten.");
+                            if (r.isEmpty()) EventLog.info(this, "Automatik eingerichtet (WRITE_SECURE_SETTINGS)");
+                            render(false);
+                        });
+                    }).start();
+                });
+                dim(c, "Danach musst du nichts mehr einrichten: Nach jedem Neustart schaltet der Hör-Wächter das Kabellose Debugging ein, Shizuku startet von selbst (Version mit „Start on boot“), und der Hör-Wächter schaltet das Debugging danach wieder aus.");
+            } else {
+                automationToggles(c);
+            }
             fullButton(c, "SYSTEM-DIAGNOSE (BLUETOOTH-DUMP)", Ui.CYAN, v -> systemDump());
             fullButton(c, "ALLE HÖRGERÄTE: AUTO-VERBINDEN ERZWINGEN", Ui.OK, v -> {
                 List<BtState.Dev> ds = BtState.get(this).snapshot();
@@ -442,11 +461,15 @@ public class MainActivity extends Activity {
                     catch (Exception e) { Actions.web(this, "https://play.google.com/store/apps/details?id=" + Sys.SHIZUKU_PKG); }
                 });
                 fullButton(c, "SHIZUKU VON GITHUB", Ui.DIM, v -> Actions.web(this, "https://github.com/RikkaApps/Shizuku/releases"));
+                fullButton(c, "SHIZUKU MIT AUTOSTART (GITHUB, EMPFOHLEN)", Ui.MAGENTA, v -> Actions.web(this, AutoStart.FORK_URL));
             } else if (!run) {
-                fullButton(c, "SHIZUKU ÖFFNEN UND STARTEN", Ui.CYAN, v -> {
+                fullButton(c, wss ? "SYSTEM-MODUS STARTEN" : "SHIZUKU ÖFFNEN UND STARTEN", Ui.CYAN, v -> {
+                    if (wss) AutoStart.setWireless(this, true);
                     Intent i = getPackageManager().getLaunchIntentForPackage(Sys.SHIZUKU_PKG);
-                    if (i != null) startActivity(i);
+                    if (i != null) { try { startActivity(i); } catch (Exception ignored) {} }
+                    toastLong(wss ? "Debugging ist an – in Shizuku „Starten“ tippen (mit Start-on-boot-Version passiert es von selbst)." : "In Shizuku über kabelloses Debugging starten");
                 });
+                if (wss) automationToggles(c);
             } else if (!gr) {
                 fullButton(c, "SYSTEMRECHTE ANFORDERN", Ui.OK, v -> {
                     String m = Sys.request();
@@ -456,7 +479,8 @@ public class MainActivity extends Activity {
                 fullButton(c, "SYSTEM-DIENST VERBINDEN", Ui.OK, v -> { Sys.tryBind(); toastLong("Verbinde …"); });
             }
             fullButton(c, "ANLEITUNG (XIAOMI/POCO)", Ui.MAGENTA, v -> showText("Systemrechte einrichten",
-                    "1. Shizuku installieren (Play Store oder GitHub).\n\n"
+                    "Nur EINMAL nötig – danach läuft alles automatisch.\n\n"
+                    + "1. Shizuku installieren – empfohlen die Version mit Autostart (GitHub thedjchi/Shizuku). In deren Einstellungen „Start on boot“ und „Watchdog“ einschalten.\n\n"
                     + "2. Entwickleroptionen freischalten: Einstellungen › Über das Telefon › 7× auf „OS-Version“ tippen.\n\n"
                     + "3. Einstellungen › Weitere Einstellungen › Entwickleroptionen:\n"
                     + "   • USB-Debugging AN\n"
@@ -464,10 +488,27 @@ public class MainActivity extends Activity {
                     + "   • Xiaomi: zusätzlich „USB-Debugging (Sicherheitseinstellungen)“ AN – braucht SIM-Karte und Mi-Konto\n\n"
                     + "4. Shizuku öffnen › „Über kabelloses Debugging starten“ › Koppeln. Shizuku zeigt eine Benachrichtigung; in den Entwickleroptionen „Gerät über Kopplungscode koppeln“ öffnen und den Code in die Shizuku-Benachrichtigung eintippen. Danach in Shizuku „Starten“.\n\n"
                     + "5. Zurück im Hör-Wächter: „SYSTEMRECHTE ANFORDERN“ › in Shizuku „Zulassen“.\n\n"
-                    + "Wichtig: Nach jedem Handy-Neustart muss Shizuku wieder gestartet werden (Schritt 4, ohne erneutes Koppeln). Mit Root startet Shizuku automatisch.\n\n"
+                    + "6. Im Hör-Wächter „EINMALIG: AUTOMATIK EINRICHTEN“ tippen und die Überwachung einschalten.\n\n"
+                    + "Ab dann: Nach jedem Neustart schaltet der Hör-Wächter das Kabellose Debugging ein, Shizuku startet von selbst und der Hör-Wächter schaltet das Debugging nach dem Start wieder aus. Mit der normalen Shizuku-Version musst du nach einem Neustart nur einmal „Starten“ tippen.\n\n"
                     + "Sicherheit: Shizuku gibt nur Apps Rechte, die du ausdrücklich zulässt. Kabelloses Debugging nur in vertrauenswürdigen WLANs eingeschaltet lassen.", false));
         }
         add(c);
+    }
+
+    private void automationToggles(LinearLayout c) {
+        CheckBox a = new CheckBox(this);
+        a.setText("Nach jedem Neustart automatisch starten");
+        a.setTextColor(Ui.TEXT);
+        a.setChecked(Prefs.autoSys(this));
+        a.setOnCheckedChangeListener((b, v) -> Prefs.setAutoSys(this, v));
+        c.addView(a);
+        CheckBox d = new CheckBox(this);
+        d.setText("Kabelloses Debugging nach dem Start wieder ausschalten (niemand im WLAN kann sich verbinden)");
+        d.setTextColor(Ui.TEXT);
+        d.setChecked(Prefs.debugOff(this));
+        d.setOnCheckedChangeListener((b, v) -> Prefs.setDebugOff(this, v));
+        c.addView(d);
+        if (!WatchService.running) dim(c, "Die Automatik läuft über den Wächter – Überwachung oben einschalten.");
     }
 
     private void systemDump() {

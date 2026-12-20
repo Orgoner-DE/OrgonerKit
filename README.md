@@ -10,6 +10,7 @@ Android-App (ab Android 10), die die Bluetooth-Verbindung von Hörgeräten über
 - **Fix-Checkliste:** 9 Stufen mit Direktsprüngen in die passenden Einstellungen (Bluetooth, Hörgeräte-Menü, Bluetooth-Cache, Akku, HyperOS-Autostart)
 - **Eingreifen (ab 1.1):** Bluetooth neu starten – von Hand oder als Auto-Reparatur bei Abbruch (Wartezeit 10–60 s, nur bei einseitigem Ausfall, max. 3×/Stunde), Verbindung anstoßen (kurze LE-Verbindung), Kopplung entfernen und neu koppeln
 - **System-Modus (ab 1.2, über [Shizuku](https://github.com/RikkaApps/Shizuku)):** Systemrechte ohne Root über „Kabelloses Debugging“. Damit: ASHA-/LE-Audio-Profil direkt verbinden und trennen, Auto-Verbinden erzwingen (Connection-Policy), Bluetooth ohne Rückfrage neu starten, Bluetooth-Systemdiagnose (`dumpsys bluetooth_manager`). Die Auto-Reparatur verbindet dann zuerst direkt neu und startet erst danach Bluetooth neu.
+- **Automatik (ab 1.3):** Einmal einrichten – danach schaltet die App nach jedem Neustart das Kabellose Debugging ein, Shizuku (Version mit „Start on boot“) startet selbst, und die App schaltet das Debugging nach dem Start wieder aus (`WRITE_SECURE_SETTINGS`, einmalig über den System-Modus erteilt).
 - **Update-Funktion:** prüft GitHub-Releases `hoer-waechter-N`, lädt und installiert die neue APK; Einstellungen und Protokoll bleiben erhalten
 
 ## Grenzen

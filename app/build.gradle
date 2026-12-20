@@ -14,7 +14,7 @@ android {
         // targetSdk 32: nur so darf eine normale App Bluetooth aus-/einschalten (ab 33 gesperrt)
         targetSdk 32
         versionCode 100 + runNo
-        versionName "1.2." + runNo
+        versionName "1.3." + runNo
     }
 
     // Fester Schlüssel: Updates installieren über die alte Version, Einstellungen & Protokoll bleiben erhalten
