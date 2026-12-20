@@ -36,7 +36,10 @@ INSTALLATION
 - Windows 10/11: 1312er-BRETT-PRO-X-7.0.2-Setup.exe starten (ohne Adminrechte)
   oder die portable ZIP entpacken und PORTABLE_START.vbs starten.
 - Android: 1312er-BRETT-PRO-X-7.0.2.apk installieren.
-- iPhone/iPad: 1312er-BRETT-PRO-X-7.0.2-unsigned.ipa mit AltStore oder Sideloadly installieren.
+- iPhone/iPad: in AltStore oder SideStore unter "Quellen" diese Adresse hinzufuegen
+  und auf Laden tippen (Updates kommen dann ebenfalls dort an):
+  https://raw.githubusercontent.com/Orgoner-DE/OrgonerKit/brett-pro-x/altstore.json
+  Alternativ 1312er-BRETT-PRO-X-7.0.2-unsigned.ipa mit Sideloadly installieren.
 
 PROJEKTAUFBAU
   1312er-BRETT-PRO-X.html   -> die eine Quelle fuer alle Plattformen

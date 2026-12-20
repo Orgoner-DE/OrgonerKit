@@ -208,5 +208,9 @@ final class MidiTests: XCTestCase {
         let name = UIDevice.current.userInterfaceIdiom == .pad ? "ipad.png" : "iphone.png"
         try XCTUnwrap(img.pngData()).write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
         XCTAssertGreaterThan(img.size.width, img.size.height)
+        let safe = vc.view.safeAreaInsets
+        XCTAssertGreaterThanOrEqual(vc.web.frame.minX, safe.left)
+        XCTAssertLessThanOrEqual(vc.web.frame.maxX, vc.view.bounds.maxX - safe.right)
+        print("MESSWERT Bild: Rand", safe.left, safe.right, "Fläche", vc.web.frame)
     }
 }

@@ -74,6 +74,16 @@ final class WebController: UIViewController, WKScriptMessageHandler, WKNavigatio
     override var prefersHomeIndicatorAutoHidden: Bool { true }
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask { .landscape }
 
+    // Wischen am Rand trifft zuerst die Fader, nicht das Kontrollzentrum
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
+
+    /// Links und rechts Platz für Notch bzw. Dynamic Island lassen.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let s = view.safeAreaInsets
+        web.frame = view.bounds.inset(by: UIEdgeInsets(top: 0, left: s.left, bottom: 0, right: s.right))
+    }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(red: 5/255, green: 6/255, blue: 11/255, alpha: 1)
@@ -83,7 +93,6 @@ final class WebController: UIViewController, WKScriptMessageHandler, WKNavigatio
         cfg.userContentController.add(WeakHandler(self), name: "midi")
         installStore(cfg.userContentController)
         web = WKWebView(frame: view.bounds, configuration: cfg)
-        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         web.navigationDelegate = self
         web.uiDelegate = self
         web.isOpaque = false

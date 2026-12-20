@@ -1,0 +1,33 @@
+{
+  "name": "1312er BRETT PRO X",
+  "identifier": "com.brett1312.source",
+  "apps": [
+    {
+      "name": "1312er BRETT PRO X",
+      "bundleIdentifier": "com.brett1312.prox",
+      "developerName": "1312er",
+      "subtitle": "4-Deck-Mixer mit MIDI-LEARN",
+      "localizedDescription": "Vier Decks, Mixer und Effekte mit MIDI IN/OUT, LEARN-Zuweisung, Bluetooth-MIDI und Aufnahme.",
+      "iconURL": "https://raw.githubusercontent.com/Orgoner-DE/OrgonerKit/brett-pro-x/iOS_Projekt/Assets.xcassets/AppIcon.appiconset/icon-1024.png",
+      "tintColor": "5ff5c8",
+      "versions": [
+        {
+          "version": "7.0.2",
+          "buildVersion": "5",
+          "date": "2026-12-20",
+          "minOSVersion": "15.0",
+          "size": 1837661,
+          "localizedDescription": "iOS-App überarbeitet: MIDI IN/OUT, Bluetooth-MIDI, Export, Aufnahme.",
+          "downloadURL": "https://github.com/Orgoner-DE/OrgonerKit/releases/download/brett-pro-x-v7.0.2/1312er-BRETT-PRO-X-7.0.2-unsigned.ipa"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSBluetoothAlwaysUsageDescription": "Verbindet Bluetooth-MIDI-Controller."
+        }
+      }
+    }
+  ],
+  "news": []
+}
