@@ -1,0 +1,39 @@
+name: 1312erBRETTProX
+options:
+  bundleIdPrefix: com.brett1312
+  deploymentTarget:
+    iOS: "15.0"
+targets:
+  1312erBRETTProX:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources/Assets.xcassets
+      - path: WebApp
+        type: folder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.brett1312.prox
+        PRODUCT_NAME: 1312erBRETTProX
+        PRODUCT_MODULE_NAME: BrettProX
+        INFOPLIST_FILE: Sources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        CODE_SIGNING_ALLOWED: YES
+        CODE_SIGNING_REQUIRED: YES
+    scheme:
+      testTargets: [BrettProXTests]
+  BrettProXTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: 1312erBRETTProX
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
