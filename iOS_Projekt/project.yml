@@ -55,3 +55,19 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         SWIFT_VERSION: "5.0"
         CODE_SIGNING_ALLOWED: "NO"
+  DemoUI:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: BrettProX
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        SWIFT_VERSION: "5.0"
+schemes:
+  Demo:
+    build:
+      targets: { BrettProX: all, DemoUI: [test] }
+    test:
+      targets: [DemoUI]

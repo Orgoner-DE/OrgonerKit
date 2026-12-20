@@ -1,0 +1,23 @@
+name: iOS-Demo
+on: { push: { branches: ['demo-ios-*'] } }
+jobs:
+  demo:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - run: |
+          set -o pipefail
+          sh ./sync-web.sh; cd iOS_Projekt && xcodegen generate
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          O="$RUNNER_TEMP/out"; mkdir -p "$O"
+          xcrun simctl bootstatus "$ID" -b > /dev/null
+          xcodebuild build-for-testing -project BrettProX.xcodeproj -scheme Demo -destination "id=$ID" -derivedDataPath b > "$O/build.log" 2>&1 || { grep error: "$O/build.log"; exit 1; }
+          xcrun simctl install "$ID" b/Build/Products/Debug-iphonesimulator/BrettProX.app
+          xcrun simctl io "$ID" recordVideo --codec h264 "$O/demo.mov" & R=$!
+          X=0; TEST_RUNNER_SHOT_DIR="$O" xcodebuild test-without-building -project BrettProX.xcodeproj -scheme Demo -destination "id=$ID" -derivedDataPath b 2>&1 | tee "$O/test.log" | grep -E "error:|DEMO|Test Case|TEST" || X=1
+          kill -INT $R; wait $R || true
+          exit $X
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: demo, path: '${{ runner.temp }}/out' }
