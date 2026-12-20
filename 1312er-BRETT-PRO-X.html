@@ -745,11 +745,14 @@
       <div class="s3-card">
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <b style="color:var(--mint);">WEBMIDI (S3 MIDI-MODUS + 14-BIT FADER + LED)</b>
-          <button id="btnConnectMidi" class="on-mint">MIDI SCANNEN</button>
+          <span style="display:flex;gap:4px;">
+            <button id="btnBtMidi" class="on-sky" style="display:none">BLUETOOTH</button>
+            <button id="btnConnectMidi" class="on-mint">MIDI SCANNEN</button>
+          </span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
           <select id="midiInSelect" class="midi-select"><option value="all">Eingang: Alle MIDI-Geräte</option></select>
-          <select id="midiOutSelect" class="midi-select"><option value="none">LED-Ausgang: Aus</option></select>
+          <select id="midiOutSelect" class="midi-select"><option value="none">Ausgang: Aus</option></select>
         </div>
         <div id="midiInfo" style="color:var(--muted);font-size:9.5px;">
           S3 MIDI-Modus: Beim USB-Anstecken linke <b>FLX</b>-Taste gedrückt halten. Erkennt <b>14-Bit MSB+LSB Fader</b>, <b>63/65 &amp; 1/127 Encoder</b> und getrennte <b>Deck-Kanäle A/B/C/D</b> automatisch.
@@ -767,6 +770,7 @@
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:2px;">
           <button id="btnToggleRelPitch" class="on-sky">PITCH: ABSOLUT</button>
           <button id="btnEncMode" class="on-lav" title="Encoder-Modus für MIDI">ENCODER: AUTO</button>
+          <button id="btnOutMode" class="on-mint" title="Was an den Controller zurückgemeldet wird: nur LEDs oder auch Reglerstellungen (Motorfader, LED-Ringe)">OUT: NUR LED</button>
           <button id="btnResetOverrides">ALLE ZUWEISUNGEN LÖSCHEN</button>
         </div>
       </div>
@@ -833,9 +837,50 @@
   }
 
   // === AUDIO ENGINE ===
+  // iOS meldet nach Anruf, Wecker oder Siri 'interrupted' statt 'suspended'
+  function resumeAudio() {
+    if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {});
+  }
+  window.__audioResume = resumeAudio;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) resumeAudio(); });
+
+  // === SPEICHERN & DATEIEN (iOS-App: zusätzlich in der App gesichert, Dateien über das Teilen-Menü) ===
+  const iosApp = !navigator.hid && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.midi;
+  function storeGet(key) {
+    let v = null;
+    try { v = localStorage.getItem(key); } catch (_) {}
+    if (v === null && window.__nativeStore && key in window.__nativeStore) v = window.__nativeStore[key];
+    return v;
+  }
+  function storeSet(key, value) {
+    try { localStorage.setItem(key, value); } catch (_) {}
+    if (iosApp) iosApp.postMessage({ cmd: 'store', key, value });
+  }
+  async function saveFile(blob, name) {
+    if (!iosApp) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      return;
+    }
+    iosApp.postMessage({ cmd: 'fileBegin', name });
+    const STEP = 3 * 1024 * 1024; // in Stücken, damit lange Aufnahmen den Speicher nicht füllen
+    for (let i = 0; i < blob.size; i += STEP) {
+      const data = await new Promise((ok, bad) => {
+        const r = new FileReader();
+        r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1));
+        r.onerror = () => bad(r.error);
+        r.readAsDataURL(blob.slice(i, i + STEP));
+      });
+      iosApp.postMessage({ cmd: 'fileChunk', data });
+    }
+    iosApp.postMessage({ cmd: 'fileEnd' });
+  }
+
   function ensureAudio() {
     if (ctx) {
-      if (ctx.state === 'suspended') ctx.resume();
+      resumeAudio();
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -2330,10 +2375,10 @@
 
   let customMaps = {};
   try {
-    const raw = localStorage.getItem('brett1312_s3_v6_maps') || localStorage.getItem('brett1312_s3_v5_overrides');
+    const raw = storeGet('brett1312_s3_v6_maps') || storeGet('brett1312_s3_v5_overrides');
     if (raw) customMaps = JSON.parse(raw);
   } catch (_) {}
-  function saveOverrides() { try { localStorage.setItem('brett1312_s3_v6_maps', JSON.stringify(customMaps)); } catch (_) {} }
+  function saveOverrides() { ledSent = {}; storeSet('brett1312_s3_v6_maps', JSON.stringify(customMaps)); }
 
   let activeMapTab = 'browser';
   let learningSlot = null;
@@ -2343,6 +2388,13 @@
   let midiAccess = null;
   let selectedMidiInId = 'all';
   let selectedMidiOutId = 'none';
+  // Gewählte Geräte nach Name merken: nach Aus-/Einstecken und Neustart sind sie wieder aktiv
+  let midiPrefs = { in: null, out: null, enc: 'auto', outMode: 'led' };
+  try { Object.assign(midiPrefs, JSON.parse(storeGet('brett1312_midi_prefs') || '{}')); } catch (_) {}
+  if (['auto', '63_65', '127_1'].includes(midiPrefs.enc)) encMode = midiPrefs.enc;
+  function savePrefs() { storeSet('brett1312_midi_prefs', JSON.stringify(midiPrefs)); }
+  let ledSent = {};       // zuletzt an den Controller gemeldeter Wert je Slot
+  let ctrlTouched = {};   // wann der Regler zuletzt am Controller bewegt wurde
 
   let prevHidBtns = {}, prevHidEnc = {}, prevHidJog = { L: null, R: null };
   let prevRawR1 = null, prevRawR2 = null;
@@ -2368,14 +2420,81 @@
     el._ft = setTimeout(() => el.classList.remove('flash'), 160);
   }
 
-  function sendMidiLedFeedback(slotId, isOn) {
-    if (!midiAccess || selectedMidiOutId === 'none') return;
-    const m = customMaps[slotId];
-    if (!m || m.proto !== 'midi') return;
-    const out = midiAccess.outputs.get(selectedMidiOutId);
-    if (!out) return;
-    try { out.send([m.status, m.ctrl, isOn ? 127 : 0]); } catch (_) {}
+  function midiOutPort() {
+    return midiAccess && selectedMidiOutId !== 'none' ? midiAccess.outputs.get(selectedMidiOutId) : null;
   }
+
+  function sendMidiLedFeedback(slotId, isOn) {
+    const out = midiOutPort(), m = customMaps[slotId];
+    if (!out || !m || m.proto !== 'midi') return;
+    const v = isOn ? 127 : 0;
+    ledSent[slotId] = v;
+    try { out.send([m.status, m.ctrl, v]); } catch (_) {}
+  }
+
+  // Schaltzustand eines Tasten-Slots, undefined = Taste ohne Zustand
+  function slotIsOn(slot) {
+    const p = slot.split('_');
+    if (p[0] === 'layer') return p[1] === s3LeftDeck || p[1] === s3RightDeck;
+    const d = decks[p[1] === 'L' ? s3LeftDeck : p[1] === 'R' ? s3RightDeck : p[1]];
+    if (!d) return undefined;
+    switch (p[0]) {
+      case 'play': return !!d.playing;
+      case 'loop': return !!d.loop;
+      case 'rev': return !!d.reverse;
+      case 'flux': return !!d.flux;
+      case 'pfl': return !!d.pflCue;
+      case 'fxon': return !!d.fxOn;
+      case 'pad': return d.padMode === 'samples' ? undefined : d.hotcues[p[2] - 1] !== null;
+    }
+    return undefined;
+  }
+
+  // Reglerstellung 0..1 (Umkehrung von applyAnalogControl)
+  function slotLevel(slot) {
+    const p = slot.split('_');
+    if (slot === 'xfader') return (parseFloat(document.getElementById('crossfader').value) + 1) / 2;
+    if (slot === 'master') return parseFloat(document.getElementById('masterVol').value) / 1.2;
+    if (p[0] === 'vol') return decks[p[1]].vol;
+    if (p[0] === 'pitch') return (decks[p[1] === 'L' ? s3LeftDeck : p[1] === 'R' ? s3RightDeck : p[1]].rate - 0.84) / 0.32;
+    const k = knobValues[slot];
+    if (k === undefined) return undefined;
+    if (p[0] === 'gain') return (k - 0.2) / 1.6;
+    if (p[0] === 'mfx') return (k + 1) / 2;
+    if (p[0].startsWith('eq')) return (k + 26) / 38;
+    return k;
+  }
+
+  // Meldet jede Änderung an den Controller, auch wenn sie vom Bildschirm kommt
+  function syncMidiOut() {
+    const out = midiOutPort();
+    if (!out) return;
+    for (const slot in customMaps) {
+      const m = customMaps[slot], meta = SLOT_BY_ID[slot];
+      if (!m || !meta) continue;
+      if (meta.kind === 'button') {
+        if (m.proto !== 'midi') continue;
+        const on = slotIsOn(slot);
+        if (on !== undefined && ledSent[slot] !== (on ? 127 : 0)) sendMidiLedFeedback(slot, on);
+      } else if (meta.kind === 'analog' && midiPrefs.outMode === 'all') {
+        let v = slotLevel(slot);
+        if (v === undefined || !isFinite(v)) continue;
+        v = Math.max(0, Math.min(1, v));
+        if (m.inv) v = 1 - v;
+        const val = Math.round(v * (m.proto === 'midi' ? 127 : 16383));
+        if (ledSent[slot] === val) continue;
+        ledSent[slot] = val;
+        // Während am Controller gedreht wird, nichts zurückschicken (sonst kämpft ein Motorfader dagegen)
+        if (performance.now() - (ctrlTouched[slot] || -1e9) < 400) continue;
+        try {
+          if (m.proto === 'midi') out.send([m.status, m.ctrl, val]);
+          else if (m.proto === 'midi_pb') out.send([0xE0 | m.ch, val & 127, val >> 7]);
+          else if (m.proto === 'midi14') { out.send([0xB0 | m.ch, m.msb, val >> 7]); out.send([0xB0 | m.ch, m.lsb, val & 127]); }
+        } catch (_) {}
+      }
+    }
+  }
+  setInterval(syncMidiOut, 40);
 
   function clearDuplicateMapping(newMap, keepSlot) {
     Object.keys(customMaps).forEach(k => {
@@ -2426,6 +2545,7 @@
   function applyAnalogControl(ctrlId, norm01, invertFlag) {
     let v = Math.max(0, Math.min(1, norm01));
     if (invertFlag) v = 1 - v;
+    ctrlTouched[ctrlId] = performance.now();
     flashSlotCell(ctrlId);
 
     if (ctrlId === 'pitch_L' || ctrlId === 'pitch_R' || /^pitch_[ABCD]$/.test(ctrlId)) {
@@ -2808,6 +2928,7 @@
         // Handle Note-Off (0x80) releasing a Note-On (0x90) mapped button cleanly
         if (meta.kind === 'button' && sameChannel && ctrl === m.ctrl && (type === 0x80 || (status === m.status && val === 0))) {
           prevMidiBtnState[slotId] = false;
+          delete ledSent[slotId];
           return;
         }
         if (status === m.status && ctrl === m.ctrl) {
@@ -2836,14 +2957,16 @@
     if (!midiAccess) return;
     const inSel = document.getElementById('midiInSelect');
     const outSel = document.getElementById('midiOutSelect');
-    const prevIn = selectedMidiInId;
+    const byName = (m, name) => { const p = name && Array.from(m.values()).find(x => x.name === name); return p ? p.id : null; };
+    const prevIn = byName(midiAccess.inputs, midiPrefs.in) || selectedMidiInId;
     const prevOut = selectedMidiOutId;
+    ledSent = {};
 
     inSel.innerHTML = '<option value="all">Eingang: Alle MIDI-Geräte</option>';
     const inNames = [];
     for (const inp of midiAccess.inputs.values()) {
       inp.onmidimessage = onMidiMsg;
-      inNames.push(inp.name);
+      if (inp.id !== 'iapp') inNames.push(inp.name);
       const opt = document.createElement('option');
       opt.value = inp.id; opt.textContent = `IN: ${inp.name}`;
       inSel.appendChild(opt);
@@ -2851,13 +2974,15 @@
     inSel.value = Array.from(inSel.options).some(o => o.value === prevIn) ? prevIn : 'all';
     selectedMidiInId = inSel.value;
 
-    outSel.innerHTML = '<option value="none">LED-Ausgang: Aus</option>';
+    outSel.innerHTML = '<option value="none">Ausgang: Aus</option>';
     for (const out of midiAccess.outputs.values()) {
       const opt = document.createElement('option');
-      opt.value = out.id; opt.textContent = `LED OUT: ${out.name}`;
+      opt.value = out.id; opt.textContent = `OUT: ${out.name}`;
       outSel.appendChild(opt);
     }
-    if (prevOut === 'none' && midiAccess.outputs.size > 0) {
+    const wantOut = byName(midiAccess.outputs, midiPrefs.out);
+    if (wantOut) selectedMidiOutId = wantOut;
+    else if (prevOut === 'none' && midiPrefs.out === null && midiAccess.outputs.size > 0) {
       const firstS3 = Array.from(midiAccess.outputs.values()).find(o => /traktor|s3|kontrol/i.test(o.name));
       if (firstS3) selectedMidiOutId = firstS3.id;
     }
@@ -2873,6 +2998,11 @@
         topBtn.textContent = `MIDI: ${inNames[0].slice(0, 14)}`;
       }
     } else {
+      const topBtn = document.getElementById('btnS3Modal');
+      if (!activeHidDev && topBtn.textContent.startsWith('MIDI: ')) {
+        topBtn.classList.remove('on-mint'); topBtn.classList.add('on-peach');
+        topBtn.textContent = 'S3 1:1 HID/MIDI';
+      }
       info.textContent = 'WebMIDI bereit – kein MIDI-Gerät erkannt. (S3 MIDI-Modus: Beim USB-Anstecken linke FLX-Taste halten.)';
     }
   }
@@ -3000,14 +3130,39 @@
     pitchRelativeMode = !pitchRelativeMode;
     e.target.textContent = pitchRelativeMode ? 'PITCH: RELATIV' : 'PITCH: ABSOLUT';
   };
-  document.getElementById('btnEncMode').onclick = e => {
+  const showEncMode = () => {
+    document.getElementById('btnEncMode').textContent = { auto: 'ENCODER: AUTO', '63_65': 'ENCODER: 63/65 (NI)', '127_1': 'ENCODER: 127/1' }[encMode];
+  };
+  showEncMode();
+  document.getElementById('btnEncMode').onclick = () => {
     const order = ['auto', '63_65', '127_1'];
     encMode = order[(order.indexOf(encMode) + 1) % order.length];
-    const lbl = { auto: 'ENCODER: AUTO', '63_65': 'ENCODER: 63/65 (NI)', '127_1': 'ENCODER: 127/1' }[encMode];
-    e.target.textContent = lbl;
+    midiPrefs.enc = encMode; savePrefs(); showEncMode();
   };
-  document.getElementById('midiInSelect').onchange = e => { selectedMidiInId = e.target.value; };
-  document.getElementById('midiOutSelect').onchange = e => { selectedMidiOutId = e.target.value; };
+  const showOutMode = () => { document.getElementById('btnOutMode').textContent = midiPrefs.outMode === 'all' ? 'OUT: LED + REGLER' : 'OUT: NUR LED'; };
+  showOutMode();
+  document.getElementById('btnOutMode').onclick = () => {
+    midiPrefs.outMode = midiPrefs.outMode === 'all' ? 'led' : 'all';
+    ledSent = {}; savePrefs(); showOutMode();
+  };
+  if (iosApp) {
+    const bt = document.getElementById('btnBtMidi');
+    bt.style.display = '';
+    bt.onclick = () => iosApp.postMessage({ cmd: 'bluetooth' });
+    document.getElementById('btnConnectHid').style.display = 'none';
+    document.getElementById('hidInfo').textContent = 'Auf iPhone und iPad läuft der S3 im MIDI-Modus: beim USB-Anstecken die linke FLX-Taste gedrückt halten.';
+  }
+  document.getElementById('midiInSelect').onchange = e => {
+    selectedMidiInId = e.target.value;
+    const p = midiAccess && midiAccess.inputs.get(selectedMidiInId);
+    midiPrefs.in = p ? p.name : null; savePrefs();
+  };
+  document.getElementById('midiOutSelect').onchange = e => {
+    selectedMidiOutId = e.target.value;
+    const p = midiAccess && midiAccess.outputs.get(selectedMidiOutId);
+    midiPrefs.out = p ? p.name : ''; savePrefs(); // '' = bewusst aus
+    ledSent = {};
+  };
   document.querySelectorAll('.map-tab').forEach(btn => {
     btn.onclick = () => {
       activeMapTab = btn.dataset.tab;
@@ -3018,10 +3173,7 @@
   });
   document.getElementById('btnExportMaps').onclick = () => {
     const blob = new Blob([JSON.stringify(customMaps, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = '1312er_S3_MIDI_Mapping.json';
-    a.click();
+    saveFile(blob, '1312er_S3_MIDI_Mapping.json');
   };
   document.getElementById('btnImportMaps').onclick = () => document.getElementById('importMapFile').click();
   document.getElementById('importMapFile').onchange = async e => {
@@ -3094,10 +3246,8 @@
       recorder = new MediaRecorder(mediaDest.stream);
       recorder.ondataavailable = e => { if (e.data.size > 0) recChunks.push(e.data); };
       recorder.onstop = () => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob(recChunks, { type: 'audio/webm' }));
-        a.download = '1312er_S3_MIX_' + Date.now() + '.webm';
-        a.click();
+        const type = recorder.mimeType || 'audio/webm';
+        saveFile(new Blob(recChunks, { type }), '1312er_S3_MIX_' + Date.now() + (/mp4|aac/.test(type) ? '.m4a' : '.webm'));
       };
       recorder.start(); isRecording = true;
       btn.classList.add('on-red'); btn.textContent = 'STOP';
@@ -3127,6 +3277,13 @@
       }
     }).catch(() => {});
   }
+
+  // Zustand für die automatischen Tests (nur lesen)
+  window.__brettState = () => ({
+    audio: ctx ? ctx.state : 'aus', time: ctx ? ctx.currentTime : 0, rate: ctx ? ctx.sampleRate : 0,
+    baseLatency: ctx ? ctx.baseLatency : null, outputLatency: ctx ? ctx.outputLatency : null,
+    loaded: Object.fromEntries(DECK_IDS.map(d => [d, !!decks[d].buffer]))
+  });
 
   // === REAL-TIME ANIMATION LOOP ===
   const mainMeterCvs = document.getElementById('masterMeter');

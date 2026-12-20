@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 env:
-  VER: 7.0.1
+  VER: 7.0.2
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -43,6 +43,29 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: ipa, path: '1312er-BRETT-PRO-X-*-unsigned.ipa' }
 
+  ios-test:
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - name: App im Simulator mit virtuellem MIDI-Controller prüfen
+        run: |
+          set -o pipefail
+          sh ./sync-web.sh
+          cd iOS_Projekt && xcodegen generate
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('${{ matrix.device }}')][-1])")
+          mkdir -p "$RUNNER_TEMP/shots"
+          TEST_RUNNER_SHOT_DIR="$RUNNER_TEMP/shots" xcodebuild test -project BrettProX.xcodeproj -scheme BrettProX \
+            -destination "id=$ID" -derivedDataPath build-test 2>&1 | tee "$RUNNER_TEMP/shots/test-${{ matrix.device }}.log" | \
+            grep -E "error:|MESSWERT|JS-Fehler|Test Case|Executed|TEST (SUCCEEDED|FAILED)"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 'iostest-${{ matrix.device }}', path: '${{ runner.temp }}/shots' }
+
   windows:
     runs-on: windows-latest
     steps:
@@ -73,7 +96,7 @@ jobs:
 
   release:
     if: github.ref == 'refs/heads/brett-pro-x'
-    needs: [android, ios, windows]
+    needs: [android, ios, ios-test, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8.0.2

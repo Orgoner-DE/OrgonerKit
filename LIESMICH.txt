@@ -1,6 +1,14 @@
 ﻿1312er BRETT PRO X // NI TRAKTOR S3 + 14-BIT MIDI // v7.0 NEON GLOW
 ====================================================================
 
+NEU IN v7.0.2
+- MIDI OUT: LEDs am Controller folgen jetzt auch der Bedienung am Bildschirm.
+  "OUT: LED + REGLER" meldet zusaetzlich Reglerstellungen (Motorfader, LED-Ringe).
+- Gewaehlte MIDI-Geraete und Encoder-Modus bleiben nach Neustart und Wiedereinstecken aktiv.
+- iPhone/iPad: Bluetooth-MIDI direkt in der App koppeln (MIDI-Fenster -> BLUETOOTH),
+  MIDI von/zu anderen Apps, Mapping-Export und Aufnahmen ueber das Teilen-Menue,
+  Ton laeuft nach einem Anruf weiter.
+
 NEU IN v7.0.1
 - Handy und Tablet: Oberflaeche wird passend verkleinert, nichts wird mehr abgeschnitten.
 - Handy: Trackliste mit "TRACKS" / "DECKS" ein- und ausklappen. Die Taste 4D/2D zeigt
@@ -25,10 +33,10 @@ v6 (MIDI-Fixes, weiterhin enthalten)
   Auto-Connect + LED-Feedback + Mapping Export/Import (.json).
 
 INSTALLATION
-- Windows 10/11: 1312er-BRETT-PRO-X-7.0.1-Setup.exe starten (ohne Adminrechte)
+- Windows 10/11: 1312er-BRETT-PRO-X-7.0.2-Setup.exe starten (ohne Adminrechte)
   oder die portable ZIP entpacken und PORTABLE_START.vbs starten.
-- Android: 1312er-BRETT-PRO-X-7.0.1.apk installieren.
-- iPhone/iPad: 1312er-BRETT-PRO-X-7.0.1-unsigned.ipa mit AltStore oder Sideloadly installieren.
+- Android: 1312er-BRETT-PRO-X-7.0.2.apk installieren.
+- iPhone/iPad: 1312er-BRETT-PRO-X-7.0.2-unsigned.ipa mit AltStore oder Sideloadly installieren.
 
 PROJEKTAUFBAU
   1312er-BRETT-PRO-X.html   -> die eine Quelle fuer alle Plattformen

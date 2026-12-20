@@ -16,9 +16,18 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: 1312er BRETT PRO X
-        CFBundleShortVersionString: "7.0.1"
-        CFBundleVersion: "4"
+        CFBundleShortVersionString: "7.0.2"
+        CFBundleVersion: "5"
         UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
+        NSBluetoothAlwaysUsageDescription: Verbindet Bluetooth-MIDI-Controller.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         UIRequiresFullScreen: true
         UIStatusBarHidden: true
         UIBackgroundModes: [audio]
@@ -33,3 +42,16 @@ targets:
         CODE_SIGNING_ALLOWED: "NO"
         CODE_SIGNING_REQUIRED: "NO"
         CODE_SIGN_IDENTITY: ""
+    scheme:
+      testTargets: [BrettProXTests]
+  BrettProXTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: BrettProX
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
