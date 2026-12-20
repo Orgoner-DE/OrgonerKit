@@ -38,6 +38,10 @@ jobs:
           ls -la out
       - uses: actions/upload-artifact@v4
         with:
+          name: apk-test
+          path: out/HoerWaechter.apk
+      - uses: actions/upload-artifact@v4
+        with:
           name: HoerWaechter-1.3.${{ github.run_number }}
           path: out/HoerWaechter-1.3.${{ github.run_number }}.apk
       - uses: softprops/action-gh-release@v2
