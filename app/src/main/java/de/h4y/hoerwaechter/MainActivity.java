@@ -454,7 +454,7 @@ public class MainActivity extends Activity {
                 for (BtState.Dev d : ds) Sys.profile(this, d.addr, d.name, "allow", res -> toastLong(d.name + ": " + res.replace('\n', ' ')));
             });
         } else {
-            dim(c, "Holt der App Systemrechte ohne Root – über die kostenlose App Shizuku und „Kabelloses Debugging“. Danach kann der Hör-Wächter die Hörgeräte-Verbindung direkt schalten.");
+            dim(c, "Holt der App Systemrechte ohne Root und ohne Anmeldung – über die kostenlose App Shizuku und „Kabelloses Debugging“. Danach kann der Hör-Wächter die Hörgeräte-Verbindung direkt schalten.");
             if (!inst) {
                 fullButton(c, "SHIZUKU INSTALLIEREN (PLAY STORE)", Ui.CYAN, v -> {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + Sys.SHIZUKU_PKG))); }
@@ -485,10 +485,11 @@ public class MainActivity extends Activity {
                     + "3. Einstellungen › Weitere Einstellungen › Entwickleroptionen:\n"
                     + "   • USB-Debugging AN\n"
                     + "   • Kabelloses Debugging AN (WLAN muss verbunden sein)\n"
-                    + "   • Xiaomi: zusätzlich „USB-Debugging (Sicherheitseinstellungen)“ AN – braucht SIM-Karte und Mi-Konto\n\n"
+                    + "   • Kein Konto nötig: „USB-Debugging (Sicherheitseinstellungen)“ (verlangt Mi-Konto) wird NICHT gebraucht – auslassen.\n\n"
                     + "4. Shizuku öffnen › „Über kabelloses Debugging starten“ › Koppeln. Shizuku zeigt eine Benachrichtigung; in den Entwickleroptionen „Gerät über Kopplungscode koppeln“ öffnen und den Code in die Shizuku-Benachrichtigung eintippen. Danach in Shizuku „Starten“.\n\n"
                     + "5. Zurück im Hör-Wächter: „SYSTEMRECHTE ANFORDERN“ › in Shizuku „Zulassen“.\n\n"
                     + "6. Im Hör-Wächter „EINMALIG: AUTOMATIK EINRICHTEN“ tippen und die Überwachung einschalten.\n\n"
+                    + "Ohne Anmeldung: Weder der Hör-Wächter noch Shizuku brauchen ein Konto. Das Koppeln in Schritt 4 ist eine einmalige Verbindung innerhalb deines Handys, kein Login.\n\n"
                     + "Ab dann: Nach jedem Neustart schaltet der Hör-Wächter das Kabellose Debugging ein, Shizuku startet von selbst und der Hör-Wächter schaltet das Debugging nach dem Start wieder aus. Mit der normalen Shizuku-Version musst du nach einem Neustart nur einmal „Starten“ tippen.\n\n"
                     + "Sicherheit: Shizuku gibt nur Apps Rechte, die du ausdrücklich zulässt. Kabelloses Debugging nur in vertrauenswürdigen WLANs eingeschaltet lassen.", false));
         }
