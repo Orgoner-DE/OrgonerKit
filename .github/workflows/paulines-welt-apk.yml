@@ -1,0 +1,90 @@
+name: Build Paulines Welt APK
+on:
+  push:
+    branches: [paulines-welt-apk]
+  workflow_dispatch:
+  schedule:
+    - cron: '23 4 * * *'   # täglich: neue Web-Version? -> neue APK
+permissions:
+  contents: write
+concurrency:
+  group: paulines-welt-apk
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Web-Spiel holen (orgoner-de.github.io/paulines-welt)
+        uses: actions/checkout@v4
+        with:
+          repository: Orgoner-DE/Orgoner-DE.github.io
+          path: web
+          sparse-checkout: paulines-welt
+      - name: Version bestimmen / schon gebaut?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          VER=$(jq -r .version web/paulines-welt/version.json)
+          echo "WEB_VERSION=$VER" >> $GITHUB_ENV
+          if [ "${{ github.event_name }}" = "schedule" ] && gh release view "paulines-welt-v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "SKIP=1" >> $GITHUB_ENV; echo "Version $VER schon gebaut – nichts zu tun."
+          fi
+      - name: Spieldateien in die App
+        if: env.SKIP != '1'
+        run: |
+          set -e
+          mkdir -p app/src/main/assets
+          cp -r web/paulines-welt/. app/src/main/assets/
+          rm -f app/src/main/assets/README.md
+          ls -la app/src/main/assets app/src/main/assets/ki
+      - uses: actions/setup-java@v5
+        if: env.SKIP != '1'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        if: env.SKIP != '1'
+        with:
+          gradle-version: 8.7
+      - name: APK bauen
+        if: env.SKIP != '1'
+        run: gradle assembleRelease --no-daemon
+      - name: APK benennen + prüfen
+        if: env.SKIP != '1'
+        run: |
+          set -e
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/PaulinesWelt.apk
+          cp out/PaulinesWelt.apk "out/PaulinesWelt-$WEB_VERSION.apk"
+          ls -la out
+          unzip -l out/PaulinesWelt.apk | grep -E "assets/(index.html|version.json|ki/pose_landmark_lite.tflite)"
+          sha256sum out/*.apk | tee out/SHA256.txt
+      - name: Versions-Release
+        if: env.SKIP != '1'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: paulines-welt-v${{ env.WEB_VERSION }}
+          name: Paulines Welt ${{ env.WEB_VERSION }} (Android)
+          body: |
+            Paulines Welt – Teil 1: Tanzen und Lachen. Tanzspiel ab 8 mit Hund Marli, KI-Kamera und 10 Leveln.
+            Installieren: **PaulinesWelt.apk** aufs Tablet laden und öffnen (einmalig „Unbekannte Apps installieren“ erlauben).
+            Updates lassen sich einfach drüberinstallieren – Spielstand und eigene Lieder bleiben erhalten.
+            Web-Version: https://orgoner-de.github.io/paulines-welt/
+          files: |
+            out/PaulinesWelt.apk
+            out/PaulinesWelt-${{ env.WEB_VERSION }}.apk
+            out/SHA256.txt
+      - name: Fester Download-Link (immer neueste APK)
+        if: env.SKIP != '1'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: paulines-welt-latest
+          name: Paulines Welt – neueste Android-Version
+          body: |
+            Immer die neueste APK von Paulines Welt (aktuell ${{ env.WEB_VERSION }}).
+            Fester Link: https://github.com/Orgoner-DE/OrgonerKit/releases/download/paulines-welt-latest/PaulinesWelt.apk
+          files: |
+            out/PaulinesWelt.apk
+            out/SHA256.txt

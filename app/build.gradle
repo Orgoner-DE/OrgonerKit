@@ -1,0 +1,39 @@
+plugins {
+    id 'com.android.application'
+}
+
+def runNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+def webVer = System.getenv("WEB_VERSION") ?: "0.0.0"
+
+android {
+    namespace 'de.h4y.paulineswelt'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.h4y.paulineswelt'
+        minSdk 24
+        targetSdk 34
+        versionCode 1000 + runNo
+        versionName webVer + " (" + runNo + ")"
+    }
+
+    // Fester Schlüssel: Updates installieren über die alte Version, Spielstand & Lieder bleiben erhalten
+    signingConfigs {
+        pw {
+            storeFile file('paulines-welt.keystore')
+            storePassword 'pauline777'
+            keyAlias 'pauline'
+            keyPassword 'pauline777'
+        }
+    }
+    buildTypes {
+        debug   { signingConfig signingConfigs.pw }
+        release { signingConfig signingConfigs.pw; minifyEnabled false }
+    }
+    // KI-Modelle nicht komprimieren (schneller laden)
+    androidResources { noCompress += ['tflite', 'wasm', 'data', 'binarypb'] }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
