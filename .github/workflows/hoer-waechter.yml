@@ -52,3 +52,48 @@ jobs:
           files: |
             out/HoerWaechter.apk
             out/HoerWaechter-1.3.${{ github.run_number }}.apk
+
+  # Rauchtest: echte Android-Emulatoren, ohne Shizuku – Screenshots landen im Branch hoer-waechter-tests-apiNN
+  smoketest:
+    needs: apk
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 34]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk-test
+          path: out
+      - name: KVM freischalten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/smoke.sh ${{ matrix.api }} out/HoerWaechter.apk
+      - name: Ergebnisse veröffentlichen
+        if: always()
+        run: |
+          set -e
+          mkdir -p /tmp/res && cp -r shots/. /tmp/res/ || true
+          git config user.name "hoer-waechter-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan res
+          git rm -rq --cached . || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -r /tmp/res/. .
+          echo "Lauf ${{ github.run_number }}, API ${{ matrix.api }}" > README.md
+          git add -A
+          git commit -qm "Rauchtest API ${{ matrix.api }} Lauf ${{ github.run_number }}"
+          git push -f origin HEAD:refs/heads/hoer-waechter-tests-api${{ matrix.api }}
+      - name: Absturz?
+        run: test ! -f shots/FAILED
