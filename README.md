@@ -9,10 +9,11 @@ Android-App (ab Android 10), die die Bluetooth-Verbindung von Hörgeräten über
 - **Protokoll & Bericht:** Auswertung (24 h / 7 Tage), Einschätzung „Handy oder Hörgerät“, Bericht zum Teilen für den Hörakustiker
 - **Fix-Checkliste:** 9 Stufen mit Direktsprüngen in die passenden Einstellungen (Bluetooth, Hörgeräte-Menü, Bluetooth-Cache, Akku, HyperOS-Autostart)
 - **Eingreifen (ab 1.1):** Bluetooth neu starten – von Hand oder als Auto-Reparatur bei Abbruch (Wartezeit 10–60 s, nur bei einseitigem Ausfall, max. 3×/Stunde), Verbindung anstoßen (kurze LE-Verbindung), Kopplung entfernen und neu koppeln
+- **System-Modus (ab 1.2, über [Shizuku](https://github.com/RikkaApps/Shizuku)):** Systemrechte ohne Root über „Kabelloses Debugging“. Damit: ASHA-/LE-Audio-Profil direkt verbinden und trennen, Auto-Verbinden erzwingen (Connection-Policy), Bluetooth ohne Rückfrage neu starten, Bluetooth-Systemdiagnose (`dumpsys bluetooth_manager`). Die Auto-Reparatur verbindet dann zuerst direkt neu und startet erst danach Bluetooth neu.
 - **Update-Funktion:** prüft GitHub-Releases `hoer-waechter-N`, lädt und installiert die neue APK; Einstellungen und Protokoll bleiben erhalten
 
 ## Grenzen
-Ohne Systemrechte (`BLUETOOTH_PRIVILEGED`) kann keine App die ASHA-/LE-Audio-Profile direkt verbinden oder trennen.
+Ohne Systemrechte (`BLUETOOTH_PRIVILEGED`) kann keine App die ASHA-/LE-Audio-Profile direkt verbinden oder trennen – dafür gibt es den optionalen System-Modus über Shizuku.
 Der Hör-Wächter greift deshalb über Bluetooth-Neustart, Anstoßen und Kopplung ein. Bluetooth schalten darf eine normale App
 nur mit `targetSdk 32` – deshalb ist die App bewusst so gebaut. Hörgeräte-Funktionen (Lautstärke, Programme) steuert sie nicht.
 

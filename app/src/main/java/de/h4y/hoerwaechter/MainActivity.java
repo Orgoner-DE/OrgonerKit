@@ -100,6 +100,9 @@ public class MainActivity extends Activity {
         tab = getIntent().getIntExtra("tab", 0);
         askPermissions();
         BtState.get(this).connectProxies();
+        Sys.init(this);
+        Sys.setOnChange(() -> { if (visible && tab == 0) render(false); });
+        Sys.tryBind();
         if (Prefs.firstStart(this)) showIntro();
     }
 
@@ -220,6 +223,7 @@ public class MainActivity extends Activity {
         add(w);
 
         renderIntervene();
+        renderSystem();
 
         // Geräte
         List<BtState.Dev> devs = bt.snapshot();
@@ -316,16 +320,35 @@ public class MainActivity extends Activity {
     }
 
     private void deviceMenu(BtState.Dev d) {
-        String[] items = {
+        String[] base = {
                 "Verbindung anstoßen",
                 "Kopplung entfernen (Android vergisst das Gerät)",
                 "Neu koppeln (Hörgerät vorher neu starten)",
                 "Seite: Links",
                 "Seite: Rechts",
                 "Aus der Überwachung nehmen"};
+        String[] sys = {
+                "⚡ SYSTEM: Profil direkt verbinden",
+                "⚡ SYSTEM: Profil direkt trennen",
+                "⚡ SYSTEM: Auto-Verbinden erzwingen",
+                "⚡ SYSTEM: Profil-Status & Policy"};
+        boolean sr = Sys.ready();
+        String[] items = new String[base.length + (sr ? sys.length : 0)];
+        int k = 0;
+        if (sr) for (String x : sys) items[k++] = x;
+        for (String x : base) items[k++] = x;
+        final int off = sr ? sys.length : 0;
         new AlertDialog.Builder(this)
                 .setTitle(d.name)
-                .setItems(items, (dlg, which) -> {
+                .setItems(items, (dlg, which0) -> {
+                    if (which0 < off) {
+                        String[] act = {"connect", "disconnect", "allow", "state"};
+                        String a = act[which0];
+                        toastLong("System-Befehl läuft …");
+                        Sys.profile(this, d.addr, d.name, a, res -> showText("System: " + d.name, res, false));
+                        return;
+                    }
+                    int which = which0 - off;
                     switch (which) {
                         case 0:
                             Toast.makeText(this, "Stoße " + d.name + " an …", Toast.LENGTH_SHORT).show();
@@ -368,6 +391,118 @@ public class MainActivity extends Activity {
                     }
                 })
                 .show();
+    }
+
+    private void showText(String title, String text, boolean share) {
+        TextView tv = Ui.text(this, text, 12, Ui.TEXT, false);
+        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tv.setTextIsSelectable(true);
+        int p = Ui.dp(this, 16);
+        tv.setPadding(p, p, p, p);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(tv);
+        AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle(title).setView(sv).setPositiveButton("OK", null);
+        if (share) b.setNeutralButton("Teilen", (x, y) -> {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_SUBJECT, title);
+            i.putExtra(Intent.EXTRA_TEXT, text);
+            try { startActivity(Intent.createChooser(i, "Teilen")); } catch (Exception ignored) {}
+        });
+        b.show();
+    }
+
+    // ------------------------------------------------------------------ SYSTEM-MODUS (Shizuku)
+
+    private void renderSystem() {
+        boolean inst = Sys.installed(this), run = Sys.running(), gr = Sys.granted(), ready = Sys.ready();
+        LinearLayout c = Ui.card(this, ready ? Ui.OK : Ui.CYAN);
+        title(c, ready ? "⚡ SYSTEM-MODUS AKTIV" : "⚡ SYSTEM-MODUS (SHIZUKU)", ready ? Ui.OK : Ui.CYAN);
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        line(sb, "Shizuku installiert", inst ? "ja" : "nein", inst ? Ui.OK : Ui.WARN);
+        line(sb, "Shizuku läuft", run ? "ja" : "nein", run ? Ui.OK : Ui.WARN);
+        line(sb, "Berechtigung", gr ? "erteilt" : "fehlt", gr ? Ui.OK : Ui.WARN);
+        line(sb, "System-Dienst", ready ? Sys.info() : "nicht verbunden", ready ? Ui.OK : Ui.DIM);
+        TextView st = Ui.text(this, sb, 13, Ui.TEXT, false);
+        st.setPadding(0, Ui.dp(this, 6), 0, 0);
+        c.addView(st);
+        if (ready) {
+            dim(c, "Mit Systemrechten: Hörgeräte-Profile (ASHA/LE Audio) direkt verbinden und trennen, Auto-Verbinden erzwingen, Bluetooth ohne Rückfrage neu starten. Die Auto-Reparatur verbindet zuerst direkt neu und startet erst danach Bluetooth neu. Hörgerät lange drücken → ⚡-Befehle.");
+            fullButton(c, "SYSTEM-DIAGNOSE (BLUETOOTH-DUMP)", Ui.CYAN, v -> systemDump());
+            fullButton(c, "ALLE HÖRGERÄTE: AUTO-VERBINDEN ERZWINGEN", Ui.OK, v -> {
+                List<BtState.Dev> ds = BtState.get(this).snapshot();
+                if (ds.isEmpty()) { toastLong("Erst Hörgeräte zuordnen"); return; }
+                for (BtState.Dev d : ds) Sys.profile(this, d.addr, d.name, "allow", res -> toastLong(d.name + ": " + res.replace('\n', ' ')));
+            });
+        } else {
+            dim(c, "Holt der App Systemrechte ohne Root – über die kostenlose App Shizuku und „Kabelloses Debugging“. Danach kann der Hör-Wächter die Hörgeräte-Verbindung direkt schalten.");
+            if (!inst) {
+                fullButton(c, "SHIZUKU INSTALLIEREN (PLAY STORE)", Ui.CYAN, v -> {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + Sys.SHIZUKU_PKG))); }
+                    catch (Exception e) { Actions.web(this, "https://play.google.com/store/apps/details?id=" + Sys.SHIZUKU_PKG); }
+                });
+                fullButton(c, "SHIZUKU VON GITHUB", Ui.DIM, v -> Actions.web(this, "https://github.com/RikkaApps/Shizuku/releases"));
+            } else if (!run) {
+                fullButton(c, "SHIZUKU ÖFFNEN UND STARTEN", Ui.CYAN, v -> {
+                    Intent i = getPackageManager().getLaunchIntentForPackage(Sys.SHIZUKU_PKG);
+                    if (i != null) startActivity(i);
+                });
+            } else if (!gr) {
+                fullButton(c, "SYSTEMRECHTE ANFORDERN", Ui.OK, v -> {
+                    String m = Sys.request();
+                    if (!m.isEmpty()) toastLong(m);
+                });
+            } else {
+                fullButton(c, "SYSTEM-DIENST VERBINDEN", Ui.OK, v -> { Sys.tryBind(); toastLong("Verbinde …"); });
+            }
+            fullButton(c, "ANLEITUNG (XIAOMI/POCO)", Ui.MAGENTA, v -> showText("Systemrechte einrichten",
+                    "1. Shizuku installieren (Play Store oder GitHub).\n\n"
+                    + "2. Entwickleroptionen freischalten: Einstellungen › Über das Telefon › 7× auf „OS-Version“ tippen.\n\n"
+                    + "3. Einstellungen › Weitere Einstellungen › Entwickleroptionen:\n"
+                    + "   • USB-Debugging AN\n"
+                    + "   • Kabelloses Debugging AN (WLAN muss verbunden sein)\n"
+                    + "   • Xiaomi: zusätzlich „USB-Debugging (Sicherheitseinstellungen)“ AN – braucht SIM-Karte und Mi-Konto\n\n"
+                    + "4. Shizuku öffnen › „Über kabelloses Debugging starten“ › Koppeln. Shizuku zeigt eine Benachrichtigung; in den Entwickleroptionen „Gerät über Kopplungscode koppeln“ öffnen und den Code in die Shizuku-Benachrichtigung eintippen. Danach in Shizuku „Starten“.\n\n"
+                    + "5. Zurück im Hör-Wächter: „SYSTEMRECHTE ANFORDERN“ › in Shizuku „Zulassen“.\n\n"
+                    + "Wichtig: Nach jedem Handy-Neustart muss Shizuku wieder gestartet werden (Schritt 4, ohne erneutes Koppeln). Mit Root startet Shizuku automatisch.\n\n"
+                    + "Sicherheit: Shizuku gibt nur Apps Rechte, die du ausdrücklich zulässt. Kabelloses Debugging nur in vertrauenswürdigen WLANs eingeschaltet lassen.", false));
+        }
+        add(c);
+    }
+
+    private void systemDump() {
+        toastLong("Lese Bluetooth-Systemdaten …");
+        Sys.exec("dumpsys bluetooth_manager", 25, out -> {
+            StringBuilder f = new StringBuilder();
+            String[] keys = {"hearing", "asha", "leaudio", "le audio", "hap", "bonded", "connection", "profile", "state", "adapter", "a2dp"};
+            int n = 0;
+            for (String l : out.split("\n")) {
+                String lo = l.toLowerCase(Locale.ROOT);
+                for (String key : keys) if (lo.contains(key)) { f.append(l).append('\n'); n++; break; }
+                if (n > 600) break;
+            }
+            String head = "Gefiltert: " + n + " Zeilen mit Hörgeräte-/Verbindungsbezug (Teilen sendet den vollständigen Dump).\n\n";
+            showDump(head + f, out);
+        });
+    }
+
+    private void showDump(String shown, String full) {
+        TextView tv = Ui.text(this, shown, 11, Ui.TEXT, false);
+        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        tv.setTextIsSelectable(true);
+        int p = Ui.dp(this, 12);
+        tv.setPadding(p, p, p, p);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(tv);
+        new AlertDialog.Builder(this).setTitle("Bluetooth-Systemdiagnose").setView(sv)
+                .setPositiveButton("OK", null)
+                .setNeutralButton("Vollständig teilen", (x, y) -> {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(Intent.EXTRA_SUBJECT, "Bluetooth-Systemdiagnose");
+                    i.putExtra(Intent.EXTRA_TEXT, full.length() > 90_000 ? full.substring(0, 90_000) + "\n[gekürzt]" : full);
+                    try { startActivity(Intent.createChooser(i, "Teilen")); } catch (Exception ignored) {}
+                }).show();
     }
 
     private void toastLong(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
@@ -748,8 +883,8 @@ public class MainActivity extends Activity {
 
         LinearLayout k = Ui.card(this, Ui.DIM);
         title(k, "WAS DIE APP KANN – UND WAS NICHT", Ui.TEXT);
-        para(k, "✓ Status jedes Hörgeräts live anzeigen (Bluetooth, ASHA, LE Audio)\n✓ Abbrüche im Hintergrund erkennen, melden und mit Ausfallzeit protokollieren\n✓ Bericht für den Hörakustiker teilen\n✓ Direkt zu den richtigen Einstellungen springen (auch HyperOS-Autostart)\n✓ Eingreifen: Bluetooth neu starten (von Hand oder automatisch bei Abbruch), Verbindung anstoßen, Kopplung entfernen, neu koppeln");
-        para(k, "✗ ASHA-/LE-Audio-Profil nicht direkt schalten (nur über Bluetooth-Neustart)\n✗ Keine Hörgeräte-Steuerung (Lautstärke, Programme)\nDas verhindert Android bewusst: Dafür braucht eine App Systemrechte (BLUETOOTH_PRIVILEGED).");
+        para(k, "✓ Status jedes Hörgeräts live anzeigen (Bluetooth, ASHA, LE Audio)\n✓ Abbrüche im Hintergrund erkennen, melden und mit Ausfallzeit protokollieren\n✓ Bericht für den Hörakustiker teilen\n✓ Direkt zu den richtigen Einstellungen springen (auch HyperOS-Autostart)\n✓ Eingreifen: Bluetooth neu starten (von Hand oder automatisch bei Abbruch), Verbindung anstoßen, Kopplung entfernen, neu koppeln\n✓ System-Modus (Shizuku): ASHA/LE-Audio direkt verbinden/trennen, Auto-Verbinden erzwingen, System-Diagnose");
+        para(k, "✗ Ohne Shizuku: ASHA-/LE-Audio-Profil nicht direkt schalten (nur über Bluetooth-Neustart)\n✗ Keine Hörgeräte-Steuerung (Lautstärke, Programme) – die läuft über die verschlüsselten Hersteller-Protokolle der KIND-Apps.");
         dim(k, "Datenschutz: Keine Werbung, kein Tracking. Das Protokoll bleibt auf dem Handy. Internet wird nur für die Update-Suche genutzt.");
         add(k);
 

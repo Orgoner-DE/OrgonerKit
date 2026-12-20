@@ -43,6 +43,7 @@ public class WatchService extends Service {
     private boolean lastBt = true;
     private final Map<String, Runnable> healChecks = new HashMap<>();
     private final java.util.Set<String> healed = new java.util.HashSet<>();
+    private final java.util.Set<String> healedDirect = new java.util.HashSet<>();
 
     public static void start(Context c) {
         Intent i = new Intent(c, WatchService.class);
@@ -76,6 +77,8 @@ public class WatchService extends Service {
         super.onCreate();
         h = new Handler(Looper.getMainLooper());
         createChannels(this);
+        Sys.init(this);
+        Sys.tryBind();
         try {
             Notification n = runNotif("Wächter startet …");
             if (Build.VERSION.SDK_INT >= 29) {
@@ -222,6 +225,7 @@ public class WatchService extends Service {
                 Runnable hc = healChecks.remove(d.addr);
                 if (hc != null) h.removeCallbacks(hc);
                 healed.remove(d.addr);
+                healedDirect.remove(d.addr);
                 if (nm != null) nm.cancel(alarmId(d.addr));
             }
         }
@@ -261,6 +265,17 @@ public class WatchService extends Service {
             EventLog.add(this, EventLog.HEAL, addr, me.name, "Auto-Reparatur pausiert: Limit 3 Neustarts pro Stunde erreicht", 0);
             return;
         }
+        // Stufe 1 (System-Modus): Profil direkt neu verbinden, 15 s warten
+        if (Sys.ready() && !healedDirect.contains(addr)) {
+            healedDirect.add(addr);
+            final String nm0 = me.name;
+            Sys.profile(this, addr, nm0, "connect", null);
+            Runnable again = () -> tryHeal(addr, who);
+            healChecks.put(addr, again);
+            h.postDelayed(again, 15_000);
+            return;
+        }
+        // Stufe 2: Bluetooth-Neustart
         healed.add(addr);
         Prefs.noteHeal(this);
         Healer.restartBluetooth(this, "automatisch – " + who + " seit " + Prefs.healDelaySec(this) + " s getrennt", (ok, msg) -> {

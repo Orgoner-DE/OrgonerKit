@@ -60,6 +60,20 @@ public final class Healer {
             try {
                 EventLog.add(c, EventLog.HEAL, "", "", "Bluetooth-Neustart: " + reason, 0);
                 long t0 = System.currentTimeMillis();
+                if (Sys.ready()) {
+                    // System-Modus: Neustart mit Shell-Rechten, ohne HyperOS-Rückfrage
+                    String out = Sys.execSync(Sys.restartCommand(), 30);
+                    boolean okSys = out != null && waitState(ad, BluetoothAdapter.STATE_ON, 12_000);
+                    if (okSys) {
+                        long dur = System.currentTimeMillis() - t0;
+                        EventLog.add(c, EventLog.HEAL, "", "", "Bluetooth neu gestartet (System-Modus)", dur);
+                        BtState.get(c).connectProxies();
+                        post(done, true, "Bluetooth mit Systemrechten neu gestartet. Die Hörgeräte verbinden sich jetzt neu.");
+                        return;
+                    }
+                    EventLog.add(c, EventLog.HEAL, "", "", "System-Neustart ohne Erfolg – normaler Weg: " + (out == null ? "keine Antwort" : out.trim()), 0);
+                    if (!ad.isEnabled()) { ad.enable(); waitState(ad, BluetoothAdapter.STATE_ON, 8000); }
+                }
                 if (ad.isEnabled()) {
                     boolean off = ad.disable();
                     if (!off) {
