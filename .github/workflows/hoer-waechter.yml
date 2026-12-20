@@ -1,0 +1,51 @@
+name: Build Hoer-Waechter
+on:
+  push:
+    branches: [hoer-waechter]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: APK bauen
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon 2>&1 | tee build.log
+      - name: Fehler als Annotation melden
+        if: failure()
+        run: |
+          grep -E "error:|e: |FAILURE|What went wrong" -A2 build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+      - name: APK packen
+        run: |
+          set -e
+          N=${{ github.run_number }}
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/HoerWaechter-1.0.$N.apk
+          cp app/build/outputs/apk/release/app-release.apk out/HoerWaechter.apk
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HoerWaechter-1.0.${{ github.run_number }}
+          path: out/HoerWaechter-1.0.${{ github.run_number }}.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: hoer-waechter-${{ github.run_number }}
+          name: Hör-Wächter 1.0.${{ github.run_number }}
+          body: |
+            2H4Y // HÖR-WÄCHTER – Bluetooth-Monitor für Hörgeräte (KINDconnect, KINDiLink, KINDwings u. a.).
+            Download: **HoerWaechter.apk** (immer gleicher Name) oder die versionierte APK.
+            Zeigt den Verbindungsstatus live, protokolliert Abbrüche mit Ausfallzeit, führt durch die Fix-Checkliste.
+            Liest nur Status-Informationen – steuert die Hörgeräte nicht und erzwingt keine Verbindung.
+          files: |
+            out/HoerWaechter.apk
+            out/HoerWaechter-1.0.${{ github.run_number }}.apk

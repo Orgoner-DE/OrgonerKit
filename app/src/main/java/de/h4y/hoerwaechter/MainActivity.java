@@ -1,0 +1,699 @@
+package de.h4y.hoerwaechter;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.bluetooth.BluetoothDevice;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.CheckBox;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+
+    private static final String[] TABS = {"STATUS", "PROTOKOLL", "FIX", "INFO"};
+    private int tab = 0;
+    private final TextView[] tabViews = new TextView[TABS.length];
+    private ScrollView scroll;
+    private LinearLayout body;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private boolean visible;
+    private boolean updateChecked;
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (!visible) return;
+            if (tab == 0 || tab == 1) render(false);
+            h.postDelayed(this, 2500);
+        }
+    };
+
+    // ------------------------------------------------------------------ Lebenszyklus
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(Ui.BG);
+        getWindow().setNavigationBarColor(Ui.BG);
+        WatchService.createChannels(this);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.BG);
+
+        // Kopf
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 16);
+        head.setPadding(p, Ui.dp(this, 14), p, Ui.dp(this, 6));
+        head.addView(Ui.mono(this, "2H4Y // HÖR-WÄCHTER", 20, Ui.CYAN));
+        TextView sub = Ui.mono(this, "Bluetooth-Monitor für Hörgeräte · Mittelthüringen 777", 10, Ui.MAGENTA);
+        head.addView(sub);
+        root.addView(head);
+
+        // Reiter
+        LinearLayout tabs = new LinearLayout(this);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabs.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 6));
+        for (int i = 0; i < TABS.length; i++) {
+            final int idx = i;
+            TextView t = Ui.mono(this, TABS[i], 12, Ui.DIM);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            lp.setMargins(Ui.dp(this, 3), 0, Ui.dp(this, 3), 0);
+            t.setLayoutParams(lp);
+            t.setOnClickListener(v -> { tab = idx; render(true); });
+            tabViews[i] = t;
+            tabs.addView(t);
+        }
+        root.addView(tabs);
+
+        scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(p, Ui.dp(this, 6), p, Ui.dp(this, 24));
+        scroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        setContentView(root);
+        tab = getIntent().getIntExtra("tab", 0);
+        askPermissions();
+        BtState.get(this).connectProxies();
+        if (Prefs.firstStart(this)) showIntro();
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i.hasExtra("tab")) { tab = i.getIntExtra("tab", tab); render(true); }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        visible = true;
+        BtState.get(this).connectProxies();
+        render(true);
+        h.removeCallbacks(tick);
+        h.postDelayed(tick, 1200);
+        if (!updateChecked && Prefs.autoUpdate(this)) { updateChecked = true; checkUpdate(false); }
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        visible = false;
+        h.removeCallbacks(tick);
+    }
+
+    private void askPermissions() {
+        List<String> need = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.BLUETOOTH_CONNECT);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 1);
+    }
+
+    @Override public void onRequestPermissionsResult(int rc, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(rc, perms, res);
+        BtState.get(this).connectProxies();
+        h.postDelayed(() -> render(true), 800);
+    }
+
+    // ------------------------------------------------------------------ Darstellung
+
+    private void render(boolean resetScroll) {
+        for (int i = 0; i < tabViews.length; i++) {
+            boolean on = i == tab;
+            tabViews[i].setTextColor(on ? Ui.BG : Ui.CYAN);
+            tabViews[i].setBackground(Ui.frame(this, on ? Ui.CYAN : 0x1200F0FF, Ui.CYAN, 4));
+        }
+        int y = scroll.getScrollY();
+        body.removeAllViews();
+        switch (tab) {
+            case 0: renderStatus(); break;
+            case 1: renderLog(); break;
+            case 2: renderFix(); break;
+            default: renderInfo(); break;
+        }
+        if (resetScroll) scroll.scrollTo(0, 0);
+        else scroll.post(() -> scroll.scrollTo(0, y));
+    }
+
+    private void add(View v) { body.addView(v); }
+
+    private TextView title(LinearLayout card, String s, int color) {
+        TextView t = Ui.mono(this, s, 13, color);
+        card.addView(t);
+        return t;
+    }
+
+    private void para(LinearLayout card, CharSequence s) {
+        TextView t = Ui.text(this, s, 14, Ui.TEXT, false);
+        t.setPadding(0, Ui.dp(this, 6), 0, 0);
+        card.addView(t);
+    }
+
+    private void dim(LinearLayout card, CharSequence s) {
+        TextView t = Ui.text(this, s, 12, Ui.DIM, false);
+        t.setPadding(0, Ui.dp(this, 4), 0, 0);
+        card.addView(t);
+    }
+
+    private TextView fullButton(LinearLayout parent, String label, int color, View.OnClickListener on) {
+        TextView b = Ui.button(this, label, color, on);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, Ui.dp(this, 8), 0, 0);
+        b.setLayoutParams(lp);
+        parent.addView(b);
+        return b;
+    }
+
+    // ------------------------------------------------------------------ STATUS
+
+    private void renderStatus() {
+        BtState bt = BtState.get(this);
+
+        if (!bt.hasConnectPerm()) {
+            LinearLayout c = Ui.card(this, Ui.WARN);
+            title(c, "BERECHTIGUNG FEHLT", Ui.WARN);
+            para(c, "Ohne die Berechtigung „Geräte in der Nähe“ kann der Hör-Wächter den Bluetooth-Status nicht lesen.");
+            fullButton(c, "BERECHTIGUNG ERTEILEN", Ui.WARN, v -> askPermissions());
+            fullButton(c, "APP-EINSTELLUNGEN ÖFFNEN", Ui.DIM, v -> Actions.appInfo(this, getPackageName()));
+            add(c);
+        }
+
+        // Wächter
+        boolean on = WatchService.running;
+        LinearLayout w = Ui.card(this, on ? Ui.OK : Ui.MAGENTA);
+        title(w, on ? "▶ WÄCHTER AKTIV" : "■ WÄCHTER AUS", on ? Ui.OK : Ui.MAGENTA);
+        if (on) {
+            dim(w, "Läuft seit " + EventLog.fmtTime(WatchService.startedAt) + ". Jeder Abbruch wird mit Uhrzeit und Ausfallzeit protokolliert.");
+        } else {
+            dim(w, "Im Hintergrund überwachen: meldet Abbrüche sofort und schreibt ein Protokoll für den Hörakustiker.");
+        }
+        fullButton(w, on ? "ÜBERWACHUNG STOPPEN" : "ÜBERWACHUNG STARTEN", on ? Ui.MAGENTA : Ui.OK, v -> toggleMonitor());
+        if (!bt.btOn()) {
+            TextView t = Ui.mono(this, "⚠ BLUETOOTH IST AUS", 12, Ui.BAD);
+            t.setPadding(0, Ui.dp(this, 10), 0, 0);
+            w.addView(t);
+        }
+        add(w);
+
+        // Geräte
+        List<BtState.Dev> devs = bt.snapshot();
+        LinearLayout c = Ui.card(this, Ui.CYAN);
+        int con = 0;
+        for (BtState.Dev d : devs) if (d.connected()) con++;
+        title(c, "HÖRGERÄTE  " + (devs.isEmpty() ? "" : con + "/" + devs.size() + " VERBUNDEN"), Ui.CYAN);
+        if (devs.isEmpty()) {
+            para(c, "Noch kein Hörgerät zugeordnet. Hörgeräte, die über ASHA oder LE Audio verbunden sind, erkennt die App automatisch. Sonst unten „Gerät zuordnen“ antippen und die Hörgeräte aus der Liste der gekoppelten Geräte wählen.");
+        }
+        for (BtState.Dev d : devs) c.addView(deviceRow(d));
+        if (devs.size() >= 2 && con == 1) {
+            TextView t = Ui.mono(this, "⚠ NUR EINE SEITE VERBUNDEN", 12, Ui.WARN);
+            t.setPadding(0, Ui.dp(this, 10), 0, 0);
+            c.addView(t);
+            dim(c, "Typisches Fehlerbild – im Reiter FIX Stufe 4 bis 7 durchgehen, Seiten einzeln neu koppeln.");
+        }
+        fullButton(c, "GERÄT ZUORDNEN", Ui.CYAN, v -> pickDevices());
+        dim(c, "Antippen: Seite (L/R) wechseln · Lange drücken: aus der Überwachung nehmen");
+        add(c);
+
+        // Plattform
+        int pf = Prefs.platform(this);
+        LinearLayout pc = Ui.card(this, Ui.MAGENTA);
+        title(pc, "STEUER-APP: " + Actions.P_NAME[pf].toUpperCase(Locale.GERMANY), Ui.MAGENTA);
+        dim(pc, Actions.P_MAKER[pf]);
+        para(pc, Actions.P_HINT[pf]);
+        LinearLayout r = Ui.row(this);
+        r.addView(Ui.button(this, "ÄNDERN", Ui.MAGENTA, v -> pickPlatform()));
+        r.addView(Ui.button(this, "APP ÖFFNEN", Ui.CYAN, v -> Actions.launch(this, Prefs.platform(this))));
+        pc.addView(r);
+        add(pc);
+
+        // Diagnose
+        LinearLayout dc = Ui.card(this, Ui.DIM);
+        title(dc, "DIAGNOSE HANDY", Ui.TEXT);
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        line(sb, "Gerät", Build.MANUFACTURER + " " + Build.MODEL, Ui.TEXT);
+        String os = "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")";
+        String hyper = sysProp("ro.mi.os.version.name");
+        if (hyper.isEmpty()) hyper = sysProp("ro.miui.ui.version.name");
+        if (!hyper.isEmpty()) os += " · HyperOS/MIUI " + hyper;
+        line(sb, "System", os, Ui.TEXT);
+        line(sb, "Bluetooth", bt.hasAdapter() ? (bt.btOn() ? "an" : "AUS") : "nicht vorhanden", bt.btOn() ? Ui.OK : Ui.BAD);
+        Boolean asha = bt.ashaAvailable();
+        line(sb, "ASHA (Hörgeräte-Streaming)", asha == null ? "wird geprüft …" : asha ? "unterstützt" : "nicht verfügbar", asha == null ? Ui.DIM : asha ? Ui.OK : Ui.WARN);
+        String le = bt.leAudioSupport();
+        line(sb, "LE Audio", le, le.startsWith("ja") ? Ui.OK : Ui.DIM);
+        boolean free = Actions.selfBatteryFree(this);
+        line(sb, "Akku-Optimierung Hör-Wächter", free ? "aus (gut)" : "AN – Wächter kann beendet werden", free ? Ui.OK : Ui.WARN);
+        TextView dt = Ui.text(this, sb, 13, Ui.TEXT, false);
+        dt.setPadding(0, Ui.dp(this, 6), 0, 0);
+        dc.addView(dt);
+        if (!free) fullButton(dc, "AKKU-OPTIMIERUNG FÜR HÖR-WÄCHTER AUS", Ui.WARN, v -> Actions.requestSelfBatteryFree(this));
+        dim(dc, "Diese App liest nur Status-Informationen. Verbindungen erzwingen oder Hörgeräte steuern kann eine normale App unter Android nicht (dafür bräuchte sie Systemrechte).");
+        add(dc);
+    }
+
+    private void line(SpannableStringBuilder sb, String k, String v, int color) {
+        sb.append(k).append(": ");
+        int s = sb.length();
+        sb.append(v);
+        sb.setSpan(new ForegroundColorSpan(color), s, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.append("\n");
+    }
+
+    private View deviceRow(BtState.Dev d) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 10);
+        r.setPadding(p, p, p, p);
+        int col = d.connected() ? Ui.OK : Ui.BAD;
+        r.setBackground(Ui.frame(this, (col & 0x00FFFFFF) | 0x14000000, (col & 0x00FFFFFF) | 0x99000000, 6));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, Ui.dp(this, 10), 0, 0);
+        r.setLayoutParams(lp);
+
+        String sideTag = "L".equals(d.side) ? "[L] " : "R".equals(d.side) ? "[R] " : "[?] ";
+        r.addView(Ui.mono(this, sideTag + d.name, 14, col));
+        r.addView(Ui.text(this, (d.connected() ? "VERBUNDEN" : "GETRENNT") + " · " + BtState.sideName(d.side) + " · …" + tail(d.addr), 12, Ui.DIM, false));
+        LinearLayout chips = Ui.row(this);
+        chips.addView(Ui.chip(this, "Bluetooth", d.acl));
+        chips.addView(Ui.chip(this, "ASHA", d.asha));
+        chips.addView(Ui.chip(this, "LE Audio", d.le));
+        r.addView(chips);
+
+        r.setOnClickListener(v -> {
+            String next = "L".equals(d.side) ? "R" : "R".equals(d.side) ? "" : "L";
+            Prefs.setSide(this, d.addr, next);
+            render(false);
+        });
+        r.setOnLongClickListener(v -> {
+            new AlertDialog.Builder(this)
+                    .setTitle("Nicht mehr überwachen?")
+                    .setMessage(d.name + " wird aus der Überwachung genommen. Das Protokoll bleibt erhalten.")
+                    .setPositiveButton("Entfernen", (dd, ww) -> { Prefs.removeWatched(this, d.addr); render(false); })
+                    .setNegativeButton("Abbrechen", null)
+                    .show();
+            return true;
+        });
+        return r;
+    }
+
+    private static String tail(String addr) {
+        return addr != null && addr.length() > 5 ? addr.substring(addr.length() - 5) : String.valueOf(addr);
+    }
+
+    private void pickDevices() {
+        BtState bt = BtState.get(this);
+        if (!bt.hasConnectPerm()) { askPermissions(); return; }
+        List<BluetoothDevice> list = new ArrayList<>(bt.bonded());
+        if (list.isEmpty()) {
+            Toast.makeText(this, "Keine gekoppelten Bluetooth-Geräte gefunden. Hörgeräte zuerst über die Hörgeräte-App koppeln.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        // Hörgeräte-ähnliche Namen nach oben
+        Collections.sort(list, (a, b) -> {
+            boolean ha = BtState.looksLikeHearingAid(bt.name(a)), hb = BtState.looksLikeHearingAid(bt.name(b));
+            return ha == hb ? bt.name(a).compareToIgnoreCase(bt.name(b)) : (ha ? -1 : 1);
+        });
+        String[] names = new String[list.size()];
+        boolean[] checked = new boolean[list.size()];
+        for (int i = 0; i < list.size(); i++) {
+            BluetoothDevice d = list.get(i);
+            String n = bt.name(d);
+            names[i] = (BtState.looksLikeHearingAid(n) ? "◆ " : "") + n + "  (…" + tail(d.getAddress()) + ")";
+            checked[i] = Prefs.isWatched(this, d.getAddress());
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Welche Geräte sind die Hörgeräte?")
+                .setMultiChoiceItems(names, checked, (dlg, which, isChecked) -> checked[which] = isChecked)
+                .setPositiveButton("Übernehmen", (dlg, w) -> {
+                    for (int i = 0; i < list.size(); i++) {
+                        String a = list.get(i).getAddress();
+                        boolean was = Prefs.isWatched(this, a);
+                        if (checked[i] && !was) Prefs.addWatched(this, a, false);
+                        else if (!checked[i] && was) Prefs.removeWatched(this, a);
+                    }
+                    render(false);
+                })
+                .setNegativeButton("Abbrechen", null)
+                .show();
+    }
+
+    private void pickPlatform() {
+        new AlertDialog.Builder(this)
+                .setTitle("Welche App steuert die Hörgeräte?")
+                .setSingleChoiceItems(Actions.P_NAME, Prefs.platform(this), (dlg, which) -> {
+                    Prefs.setPlatform(this, which);
+                    dlg.dismiss();
+                    render(false);
+                })
+                .setNegativeButton("Abbrechen", null)
+                .show();
+    }
+
+    private void toggleMonitor() {
+        if (WatchService.running) {
+            Prefs.setMonitorOn(this, false);
+            WatchService.stop(this);
+            h.postDelayed(() -> render(false), 500);
+            return;
+        }
+        if (!BtState.get(this).hasConnectPerm()) {
+            askPermissions();
+            Toast.makeText(this, "Erst die Bluetooth-Berechtigung erteilen", Toast.LENGTH_LONG).show();
+            return;
+        }
+        Prefs.setMonitorOn(this, true);
+        WatchService.start(this);
+        if (!Actions.selfBatteryFree(this)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Damit HyperOS den Wächter nicht beendet")
+                    .setMessage("Bitte die Akku-Optimierung für den Hör-Wächter ausschalten. Auf Xiaomi/Poco zusätzlich Autostart erlauben.")
+                    .setPositiveButton("Akku-Optimierung aus", (d, w) -> Actions.requestSelfBatteryFree(this))
+                    .setNeutralButton("Autostart", (d, w) -> Actions.autostart(this))
+                    .setNegativeButton("Später", null)
+                    .show();
+        }
+        h.postDelayed(() -> render(false), 800);
+    }
+
+    // ------------------------------------------------------------------ PROTOKOLL
+
+    private void renderLog() {
+        List<EventLog.Ev> evs = EventLog.all(this);
+        EventLog.Stats s = EventLog.stats(evs);
+
+        LinearLayout sc = Ui.card(this, Ui.CYAN);
+        title(sc, "AUSWERTUNG", Ui.CYAN);
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        line(sb, "Abbrüche letzte 24 h", String.valueOf(s.drops24h), s.drops24h > 0 ? Ui.WARN : Ui.OK);
+        line(sb, "Abbrüche letzte 7 Tage", String.valueOf(s.drops7d), s.drops7d > 0 ? Ui.WARN : Ui.OK);
+        line(sb, "Abbrüche gesamt", String.valueOf(s.dropsAll), Ui.TEXT);
+        line(sb, "Ø Ausfallzeit", EventLog.fmtDur(s.avgDown), Ui.TEXT);
+        line(sb, "Längster Ausfall", EventLog.fmtDur(s.maxDown), Ui.TEXT);
+        TextView st = Ui.text(this, sb, 13, Ui.TEXT, false);
+        st.setPadding(0, Ui.dp(this, 6), 0, 0);
+        sc.addView(st);
+        String verdict = verdict(evs);
+        if (!verdict.isEmpty()) para(sc, verdict);
+        LinearLayout r = Ui.row(this);
+        r.addView(Ui.button(this, "BERICHT TEILEN", Ui.CYAN, v -> shareReport()));
+        r.addView(Ui.button(this, "LEEREN", Ui.MAGENTA, v -> confirmClear()));
+        sc.addView(r);
+        add(sc);
+
+        LinearLayout lc = Ui.card(this, Ui.DIM);
+        boolean raw = Prefs.showRaw(this);
+        CheckBox cb = new CheckBox(this);
+        cb.setText("Alle Einzelmeldungen anzeigen (ACL/ASHA/LE)");
+        cb.setTextColor(Ui.DIM);
+        cb.setChecked(raw);
+        cb.setOnCheckedChangeListener((b, v) -> { Prefs.setShowRaw(this, v); render(false); });
+        lc.addView(cb);
+        int shown = 0;
+        for (int i = evs.size() - 1; i >= 0 && shown < 300; i--) {
+            EventLog.Ev e = evs.get(i);
+            if (!raw && EventLog.RAW.equals(e.type)) continue;
+            lc.addView(eventRow(e));
+            shown++;
+        }
+        if (shown == 0) dim(lc, "Noch keine Einträge. Überwachung im Reiter STATUS starten.");
+        add(lc);
+    }
+
+    private View eventRow(EventLog.Ev e) {
+        int col;
+        switch (e.type) {
+            case EventLog.DROP: col = Ui.BAD; break;
+            case EventLog.BACK: col = Ui.OK; break;
+            case EventLog.BT_OFF: case EventLog.BT_ON: col = Ui.WARN; break;
+            case EventLog.RAW: col = Ui.DIM; break;
+            default: col = Ui.CYAN;
+        }
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        TextView a = Ui.mono(this, EventLog.fmtTime(e.t) + "  " + EventLog.label(e.type), 11, col);
+        r.addView(a);
+        String txt = e.detail;
+        if (EventLog.BACK.equals(e.type) && e.dur > 0) txt += " · Ausfall " + EventLog.fmtDur(e.dur);
+        r.addView(Ui.text(this, txt, 13, EventLog.RAW.equals(e.type) ? Ui.DIM : Ui.TEXT, false));
+        View line = new View(this);
+        line.setBackgroundColor(0x228A8AA3);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.addView(r);
+        wrap.addView(line, new LinearLayout.LayoutParams(-1, Ui.dp(this, 1)));
+        return wrap;
+    }
+
+    /** Grobe Einschätzung: eine Seite vs. beide, gehäuft vs. selten. */
+    private String verdict(List<EventLog.Ev> evs) {
+        long now = System.currentTimeMillis();
+        java.util.Map<String, Integer> per = new java.util.HashMap<>();
+        java.util.Map<String, String> nm = new java.util.HashMap<>();
+        for (EventLog.Ev e : evs) {
+            if (!EventLog.DROP.equals(e.type) || now - e.t > 7L * 24 * 3600_000) continue;
+            Integer n = per.get(e.addr);
+            per.put(e.addr, n == null ? 1 : n + 1);
+            nm.put(e.addr, e.name);
+        }
+        if (per.isEmpty()) return "";
+        if (per.size() == 1) {
+            String a = per.keySet().iterator().next();
+            if (per.get(a) >= 3)
+                return "Auffällig: Die Abbrüche betreffen nur „" + nm.get(a) + "“. Tritt das auch an einem zweiten Handy auf, spricht das für das Hörgerät (Firmware, Akku, Bluetooth-Modul) → zum KIND-Hörakustiker.";
+        }
+        int total = 0;
+        for (int n : per.values()) total += n;
+        if (total >= 5)
+            return "Häufige Abbrüche auf mehreren Geräten: eher Handy-Seite (App-Daten, Akku-Optimierung, HyperOS). Reiter FIX Stufe 3 bis 7 durchgehen.";
+        return "";
+    }
+
+    private void confirmClear() {
+        new AlertDialog.Builder(this)
+                .setTitle("Protokoll leeren?")
+                .setMessage("Alle Einträge werden gelöscht. Tipp: vorher „Bericht teilen“ für den Hörakustiker.")
+                .setPositiveButton("Leeren", (d, w) -> { EventLog.clear(this); render(true); })
+                .setNegativeButton("Abbrechen", null)
+                .show();
+    }
+
+    private void shareReport() {
+        List<EventLog.Ev> evs = EventLog.all(this);
+        EventLog.Stats s = EventLog.stats(evs);
+        StringBuilder b = new StringBuilder();
+        b.append("HÖR-WÄCHTER – Verbindungsbericht\n");
+        b.append("Erstellt: ").append(EventLog.fmtTime(System.currentTimeMillis())).append("\n\n");
+        b.append("Handy: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
+                .append(", Android ").append(Build.VERSION.RELEASE);
+        String hyper = sysProp("ro.mi.os.version.name");
+        if (!hyper.isEmpty()) b.append(", HyperOS ").append(hyper);
+        b.append("\nSteuer-App: ").append(Actions.P_NAME[Prefs.platform(this)]).append("\n");
+        b.append("ASHA: ").append(String.valueOf(BtState.get(this).ashaAvailable())).append(" · LE Audio: ").append(BtState.get(this).leAudioSupport()).append("\n\n");
+        b.append("Hörgeräte:\n");
+        for (BtState.Dev d : BtState.get(this).snapshot())
+            b.append(" - ").append(d.name).append(" (").append(BtState.sideName(d.side)).append(") jetzt ")
+                    .append(d.connected() ? "verbunden" : "getrennt").append("\n");
+        b.append("\nAbbrüche 24 h / 7 Tage / gesamt: ").append(s.drops24h).append(" / ").append(s.drops7d).append(" / ").append(s.dropsAll);
+        b.append("\nØ Ausfallzeit: ").append(EventLog.fmtDur(s.avgDown)).append(" · längster: ").append(EventLog.fmtDur(s.maxDown)).append("\n\n");
+        b.append("Ereignisse (neueste zuerst):\n");
+        int n = 0;
+        for (int i = evs.size() - 1; i >= 0 && n < 400; i--) {
+            EventLog.Ev e = evs.get(i);
+            if (EventLog.RAW.equals(e.type) && !Prefs.showRaw(this)) continue;
+            b.append(EventLog.fmtTime(e.t)).append("  ").append(EventLog.label(e.type)).append("  ").append(e.detail);
+            if (e.dur > 0) b.append(" (Ausfall ").append(EventLog.fmtDur(e.dur)).append(")");
+            b.append("\n");
+            n++;
+        }
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_SUBJECT, "Hörgeräte-Verbindungsbericht");
+        i.putExtra(Intent.EXTRA_TEXT, b.toString());
+        try { startActivity(Intent.createChooser(i, "Bericht teilen")); } catch (Exception ignored) {}
+    }
+
+    // ------------------------------------------------------------------ FIX (Checkliste)
+
+    private static final String[][] STEPS = {
+            {"1", "SCHNELL (2 MIN.)", "Hörgeräte-App ganz schließen → Hintergrund-Apps schließen → Bluetooth aus und an → Hörgeräte neu starten (Batteriefach auf/zu oder kurz ins Ladegerät) → Handy neu starten. Nach dem Neustart sind die Hörgeräte ca. 3 Minuten im Kopplungsmodus."},
+            {"2", "UPDATES", "HyperOS, die Hörgeräte-App und die Hörgeräte-Firmware aktualisieren. Die Firmware spielt meist der Hörakustiker auf."},
+            {"3", "BERECHTIGUNGEN & AKKU", "In der App-Info der Hörgeräte-App „Geräte in der Nähe“/Bluetooth und Standort erlauben. Akku-Optimierung auf „Keine Einschränkungen“. Auf Xiaomi/Poco zusätzlich Autostart einschalten."},
+            {"4", "ALLES ENTKOPPELN", "In den Bluetooth-Einstellungen JEDEN Hörgeräte-Eintrag entfernen – pro Seite kann es mehrere geben. In der Hörgeräte-App „Hörgeräte vergessen/entkoppeln“."},
+            {"5", "BLUETOOTH-CACHE LEEREN", "App-Info der Bluetooth-System-App: Beenden erzwingen → Speicher → Cache leeren."},
+            {"6", "APP ZURÜCKSETZEN", "App-Daten der Hörgeräte-App löschen oder die App neu installieren – nur aus Google Play. Half bei HyperOS-Problemen nach App-Updates."},
+            {"7", "NEU KOPPELN", "Handy neu starten → Hörgeräte neu starten → über die Hörgeräte-App koppeln (nicht über das normale Bluetooth-Menü) → Kopplungsanfrage für JEDE Seite bestätigen, auch in den Benachrichtigungen nachsehen."},
+            {"8", "AUFRÄUMEN", "Hörgeräte nur mit einem Handy koppeln. Unnötige Bluetooth-Kopplungen löschen (Starkey: weniger als 10). Handy nicht in der Gesäßtasche tragen."},
+            {"9", "GEGENPROBE & AKUSTIKER", "Hörgeräte an einem zweiten Handy testen. Klappt es dort, liegt es am Handy. Versagen sie überall oder immer auf derselben Seite → KIND-Hörakustiker. Das Protokoll aus dem Hör-Wächter mitnehmen."}
+    };
+
+    private void renderFix() {
+        int pf = Prefs.platform(this);
+        LinearLayout head = Ui.card(this, Ui.MAGENTA);
+        title(head, "FIX-CHECKLISTE", Ui.MAGENTA);
+        dim(head, "Von schnell zu gründlich. Erst zur nächsten Stufe, wenn die vorige nicht geholfen hat. Steuer-App: " + Actions.P_NAME[pf]);
+        if (pf == 2) para(head, "⚠ KINDwings: unter Android gibt es grundsätzlich kein Audio-Streaming – das ist kein Fehler.");
+        fullButton(head, "HAKEN ZURÜCKSETZEN", Ui.DIM, v -> { Prefs.resetChecklist(this); render(false); });
+        add(head);
+
+        for (String[] s : STEPS) {
+            String key = s[0];
+            boolean done = Prefs.checked(this, key);
+            LinearLayout c = Ui.card(this, done ? Ui.OK : Ui.CYAN);
+            CheckBox cb = new CheckBox(this);
+            cb.setText("STUFE " + s[0] + " – " + s[1]);
+            cb.setTextColor(done ? Ui.OK : Ui.CYAN);
+            cb.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+            cb.setChecked(done);
+            cb.setOnCheckedChangeListener((b, v) -> { Prefs.setChecked(this, key, v); render(false); });
+            c.addView(cb);
+            para(c, s[2]);
+            addStepActions(c, key, pf);
+            add(c);
+        }
+    }
+
+    private void addStepActions(LinearLayout c, String key, int pf) {
+        switch (key) {
+            case "1":
+                fullButton(c, "BLUETOOTH-EINSTELLUNGEN", Ui.CYAN, v -> Actions.bluetooth(this));
+                break;
+            case "2":
+                fullButton(c, "SYSTEM-UPDATE", Ui.CYAN, v -> Actions.systemUpdate(this));
+                fullButton(c, "HÖRGERÄTE-APP IM PLAY STORE", Ui.CYAN, v -> Actions.store(this, pf));
+                break;
+            case "3":
+                fullButton(c, "APP-INFO HÖRGERÄTE-APP", Ui.CYAN, v -> Actions.appInfo(this, Actions.P_PKG[pf]));
+                fullButton(c, "AKKU-OPTIMIERUNG", Ui.CYAN, v -> Actions.batteryList(this));
+                fullButton(c, "AUTOSTART (XIAOMI/POCO)", Ui.CYAN, v -> Actions.autostart(this));
+                break;
+            case "4":
+                fullButton(c, "BLUETOOTH-EINSTELLUNGEN", Ui.CYAN, v -> Actions.bluetooth(this));
+                fullButton(c, "MENÜ „HÖRGERÄTE“", Ui.CYAN, v -> Actions.hearingDevices(this));
+                break;
+            case "5":
+                fullButton(c, "BLUETOOTH-SYSTEM-APP", Ui.CYAN, v -> Actions.bluetoothSystemApp(this));
+                break;
+            case "6":
+                fullButton(c, "APP-INFO HÖRGERÄTE-APP", Ui.CYAN, v -> Actions.appInfo(this, Actions.P_PKG[pf]));
+                fullButton(c, "NEU INSTALLIEREN (PLAY STORE)", Ui.CYAN, v -> Actions.store(this, pf));
+                break;
+            case "7":
+                fullButton(c, "HÖRGERÄTE-APP ÖFFNEN", Ui.CYAN, v -> Actions.launch(this, pf));
+                fullButton(c, "MENÜ „HÖRGERÄTE“", Ui.CYAN, v -> Actions.hearingDevices(this));
+                if (pf == 3) fullButton(c, "MYPHONAK JUNIOR (PLAY STORE)", Ui.MAGENTA, v -> Actions.store(this, 3));
+                break;
+            case "8":
+                fullButton(c, "BLUETOOTH-EINSTELLUNGEN", Ui.CYAN, v -> Actions.bluetooth(this));
+                break;
+            case "9":
+                fullButton(c, "BERICHT TEILEN", Ui.CYAN, v -> shareReport());
+                fullButton(c, "KIND-HOTLINE 0800 6 999 333", Ui.MAGENTA, v -> Actions.dialKind(this));
+                dim(c, "Hotline-Nummer stammt aus einer KIND-Anleitung von 2020/21 – für 2026 nicht nachgeprüft.");
+                break;
+            default:
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------------ INFO / UPDATE
+
+    private void renderInfo() {
+        LinearLayout u = Ui.card(this, Ui.CYAN);
+        title(u, "VERSION & UPDATE", Ui.CYAN);
+        para(u, "Hör-Wächter " + BuildConfig.VERSION_NAME + " (Code " + BuildConfig.VERSION_CODE + ")");
+        fullButton(u, "JETZT NACH UPDATES SUCHEN", Ui.CYAN, v -> checkUpdate(true));
+        CheckBox au = new CheckBox(this);
+        au.setText("Beim Start automatisch nach Updates suchen");
+        au.setTextColor(Ui.TEXT);
+        au.setChecked(Prefs.autoUpdate(this));
+        au.setOnCheckedChangeListener((b, v) -> Prefs.setAutoUpdate(this, v));
+        u.addView(au);
+        dim(u, "Updates kommen aus GitHub (Orgoner-DE/OrgonerKit, Releases „hoer-waechter-…“). Einstellungen und Protokoll bleiben beim Update erhalten.");
+        fullButton(u, "RELEASE-SEITE ÖFFNEN", Ui.DIM, v -> Actions.web(this, "https://github.com/" + Updater.REPO + "/releases"));
+        add(u);
+
+        LinearLayout a = Ui.card(this, Ui.MAGENTA);
+        title(a, "ALARM", Ui.MAGENTA);
+        CheckBox al = new CheckBox(this);
+        al.setText("Benachrichtigung bei Verbindungsabbruch");
+        al.setTextColor(Ui.TEXT);
+        al.setChecked(Prefs.alarmOn(this));
+        al.setOnCheckedChangeListener((b, v) -> Prefs.setAlarmOn(this, v));
+        a.addView(al);
+        add(a);
+
+        LinearLayout k = Ui.card(this, Ui.DIM);
+        title(k, "WAS DIE APP KANN – UND WAS NICHT", Ui.TEXT);
+        para(k, "✓ Status jedes Hörgeräts live anzeigen (Bluetooth, ASHA, LE Audio)\n✓ Abbrüche im Hintergrund erkennen, melden und mit Ausfallzeit protokollieren\n✓ Bericht für den Hörakustiker teilen\n✓ Direkt zu den richtigen Einstellungen springen (auch HyperOS-Autostart)");
+        para(k, "✗ Keine Verbindung erzwingen oder trennen\n✗ Nicht automatisch neu koppeln\n✗ Keine Hörgeräte-Steuerung (Lautstärke, Programme)\nDas verhindert Android bewusst: Dafür braucht eine App Systemrechte (BLUETOOTH_PRIVILEGED).");
+        dim(k, "Datenschutz: Keine Werbung, kein Tracking. Das Protokoll bleibt auf dem Handy. Internet wird nur für die Update-Suche genutzt.");
+        add(k);
+
+        LinearLayout x = Ui.card(this, Ui.DIM);
+        title(x, "2HARD4YOU // MITTELTHÜRINGEN 777", Ui.MAGENTA);
+        dim(x, "Kein offizielles Produkt von KIND, Oticon, Starkey, audifon oder Phonak.");
+        add(x);
+    }
+
+    private void checkUpdate(boolean manual) {
+        if (manual) Toast.makeText(this, "Suche nach Updates …", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                Updater.Info inf = Updater.fetchLatest();
+                runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    if (inf != null && inf.code > BuildConfig.VERSION_CODE) Updater.offer(this, inf);
+                    else if (manual) Toast.makeText(this, "Du hast die neueste Version (" + BuildConfig.VERSION_NAME + ").", Toast.LENGTH_LONG).show();
+                });
+            } catch (Exception e) {
+                if (manual) runOnUiThread(() -> Toast.makeText(this, "Update-Suche fehlgeschlagen: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }).start();
+    }
+
+    private void showIntro() {
+        Prefs.setSeenIntro(this);
+        new AlertDialog.Builder(this)
+                .setTitle("Willkommen beim Hör-Wächter")
+                .setMessage("1. Bluetooth-Berechtigung erteilen.\n2. Steuer-App wählen (KINDconnect, KINDiLink, KINDwings …).\n3. Hörgeräte zuordnen – verbundene ASHA-/LE-Audio-Hörgeräte werden automatisch erkannt.\n4. Überwachung starten.\n\nBei Problemen: Reiter FIX.")
+                .setPositiveButton("Los", (d, w) -> pickPlatform())
+                .show();
+    }
+
+    // ------------------------------------------------------------------ Hilfen
+
+    private static String sysProp(String key) {
+        try {
+            Class<?> c = Class.forName("android.os.SystemProperties");
+            Method m = c.getMethod("get", String.class, String.class);
+            Object r = m.invoke(null, key, "");
+            return r == null ? "" : r.toString();
+        } catch (Throwable t) { return ""; }
+    }
+}

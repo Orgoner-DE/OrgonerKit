@@ -1,0 +1,292 @@
+package de.h4y.hoerwaechter;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothHearingAid;
+import android.bluetooth.BluetoothProfile;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Hintergrund-Wächter: reagiert auf Bluetooth-Meldungen, protokolliert Abbrüche mit Ausfallzeit
+ * und meldet sie per Benachrichtigung. Sendet nichts an die Hörgeräte.
+ */
+public class WatchService extends Service {
+    public static volatile boolean running;
+    public static volatile long startedAt;
+
+    static final String CH_RUN = "hw_run";
+    static final String CH_ALARM = "hw_alarm";
+    static final int NOTIF_ID = 7;
+    static final String LE_ACTION = "android.bluetooth.action.LE_AUDIO_CONNECTION_STATE_CHANGED";
+    static final long POLL_MS = 30_000;
+
+    private Handler h;
+    private final Map<String, Boolean> last = new HashMap<>();
+    private final Map<String, Long> downSince = new HashMap<>();
+    private boolean lastBt = true;
+
+    public static void start(Context c) {
+        Intent i = new Intent(c, WatchService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+        } catch (Exception e) {
+            EventLog.info(c, "Wächter konnte nicht starten: " + e.getClass().getSimpleName());
+        }
+    }
+
+    public static void stop(Context c) {
+        c.stopService(new Intent(c, WatchService.class));
+    }
+
+    private final Runnable eval = this::evaluate;
+    private final Runnable poll = new Runnable() {
+        @Override public void run() {
+            BtState.get(WatchService.this).connectProxies();
+            evaluate();
+            h.postDelayed(this, POLL_MS);
+        }
+    };
+
+    private final BroadcastReceiver rx = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            try { handle(i); } catch (Exception ignored) {}
+        }
+    };
+
+    @Override public void onCreate() {
+        super.onCreate();
+        h = new Handler(Looper.getMainLooper());
+        createChannels(this);
+        try {
+            Notification n = runNotif("Wächter startet …");
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+            } else {
+                startForeground(NOTIF_ID, n);
+            }
+        } catch (Exception e) {
+            EventLog.info(this, "Hintergrund-Wächter nicht erlaubt: " + e.getClass().getSimpleName()
+                    + " – Bluetooth-Berechtigung (Geräte in der Nähe) erteilen.");
+            stopSelf();
+            return;
+        }
+        running = true;
+        startedAt = System.currentTimeMillis();
+
+        IntentFilter f = new IntentFilter();
+        f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
+        f.addAction(BluetoothDevice.ACTION_ACL_CONNECTED);
+        f.addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED);
+        f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+        f.addAction(BluetoothHearingAid.ACTION_CONNECTION_STATE_CHANGED);
+        f.addAction(LE_ACTION);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(rx, f, Context.RECEIVER_EXPORTED);
+        else registerReceiver(rx, f);
+
+        BtState bt = BtState.get(this);
+        bt.connectProxies();
+        lastBt = bt.btOn();
+        // Startzustand nach kurzer Wartezeit (Profil-Proxys brauchen einen Moment)
+        h.postDelayed(() -> {
+            List<BtState.Dev> s = BtState.get(this).snapshot();
+            int con = 0;
+            for (BtState.Dev d : s) { last.put(d.addr, d.connected()); if (d.connected()) con++; }
+            EventLog.info(this, "Überwachung gestartet – " + con + "/" + s.size() + " verbunden");
+            updateRunNotif(s);
+            h.postDelayed(poll, POLL_MS);
+        }, 2500);
+    }
+
+    @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        return START_STICKY;
+    }
+
+    @Override public void onDestroy() {
+        if (running) {
+            running = false;
+            try { unregisterReceiver(rx); } catch (Exception ignored) {}
+            EventLog.info(this, "Überwachung beendet");
+        }
+        if (h != null) h.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    @Override public IBinder onBind(Intent intent) { return null; }
+
+    private void handle(Intent i) {
+        String a = i.getAction();
+        if (a == null) return;
+        BtState bt = BtState.get(this);
+        if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(a)) {
+            int st = i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1);
+            if (st == BluetoothAdapter.STATE_OFF) {
+                EventLog.add(this, EventLog.BT_OFF, "", "", "Bluetooth am Handy ausgeschaltet", 0);
+            } else if (st == BluetoothAdapter.STATE_ON) {
+                EventLog.add(this, EventLog.BT_ON, "", "", "Bluetooth am Handy eingeschaltet", 0);
+                bt.connectProxies();
+            }
+            schedule();
+            return;
+        }
+        BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+        if (d == null) return;
+        String addr = d.getAddress();
+        boolean watched = Prefs.isWatched(this, addr);
+        String what;
+        if (BluetoothDevice.ACTION_ACL_CONNECTED.equals(a)) {
+            bt.setAcl(addr, true);
+            what = "Grundverbindung (ACL) aufgebaut";
+        } else if (BluetoothDevice.ACTION_ACL_DISCONNECTED.equals(a)) {
+            bt.setAcl(addr, false);
+            what = "Grundverbindung (ACL) getrennt";
+        } else if (BluetoothDevice.ACTION_BOND_STATE_CHANGED.equals(a)) {
+            int b = i.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1);
+            what = b == BluetoothDevice.BOND_BONDED ? "gekoppelt" : b == BluetoothDevice.BOND_NONE ? "Kopplung entfernt" : "Kopplung läuft";
+        } else {
+            boolean isLe = LE_ACTION.equals(a);
+            int st = i.getIntExtra(BluetoothProfile.EXTRA_STATE, -1);
+            String prof = isLe ? "LE Audio" : "ASHA-Streaming";
+            if (!watched && st == BluetoothProfile.STATE_CONNECTED) {
+                // Hörgeräte-Profil verbunden → ist ein Hörgerät, automatisch aufnehmen
+                if (Prefs.addWatched(this, addr, true)) {
+                    EventLog.info(this, "Hörgerät automatisch erkannt: " + bt.name(d));
+                    watched = true;
+                }
+            }
+            what = prof + ": " + stateName(st);
+        }
+        if (watched) EventLog.add(this, EventLog.RAW, addr, bt.name(d), what, 0);
+        if (watched) schedule();
+    }
+
+    private static String stateName(int st) {
+        switch (st) {
+            case BluetoothProfile.STATE_CONNECTED: return "verbunden";
+            case BluetoothProfile.STATE_CONNECTING: return "verbindet …";
+            case BluetoothProfile.STATE_DISCONNECTING: return "trennt …";
+            case BluetoothProfile.STATE_DISCONNECTED: return "getrennt";
+            default: return "Status " + st;
+        }
+    }
+
+    private void schedule() {
+        h.removeCallbacks(eval);
+        h.postDelayed(eval, 1500);
+    }
+
+    private void evaluate() {
+        if (!running) return;
+        BtState bt = BtState.get(this);
+        boolean btOn = bt.btOn();
+        List<BtState.Dev> s = bt.snapshot();
+        long now = System.currentTimeMillis();
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        for (BtState.Dev d : s) {
+            boolean c = d.connected();
+            Boolean prev = last.get(d.addr);
+            last.put(d.addr, c);
+            if (prev == null || prev == c) continue;
+            String who = d.name + (d.side.isEmpty() ? "" : " (" + BtState.sideName(d.side) + ")");
+            if (!c) {
+                downSince.put(d.addr, now);
+                if (btOn) {
+                    EventLog.add(this, EventLog.DROP, d.addr, d.name, who + " getrennt", 0);
+                    if (Prefs.alarmOn(this)) alarm(nm, d, who);
+                } else {
+                    EventLog.add(this, EventLog.RAW, d.addr, d.name, who + " getrennt (Bluetooth aus)", 0);
+                }
+            } else {
+                Long t = downSince.remove(d.addr);
+                long dur = t == null ? 0 : now - t;
+                EventLog.add(this, EventLog.BACK, d.addr, d.name, who + " wieder verbunden", dur);
+                if (nm != null) nm.cancel(alarmId(d.addr));
+            }
+        }
+        lastBt = btOn;
+        updateRunNotif(s);
+    }
+
+    private static int alarmId(String addr) { return 100 + (addr.hashCode() & 0xff); }
+
+    private void alarm(NotificationManager nm, BtState.Dev d, String who) {
+        if (nm == null) return;
+        Notification.Builder b = new Notification.Builder(this, CH_ALARM)
+                .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+                .setContentTitle("Hörgerät getrennt")
+                .setContentText(who + " – seit " + EventLog.fmtTime(System.currentTimeMillis()).substring(7))
+                .setStyle(new Notification.BigTextStyle().bigText(who + " hat die Verbindung verloren, obwohl Bluetooth an ist. "
+                        + "Der Abbruch ist im Protokoll vermerkt. Tipp: Checkliste im Hör-Wächter öffnen."))
+                .setContentIntent(openApp(1))
+                .setAutoCancel(true);
+        try { nm.notify(alarmId(d.addr), b.build()); } catch (Exception ignored) {}
+    }
+
+    private PendingIntent openApp(int tab) {
+        Intent i = new Intent(this, MainActivity.class);
+        i.putExtra("tab", tab);
+        i.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(this, tab, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    private Notification runNotif(String text) {
+        return new Notification.Builder(this, CH_RUN)
+                .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+                .setContentTitle("Hör-Wächter aktiv")
+                .setContentText(text)
+                .setOngoing(true)
+                .setContentIntent(openApp(0))
+                .build();
+    }
+
+    private void updateRunNotif(List<BtState.Dev> s) {
+        StringBuilder sb = new StringBuilder();
+        int con = 0;
+        for (BtState.Dev d : s) {
+            if (d.connected()) con++;
+            if (sb.length() > 0) sb.append("  ");
+            String tag = "L".equals(d.side) ? "L" : "R".equals(d.side) ? "R" : shortName(d.name);
+            sb.append(tag).append(d.connected() ? " ✓" : " ✗");
+        }
+        String text;
+        if (s.isEmpty()) text = "Noch kein Hörgerät zugeordnet";
+        else if (!BtState.get(this).btOn()) text = "Bluetooth ist aus";
+        else text = con + "/" + s.size() + " verbunden   " + sb;
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        try { if (nm != null) nm.notify(NOTIF_ID, runNotif(text)); } catch (Exception ignored) {}
+    }
+
+    private static String shortName(String n) {
+        if (n == null) return "?";
+        return n.length() > 8 ? n.substring(0, 8) : n;
+    }
+
+    static void createChannels(Context c) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        if (nm == null) return;
+        NotificationChannel run = new NotificationChannel(CH_RUN, "Wächter läuft", NotificationManager.IMPORTANCE_LOW);
+        run.setDescription("Dauerhafte Anzeige, solange die Überwachung läuft");
+        run.setShowBadge(false);
+        NotificationChannel al = new NotificationChannel(CH_ALARM, "Verbindungsabbruch", NotificationManager.IMPORTANCE_HIGH);
+        al.setDescription("Meldung, wenn ein Hörgerät die Verbindung verliert");
+        al.enableVibration(true);
+        nm.createNotificationChannel(run);
+        nm.createNotificationChannel(al);
+    }
+}
