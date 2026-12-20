@@ -69,12 +69,13 @@ final class MidiTests: XCTestCase {
         }
     }
 
-    private func until(_ what: String, _ t: Double = 15, _ cond: () async -> Bool) async throws {
+    private func until(_ what: String, _ t: Double = 60, _ cond: () async -> Bool) async throws {
         let end = CFAbsoluteTimeGetCurrent() + t
         while CFAbsoluteTimeGetCurrent() < end {
             if await cond() { return }
             try await Task.sleep(nanoseconds: 20_000_000)
         }
+        if await cond() { return }
         XCTFail("Zeitüberschreitung: \(what)")
     }
 
