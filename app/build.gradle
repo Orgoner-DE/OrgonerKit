@@ -11,9 +11,10 @@ android {
     defaultConfig {
         applicationId 'de.h4y.hoerwaechter'
         minSdk 29
-        targetSdk 34
+        // targetSdk 32: nur so darf eine normale App Bluetooth aus-/einschalten (ab 33 gesperrt)
+        targetSdk 32
         versionCode 100 + runNo
-        versionName "1.0." + runNo
+        versionName "1.1." + runNo
     }
 
     // Fester Schlüssel: Updates installieren über die alte Version, Einstellungen & Protokoll bleiben erhalten

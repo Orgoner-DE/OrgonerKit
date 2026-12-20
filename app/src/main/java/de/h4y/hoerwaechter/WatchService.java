@@ -41,6 +41,8 @@ public class WatchService extends Service {
     private final Map<String, Boolean> last = new HashMap<>();
     private final Map<String, Long> downSince = new HashMap<>();
     private boolean lastBt = true;
+    private final Map<String, Runnable> healChecks = new HashMap<>();
+    private final java.util.Set<String> healed = new java.util.HashSet<>();
 
     public static void start(Context c) {
         Intent i = new Intent(c, WatchService.class);
@@ -209,6 +211,7 @@ public class WatchService extends Service {
                 if (btOn) {
                     EventLog.add(this, EventLog.DROP, d.addr, d.name, who + " getrennt", 0);
                     if (Prefs.alarmOn(this)) alarm(nm, d, who);
+                    if (Prefs.autoHeal(this)) scheduleHeal(d.addr, who);
                 } else {
                     EventLog.add(this, EventLog.RAW, d.addr, d.name, who + " getrennt (Bluetooth aus)", 0);
                 }
@@ -216,11 +219,64 @@ public class WatchService extends Service {
                 Long t = downSince.remove(d.addr);
                 long dur = t == null ? 0 : now - t;
                 EventLog.add(this, EventLog.BACK, d.addr, d.name, who + " wieder verbunden", dur);
+                Runnable hc = healChecks.remove(d.addr);
+                if (hc != null) h.removeCallbacks(hc);
+                healed.remove(d.addr);
                 if (nm != null) nm.cancel(alarmId(d.addr));
             }
         }
         lastBt = btOn;
         updateRunNotif(s);
+    }
+
+    // ---- Auto-Reparatur: Status überschreiben durch Bluetooth-Neustart ----
+
+    private void scheduleHeal(String addr, String who) {
+        Runnable old = healChecks.remove(addr);
+        if (old != null) h.removeCallbacks(old);
+        Runnable r = () -> tryHeal(addr, who);
+        healChecks.put(addr, r);
+        h.postDelayed(r, Prefs.healDelaySec(this) * 1000L);
+    }
+
+    private void tryHeal(String addr, String who) {
+        healChecks.remove(addr);
+        if (!running) return;
+        BtState bt = BtState.get(this);
+        if (!bt.btOn() || Healer.busy()) return;
+        List<BtState.Dev> s = bt.snapshot();
+        BtState.Dev me = null;
+        int others = 0, othersConnected = 0;
+        for (BtState.Dev d : s) {
+            if (d.addr.equals(addr)) me = d;
+            else { others++; if (d.connected()) othersConnected++; }
+        }
+        if (me == null || me.connected()) return;
+        if (healed.contains(addr)) return; // nur ein Versuch pro Abbruch
+        if (Prefs.healOneSide(this) && others > 0 && othersConnected == 0) {
+            EventLog.add(this, EventLog.RAW, addr, me.name, "Auto-Reparatur übersprungen: beide Seiten getrennt (Ladegerät oder ausgeschaltet?)", 0);
+            return;
+        }
+        if (!Prefs.healAllowed(this)) {
+            EventLog.add(this, EventLog.HEAL, addr, me.name, "Auto-Reparatur pausiert: Limit 3 Neustarts pro Stunde erreicht", 0);
+            return;
+        }
+        healed.add(addr);
+        Prefs.noteHeal(this);
+        Healer.restartBluetooth(this, "automatisch – " + who + " seit " + Prefs.healDelaySec(this) + " s getrennt", (ok, msg) -> {
+            if (!ok) {
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                if (nm == null) return;
+                Notification.Builder b = new Notification.Builder(this, CH_ALARM)
+                        .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
+                        .setContentTitle("Auto-Reparatur fehlgeschlagen")
+                        .setContentText(msg)
+                        .setStyle(new Notification.BigTextStyle().bigText(msg))
+                        .setContentIntent(openApp(0))
+                        .setAutoCancel(true);
+                try { nm.notify(99, b.build()); } catch (Exception ignored) {}
+            }
+        });
     }
 
     private static int alarmId(String addr) { return 100 + (addr.hashCode() & 0xff); }

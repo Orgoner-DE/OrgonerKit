@@ -30,22 +30,23 @@ jobs:
           set -e
           N=${{ github.run_number }}
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/HoerWaechter-1.0.$N.apk
+          cp app/build/outputs/apk/release/app-release.apk out/HoerWaechter-1.1.$N.apk
           cp app/build/outputs/apk/release/app-release.apk out/HoerWaechter.apk
           ls -la out
       - uses: actions/upload-artifact@v4
         with:
-          name: HoerWaechter-1.0.${{ github.run_number }}
-          path: out/HoerWaechter-1.0.${{ github.run_number }}.apk
+          name: HoerWaechter-1.1.${{ github.run_number }}
+          path: out/HoerWaechter-1.1.${{ github.run_number }}.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: hoer-waechter-${{ github.run_number }}
-          name: Hör-Wächter 1.0.${{ github.run_number }}
+          name: Hör-Wächter 1.1.${{ github.run_number }}
           body: |
             2H4Y // HÖR-WÄCHTER – Bluetooth-Monitor für Hörgeräte (KINDconnect, KINDiLink, KINDwings u. a.).
             Download: **HoerWaechter.apk** (immer gleicher Name) oder die versionierte APK.
             Zeigt den Verbindungsstatus live, protokolliert Abbrüche mit Ausfallzeit, führt durch die Fix-Checkliste.
-            Liest nur Status-Informationen – steuert die Hörgeräte nicht und erzwingt keine Verbindung.
+            Neu in 1.1: Eingreifen – Bluetooth neu starten (auch automatisch bei Abbruch), Verbindung anstoßen, Kopplung entfernen und neu koppeln.
+            Steuert keine Hörgeräte-Funktionen (Lautstärke, Programme).
           files: |
             out/HoerWaechter.apk
-            out/HoerWaechter-1.0.${{ github.run_number }}.apk
+            out/HoerWaechter-1.1.${{ github.run_number }}.apk

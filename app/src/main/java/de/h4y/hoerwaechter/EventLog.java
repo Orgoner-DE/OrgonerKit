@@ -26,6 +26,7 @@ public final class EventLog {
     public static final String BT_ON = "BT_ON";
     public static final String INFO = "INFO";
     public static final String RAW = "RAW";          // einzelne Profil-/ACL-Meldung
+    public static final String HEAL = "HEAL";        // Eingriff (Bluetooth-Neustart, Anstoßen, Kopplung)
 
     private static final int KEEP = 3000;
     private static final Object LOCK = new Object();
@@ -154,6 +155,7 @@ public final class EventLog {
             case BT_OFF: return "BT AUS";
             case BT_ON: return "BT AN";
             case RAW: return "MELDUNG";
+            case HEAL: return "EINGRIFF";
             default: return "INFO";
         }
     }

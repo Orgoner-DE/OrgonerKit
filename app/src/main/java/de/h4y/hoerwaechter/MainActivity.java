@@ -219,6 +219,8 @@ public class MainActivity extends Activity {
         }
         add(w);
 
+        renderIntervene();
+
         // Geräte
         List<BtState.Dev> devs = bt.snapshot();
         LinearLayout c = Ui.card(this, Ui.CYAN);
@@ -236,7 +238,7 @@ public class MainActivity extends Activity {
             dim(c, "Typisches Fehlerbild – im Reiter FIX Stufe 4 bis 7 durchgehen, Seiten einzeln neu koppeln.");
         }
         fullButton(c, "GERÄT ZUORDNEN", Ui.CYAN, v -> pickDevices());
-        dim(c, "Antippen: Seite (L/R) wechseln · Lange drücken: aus der Überwachung nehmen");
+        dim(c, "Antippen: Seite (L/R) wechseln · Lange drücken: Eingriffe (anstoßen, entkoppeln, neu koppeln, entfernen)");
         add(c);
 
         // Plattform
@@ -272,7 +274,7 @@ public class MainActivity extends Activity {
         dt.setPadding(0, Ui.dp(this, 6), 0, 0);
         dc.addView(dt);
         if (!free) fullButton(dc, "AKKU-OPTIMIERUNG FÜR HÖR-WÄCHTER AUS", Ui.WARN, v -> Actions.requestSelfBatteryFree(this));
-        dim(dc, "Diese App liest nur Status-Informationen. Verbindungen erzwingen oder Hörgeräte steuern kann eine normale App unter Android nicht (dafür bräuchte sie Systemrechte).");
+        dim(dc, "Eingriffe laufen über Bluetooth-Neustart, Anstoßen und Kopplung. Profile direkt schalten oder Hörgeräte steuern kann eine normale App unter Android nicht (dafür bräuchte sie Systemrechte).");
         add(dc);
     }
 
@@ -309,16 +311,110 @@ public class MainActivity extends Activity {
             Prefs.setSide(this, d.addr, next);
             render(false);
         });
-        r.setOnLongClickListener(v -> {
-            new AlertDialog.Builder(this)
-                    .setTitle("Nicht mehr überwachen?")
-                    .setMessage(d.name + " wird aus der Überwachung genommen. Das Protokoll bleibt erhalten.")
-                    .setPositiveButton("Entfernen", (dd, ww) -> { Prefs.removeWatched(this, d.addr); render(false); })
-                    .setNegativeButton("Abbrechen", null)
-                    .show();
-            return true;
-        });
+        r.setOnLongClickListener(v -> { deviceMenu(d); return true; });
         return r;
+    }
+
+    private void deviceMenu(BtState.Dev d) {
+        String[] items = {
+                "Verbindung anstoßen",
+                "Kopplung entfernen (Android vergisst das Gerät)",
+                "Neu koppeln (Hörgerät vorher neu starten)",
+                "Seite: Links",
+                "Seite: Rechts",
+                "Aus der Überwachung nehmen"};
+        new AlertDialog.Builder(this)
+                .setTitle(d.name)
+                .setItems(items, (dlg, which) -> {
+                    switch (which) {
+                        case 0:
+                            Toast.makeText(this, "Stoße " + d.name + " an …", Toast.LENGTH_SHORT).show();
+                            Healer.nudge(this, d.addr, (ok, msg) -> { toastLong(msg); render(false); });
+                            break;
+                        case 1:
+                            new AlertDialog.Builder(this)
+                                    .setTitle("Kopplung entfernen?")
+                                    .setMessage(d.name + " wird aus den Bluetooth-Kopplungen gelöscht. Danach muss das Hörgerät neu gekoppelt werden – am besten über die Hörgeräte-App (Stufe 7). Die Überwachung bleibt eingetragen.")
+                                    .setPositiveButton("Entfernen", (x, y) -> {
+                                        boolean ok = Healer.removeBond(this, d.addr);
+                                        toastLong(ok ? "Kopplung entfernt. Jetzt Hörgerät neu starten und neu koppeln." : "Android hat das Entfernen abgelehnt – bitte in den Bluetooth-Einstellungen entfernen.");
+                                        if (!ok) Actions.bluetooth(this);
+                                        render(false);
+                                    })
+                                    .setNegativeButton("Abbrechen", null)
+                                    .show();
+                            break;
+                        case 2:
+                            new AlertDialog.Builder(this)
+                                    .setTitle("Neu koppeln")
+                                    .setMessage("1. Hörgerät neu starten (Batteriefach auf/zu oder kurz ins Ladegerät) – es ist dann ca. 3 Minuten koppelbereit.\n2. „Koppeln“ tippen und die Anfrage bestätigen (auch in den Benachrichtigungen nachsehen).\n\nEmpfohlen bleibt das Koppeln über die Hörgeräte-App.")
+                                    .setPositiveButton("Koppeln", (x, y) -> {
+                                        boolean ok = Healer.createBond(this, d.addr);
+                                        toastLong(ok ? "Kopplung gestartet – Anfrage bestätigen." : "Koppeln konnte nicht starten. Hörgerät im Kopplungsmodus? Sonst über die Hörgeräte-App koppeln.");
+                                    })
+                                    .setNeutralButton("Hörgeräte-App", (x, y) -> Actions.launch(this, Prefs.platform(this)))
+                                    .setNegativeButton("Abbrechen", null)
+                                    .show();
+                            break;
+                        case 3: Prefs.setSide(this, d.addr, "L"); render(false); break;
+                        case 4: Prefs.setSide(this, d.addr, "R"); render(false); break;
+                        default:
+                            new AlertDialog.Builder(this)
+                                    .setTitle("Nicht mehr überwachen?")
+                                    .setMessage(d.name + " wird aus der Überwachung genommen. Das Protokoll bleibt erhalten.")
+                                    .setPositiveButton("Entfernen", (x, y) -> { Prefs.removeWatched(this, d.addr); render(false); })
+                                    .setNegativeButton("Abbrechen", null)
+                                    .show();
+                    }
+                })
+                .show();
+    }
+
+    private void toastLong(String s) { Toast.makeText(this, s, Toast.LENGTH_LONG).show(); }
+
+    // ------------------------------------------------------------------ EINGREIFEN
+
+    private static final int[] DELAYS = {10, 20, 30, 60};
+
+    private void renderIntervene() {
+        boolean auto = Prefs.autoHeal(this);
+        LinearLayout c = Ui.card(this, Ui.MAGENTA);
+        title(c, "⚡ EINGREIFEN – STATUS ÜBERSCHREIBEN", Ui.MAGENTA);
+        dim(c, "Bluetooth-Neustart erzwingt, dass Android die Hörgeräte-Verbindung komplett neu aufbaut. Danach verbinden sich ASHA-/LE-Audio-Hörgeräte normalerweise von selbst.");
+        fullButton(c, Healer.busy() ? "BLUETOOTH STARTET NEU …" : "BLUETOOTH JETZT NEU STARTEN", Ui.MAGENTA, v -> {
+            if (Healer.busy()) return;
+            toastLong("Bluetooth wird neu gestartet …");
+            Healer.restartBluetooth(this, "von Hand", (ok, msg) -> { toastLong(msg); render(false); });
+            h.postDelayed(() -> render(false), 400);
+        });
+
+        CheckBox ah = new CheckBox(this);
+        ah.setText("Auto-Reparatur: bei Abbruch Bluetooth automatisch neu starten");
+        ah.setTextColor(auto ? Ui.OK : Ui.TEXT);
+        ah.setChecked(auto);
+        ah.setOnCheckedChangeListener((b, v) -> {
+            Prefs.setAutoHeal(this, v);
+            if (v && !WatchService.running) toastLong("Auto-Reparatur braucht den Wächter – bitte Überwachung starten.");
+            render(false);
+        });
+        c.addView(ah);
+        if (auto) {
+            CheckBox one = new CheckBox(this);
+            one.setText("Nur wenn eine Seite fehlt (empfohlen – Ladegerät löst dann keinen Neustart aus)");
+            one.setTextColor(Ui.TEXT);
+            one.setChecked(Prefs.healOneSide(this));
+            one.setOnCheckedChangeListener((b, v) -> Prefs.setHealOneSide(this, v));
+            c.addView(one);
+            int cur = Prefs.healDelaySec(this);
+            fullButton(c, "WARTEZEIT VOR NEUSTART: " + cur + " S (ÄNDERN)", Ui.CYAN, v -> {
+                int i = 0;
+                for (int k = 0; k < DELAYS.length; k++) if (DELAYS[k] == cur) i = k;
+                Prefs.setHealDelaySec(this, DELAYS[(i + 1) % DELAYS.length]);
+                render(false);
+            });
+            dim(c, "Höchstens 3 automatische Neustarts pro Stunde und ein Versuch pro Abbruch. Hinweis: HyperOS kann beim ersten Mal nachfragen, ob die App Bluetooth schalten darf – dann „Immer erlauben“.");
+        }
+        add(c);
     }
 
     private static String tail(String addr) {
@@ -451,6 +547,7 @@ public class MainActivity extends Activity {
             case EventLog.BACK: col = Ui.OK; break;
             case EventLog.BT_OFF: case EventLog.BT_ON: col = Ui.WARN; break;
             case EventLog.RAW: col = Ui.DIM; break;
+            case EventLog.HEAL: col = Ui.MAGENTA; break;
             default: col = Ui.CYAN;
         }
         LinearLayout r = new LinearLayout(this);
@@ -460,6 +557,7 @@ public class MainActivity extends Activity {
         r.addView(a);
         String txt = e.detail;
         if (EventLog.BACK.equals(e.type) && e.dur > 0) txt += " · Ausfall " + EventLog.fmtDur(e.dur);
+        if (EventLog.HEAL.equals(e.type) && e.dur > 0) txt += " · Dauer " + EventLog.fmtDur(e.dur);
         r.addView(Ui.text(this, txt, 13, EventLog.RAW.equals(e.type) ? Ui.DIM : Ui.TEXT, false));
         View line = new View(this);
         line.setBackgroundColor(0x228A8AA3);
@@ -650,8 +748,8 @@ public class MainActivity extends Activity {
 
         LinearLayout k = Ui.card(this, Ui.DIM);
         title(k, "WAS DIE APP KANN – UND WAS NICHT", Ui.TEXT);
-        para(k, "✓ Status jedes Hörgeräts live anzeigen (Bluetooth, ASHA, LE Audio)\n✓ Abbrüche im Hintergrund erkennen, melden und mit Ausfallzeit protokollieren\n✓ Bericht für den Hörakustiker teilen\n✓ Direkt zu den richtigen Einstellungen springen (auch HyperOS-Autostart)");
-        para(k, "✗ Keine Verbindung erzwingen oder trennen\n✗ Nicht automatisch neu koppeln\n✗ Keine Hörgeräte-Steuerung (Lautstärke, Programme)\nDas verhindert Android bewusst: Dafür braucht eine App Systemrechte (BLUETOOTH_PRIVILEGED).");
+        para(k, "✓ Status jedes Hörgeräts live anzeigen (Bluetooth, ASHA, LE Audio)\n✓ Abbrüche im Hintergrund erkennen, melden und mit Ausfallzeit protokollieren\n✓ Bericht für den Hörakustiker teilen\n✓ Direkt zu den richtigen Einstellungen springen (auch HyperOS-Autostart)\n✓ Eingreifen: Bluetooth neu starten (von Hand oder automatisch bei Abbruch), Verbindung anstoßen, Kopplung entfernen, neu koppeln");
+        para(k, "✗ ASHA-/LE-Audio-Profil nicht direkt schalten (nur über Bluetooth-Neustart)\n✗ Keine Hörgeräte-Steuerung (Lautstärke, Programme)\nDas verhindert Android bewusst: Dafür braucht eine App Systemrechte (BLUETOOTH_PRIVILEGED).");
         dim(k, "Datenschutz: Keine Werbung, kein Tracking. Das Protokoll bleibt auf dem Handy. Internet wird nur für die Update-Suche genutzt.");
         add(k);
 

@@ -68,6 +68,37 @@ public final class Prefs {
     public static boolean showRaw(Context c) { return sp(c).getBoolean("show_raw", false); }
     public static void setShowRaw(Context c, boolean on) { sp(c).edit().putBoolean("show_raw", on).apply(); }
 
+    // ---- Auto-Reparatur (Status überschreiben) ----
+    public static boolean autoHeal(Context c) { return sp(c).getBoolean("auto_heal", false); }
+    public static void setAutoHeal(Context c, boolean on) { sp(c).edit().putBoolean("auto_heal", on).apply(); }
+
+    /** Nur eingreifen, wenn eine Seite fehlt und die andere verbunden ist (Ladegerät löst dann nichts aus). */
+    public static boolean healOneSide(Context c) { return sp(c).getBoolean("heal_one_side", true); }
+    public static void setHealOneSide(Context c, boolean on) { sp(c).edit().putBoolean("heal_one_side", on).apply(); }
+
+    public static int healDelaySec(Context c) { return sp(c).getInt("heal_delay", 20); }
+    public static void setHealDelaySec(Context c, int s) { sp(c).edit().putInt("heal_delay", s).apply(); }
+
+    /** Höchstens 3 automatische Neustarts pro Stunde. */
+    public static boolean healAllowed(Context c) {
+        long now = System.currentTimeMillis();
+        String h = sp(c).getString("heal_times", "");
+        int n = 0;
+        for (String t : h.split(",")) {
+            try { if (!t.isEmpty() && now - Long.parseLong(t) < 3600_000L) n++; } catch (NumberFormatException ignored) {}
+        }
+        return n < 3;
+    }
+    public static void noteHeal(Context c) {
+        long now = System.currentTimeMillis();
+        StringBuilder sb = new StringBuilder();
+        for (String t : sp(c).getString("heal_times", "").split(",")) {
+            try { if (!t.isEmpty() && now - Long.parseLong(t) < 3600_000L) sb.append(t).append(','); } catch (NumberFormatException ignored) {}
+        }
+        sb.append(now);
+        sp(c).edit().putString("heal_times", sb.toString()).apply();
+    }
+
     // ---- Checkliste ----
     public static boolean checked(Context c, String key) { return sp(c).getBoolean("chk_" + key, false); }
     public static void setChecked(Context c, String key, boolean v) { sp(c).edit().putBoolean("chk_" + key, v).apply(); }
