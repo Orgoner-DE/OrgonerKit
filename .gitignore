@@ -1,0 +1,6 @@
+out/
+res/
+*.p12
+ks-pass.txt
+build-test/
+tools/icon-512.png
