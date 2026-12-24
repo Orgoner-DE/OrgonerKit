@@ -1,0 +1,31 @@
+plugins { id 'com.android.application' }
+
+def runNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+
+android {
+    namespace 'de.h4y.stufenlos'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'de.h4y.stufenlos'
+        minSdk 29
+        targetSdk 34
+        versionCode 100 + runNo
+        versionName "1.0." + runNo
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    // Release bleibt hier unsigniert: Der Signaturschlüssel gehört nicht ins öffentliche Repo.
+    buildTypes { release { minifyEnabled false } }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.5.2'
+    androidTestImplementation 'androidx.test:rules:1.5.0'
+    androidTestImplementation 'androidx.test.ext:junit:1.1.5'
+}
