@@ -37,6 +37,8 @@ jobs:
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=stufen
           pactl set-default-sink stufen
+          echo "PULSE_SERVER=$(pactl info | sed -n 's/^Server String: //p')" >> $GITHUB_ENV
+          echo QEMU_AUDIO_DRV=pa >> $GITHUB_ENV
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -44,7 +46,7 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -audio pa -camera-back none
           script: bash .github/smoke.sh ${{ matrix.api }}
       - name: Ergebnisse ablegen
         if: always()

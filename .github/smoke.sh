@@ -3,18 +3,21 @@
 API=$1; P=de.h4y.stufenlos; OUT=shots; mkdir -p $OUT
 adb wait-for-device
 adb logcat -c
-pactl info | grep -i "default sink" ; pactl list short sink-inputs
+(pactl info; pactl list short sink-inputs; ps aux | grep -i [q]emu) > $OUT/audio.txt 2>&1
 date +%s.%N > /tmp/rec0; parecord -d stufen.monitor --rate=16000 --channels=1 --format=s16le --raw /tmp/rec.raw & REC=$!
 gradle connectedDebugAndroidTest assembleDebug --no-daemon > $OUT/test.txt 2>&1; T=$?
 tail -40 $OUT/test.txt
 cp -r app/build/outputs/androidTest-results/connected $OUT/results 2>/dev/null
 kill $REC
+pactl list short sink-inputs >> $OUT/audio.txt
 adb logcat -d -v epoch | grep STUFENLOS > $OUT/log.txt
 echo "Uhr Emulator $(adb shell date +%s) Host $(date +%s)" > $OUT/messung.txt
 python3 .github/pegel.py /tmp/rec.raw $(cat /tmp/rec0) $OUT/log.txt >> $OUT/messung.txt || echo "PEGEL FALSCH" > $OUT/FAILED
 cat $OUT/messung.txt
 [ $T = 0 ] || echo "TEST FEHLGESCHLAGEN" > $OUT/FAILED
 adb logcat -c
+adb shell settings put global hide_error_dialogs 1
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 shot() { adb exec-out screencap -p > $OUT/$1.png; }
 vol() { echo "$1: $(adb shell cmd media_session volume --stream 3 --get 2>&1 | grep -o 'volume is.*')" >> $OUT/steps.txt; }
