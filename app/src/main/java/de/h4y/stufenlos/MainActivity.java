@@ -24,7 +24,7 @@ import java.util.Locale;
 public class MainActivity extends Activity implements Engine.Listener {
     private Engine en;
     private FaderView fader;
-    private TextView big, sub, mute, tone, upd;
+    private TextView big, sub, mute, tone, upd, auto;
     private final Tone tt = new Tone();
     private int newRun, pendingRun;
 
@@ -92,6 +92,11 @@ public class MainActivity extends Activity implements Engine.Listener {
         cell(r2, upd);
         root.addView(r2);
 
+        LinearLayout r3 = Ui.row(this);
+        auto = Ui.button(this, "", Ui.DIM, v -> autostart());
+        cell(r3, auto);
+        root.addView(r3);
+
         TextView ver = Ui.text(this, "Version " + BuildConfig.VERSION_NAME + "  ·  2HARD4YOU // Mittelthüringen 777", 12, Ui.DIM, false);
         ver.setGravity(Gravity.CENTER);
         ver.setPadding(0, Ui.dp(this, 10), 0, 0);
@@ -117,6 +122,7 @@ public class MainActivity extends Activity implements Engine.Listener {
 
     @Override protected void onResume() {
         super.onResume();
+        autoLabel();
         if (pendingRun > 0 && getPackageManager().canRequestPackageInstalls()) {
             Updater.download(this, pendingRun);
             pendingRun = 0;
@@ -160,6 +166,64 @@ public class MainActivity extends Activity implements Engine.Listener {
 
     @Override public boolean onKeyUp(int k, KeyEvent e) {
         return k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || super.onKeyUp(k, e);
+    }
+
+    // ---- Autostart ----
+
+    private static final String MIUI = "com.miui.securitycenter";
+
+    private boolean batteryFree() {
+        return getSystemService(android.os.PowerManager.class).isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    private Intent miuiPage() {
+        Intent i = new Intent().setClassName(MIUI, "com.miui.permcenter.autostart.AutoStartManagementActivity");
+        return i.resolveActivity(getPackageManager()) == null ? null : i;
+    }
+
+    private android.content.SharedPreferences sp() { return getSharedPreferences("stufenlos", MODE_PRIVATE); }
+
+    private boolean autoReady() {
+        return batteryFree() && (miuiPage() == null || sp().getBoolean("miui", false));
+    }
+
+    private void autoLabel() {
+        boolean on = VolumeService.autostart(this), ok = autoReady();
+        auto.setText(!on ? "AUTOSTART: AUS" : ok ? "AUTOSTART: AN" : "AUTOSTART EINRICHTEN");
+        int c = !on ? Ui.DIM : ok ? Ui.OK : Ui.WARN;
+        auto.setTextColor(c);
+        auto.setBackground(Ui.frame(this, (c & 0x00FFFFFF) | 0x18000000, c, 4));
+    }
+
+    private void autostart() {
+        if (!VolumeService.autostart(this)) {
+            sp().edit().putBoolean("auto", true).apply();
+            autoLabel();
+            if (autoReady()) return;
+        }
+        AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle("Autostart");
+        if (!batteryFree()) {
+            d.setMessage("Damit Android die Regelung im Hintergrund nicht beendet, erlaube im nächsten Fenster den Betrieb ohne Akku-Beschränkung. Die App selbst verbraucht dabei so gut wie nichts.")
+                    .setPositiveButton("Weiter", (x, w) -> open(new Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))));
+        } else if (!autoReady()) {
+            d.setMessage("Noch ein Schritt: Schalte in der nächsten Liste „Stufenlos“ ein. Ohne das blockiert HyperOS den Start nach dem Neustart.")
+                    .setPositiveButton("Liste öffnen", (x, w) -> {
+                        sp().edit().putBoolean("miui", true).apply();
+                        open(miuiPage());
+                    });
+        } else {
+            d.setMessage("Stufenlos startet nach jedem Handy-Neustart von selbst im Hintergrund und stellt deine Lautstärke wieder her.")
+                    .setPositiveButton("OK", null);
+            if (miuiPage() != null) d.setNeutralButton("HyperOS-Liste", (x, w) -> open(miuiPage()));
+        }
+        d.setNegativeButton("Ausschalten", (x, w) -> { sp().edit().putBoolean("auto", false).apply(); autoLabel(); }).show();
+    }
+
+    private void open(Intent i) {
+        try { startActivity(i); } catch (Exception e) {
+            Toast.makeText(this, "Diese Einstellung lässt sich hier nicht öffnen.", Toast.LENGTH_LONG).show();
+        }
     }
 
     // ---- Update ----

@@ -85,6 +85,7 @@ public class FaderView extends View {
     @Override public boolean onTouchEvent(MotionEvent e) {
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
+                requestUnbufferedDispatch(e); // Finger ohne Bildtakt-Verzögerung
                 drag = true; startY = e.getY(); startPos = pos; invalidate();
                 return true;
             case MotionEvent.ACTION_MOVE: {

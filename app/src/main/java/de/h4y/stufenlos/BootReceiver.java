@@ -8,7 +8,8 @@ public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context c, Intent i) {
         String a = i.getAction();
         if (!Intent.ACTION_BOOT_COMPLETED.equals(a) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) return;
-        if (VolumeService.wanted(c)) {
+        boolean go = Intent.ACTION_BOOT_COMPLETED.equals(a) ? VolumeService.autostart(c) : VolumeService.wanted(c);
+        if (go) {
             try { VolumeService.start(c); } catch (Exception ignored) {}
         }
     }

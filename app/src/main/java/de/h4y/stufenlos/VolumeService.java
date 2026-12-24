@@ -22,9 +22,15 @@ public class VolumeService extends Service implements Engine.Listener {
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable post = this::repost;
     private Engine en;
+    private String shown;
 
     static boolean wanted(Context c) {
         return c.getSharedPreferences("stufenlos", MODE_PRIVATE).getBoolean("on", false);
+    }
+
+    /** Nach dem Handy-Neustart von selbst starten (Schalter in der App, ab Werk an). */
+    static boolean autostart(Context c) {
+        return c.getSharedPreferences("stufenlos", MODE_PRIVATE).getBoolean("auto", true);
     }
 
     static void start(Context c) {
@@ -32,7 +38,11 @@ public class VolumeService extends Service implements Engine.Listener {
         c.startForegroundService(new Intent(c, VolumeService.class));
     }
 
-    private void repost() { getSystemService(NotificationManager.class).notify(1, build()); }
+    private void repost() {
+        String t = MainActivity.percent(en.pos());
+        if (t.equals(shown)) return;
+        getSystemService(NotificationManager.class).notify(1, build());
+    }
 
     @Override public void onCreate() {
         super.onCreate();
@@ -74,6 +84,7 @@ public class VolumeService extends Service implements Engine.Listener {
     }
 
     private Notification build() {
+        shown = MainActivity.percent(en.pos());
         PendingIntent open = PendingIntent.getActivity(this, 0,
                 new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CH)

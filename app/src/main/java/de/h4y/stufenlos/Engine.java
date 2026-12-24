@@ -46,15 +46,18 @@ public final class Engine {
     private float minDb, maxDb;
     private float pos, gain, unmutePos;
     private long ownChange;
-    private boolean running, limited;
+    private boolean running, limited, tableOld = true;
+    private float savedPos = -2;
+    /** Ohne Absenkung wird der Effekt ganz abgeschaltet: null Verzögerung, null Rechenzeit. */
+    private final Runnable idle = this::fxOff;
 
     private final Runnable resync = this::resync;
     private final BroadcastReceiver volRx = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { later(); }
     };
     private final AudioDeviceCallback devCb = new AudioDeviceCallback() {
-        @Override public void onAudioDevicesAdded(AudioDeviceInfo[] d) { later(); }
-        @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] d) { later(); }
+        @Override public void onAudioDevicesAdded(AudioDeviceInfo[] d) { tableOld = true; later(); }
+        @Override public void onAudioDevicesRemoved(AudioDeviceInfo[] d) { tableOld = true; later(); }
     };
 
     private Engine(Context c) {
@@ -82,6 +85,7 @@ public final class Engine {
         if (!running) return;
         running = false;
         h.removeCallbacks(resync);
+        h.removeCallbacks(idle);
         try { ctx.unregisterReceiver(volRx); } catch (Exception ignored) {}
         am.unregisterAudioDeviceCallback(devCb);
         if (pos > 0 && gain < 0) setIndex(Curve.floorIndex(Curve.toDb(pos, minDb, maxDb), table));
@@ -126,7 +130,7 @@ public final class Engine {
         if (pos > 0) {
             float db = Curve.toDb(pos, minDb, maxDb);
             idx = Curve.ceilIndex(db, table);
-            g = fx == FX_NONE ? 0 : Math.min(0, db - table[idx]);
+            g = fine(db, idx);
         }
         // Reihenfolge so, dass es beim Stufenwechsel nie kurz lauter wird
         if (idx < cur) { setIndex(idx); setGain(g); }
@@ -149,14 +153,18 @@ public final class Engine {
     /** Gleicht mit Android ab: Lautstärketasten, anderes Ausgabegerät, Gehörschutz-Grenze. */
     void resync() {
         if (!running) return;
-        readTable();
+        if (tableOld) readTable();
+        float oldPos = pos, oldGain = gain;
+        boolean oldLimited = limited;
         int cur = index();
         if (pos >= 0) {
             float db = Curve.toDb(pos, minDb, maxDb);
             int want = pos == 0 ? 0 : Curve.ceilIndex(db, table);
             if (cur == want) {
-                setGain(pos == 0 || fx == FX_NONE ? 0 : Math.min(0, db - table[cur]));
-                changed();
+                float g = pos == 0 ? 0 : fine(db, cur);
+                if (g != gain) setGain(g);
+                if (g != oldGain) changed();
+                save();
                 return;
             }
             limited = cur < want && SystemClock.uptimeMillis() - ownChange < 1500;
@@ -164,17 +172,28 @@ public final class Engine {
         pos = cur == 0 ? 0 : Curve.toPos(table[cur], minDb, maxDb);
         if (pos > 0) unmutePos = pos;
         setGain(0);
-        changed();
+        if (pos != oldPos || gain != oldGain || limited != oldLimited) changed();
+        save();
+    }
+
+    /** Feinabsenkung; unter 0,15 dB (unhörbar) wird darauf verzichtet, damit der Effekt schlafen kann. */
+    private float fine(float db, int idx) {
+        float g = db - table[idx];
+        return fx == FX_NONE || g > -0.15f ? 0 : g;
     }
 
     private void changed() {
-        save();
         for (Listener l : listeners) l.onVolume();
     }
 
-    private void save() { prefs.edit().putFloat("pos", pos).putFloat("unmute", unmutePos).apply(); }
+    private void save() {
+        if (pos == savedPos) return;
+        savedPos = pos;
+        prefs.edit().putFloat("pos", pos).putFloat("unmute", unmutePos).apply();
+    }
 
     private void readTable() {
+        tableOld = false;
         int max = maxIndex();
         float[] raw = null;
         int[] types = { outputType(), AudioDeviceInfo.TYPE_BUILTIN_SPEAKER };
@@ -210,10 +229,15 @@ public final class Engine {
 
     // ---- stufenlose Absenkung auf der Gesamtausgabe (Session 0) ----
 
+    /** Kleine Blöcke statt großer: kürzeste Verzögerung im Signalweg. */
     static DynamicsProcessing newDyn(int session) {
+        return newDyn(session, DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, 1f);
+    }
+
+    static DynamicsProcessing newDyn(int session, int variant, float frameMs) {
         DynamicsProcessing.Config cfg = new DynamicsProcessing.Config.Builder(
-                DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
-                false, 0, false, 0, false, 0, false).build();
+                variant, 2, false, 0, false, 0, false, 0, false)
+                .setPreferredFrameDuration(frameMs).build();
         DynamicsProcessing d = new DynamicsProcessing(1000, session, cfg);
         d.setInputGainAllChannelsTo(0);
         d.setEnabled(true);
@@ -251,13 +275,31 @@ public final class Engine {
             try { if (fx != FX_NONE) writeGain(db); } catch (Exception e2) { closeFx(); }
         }
         gain = fx == FX_NONE ? 0 : db;
+        h.removeCallbacks(idle);
+        if (gain == 0) h.postDelayed(idle, 2000);
+    }
+
+    private void fxOff() {
+        if (gain != 0) return;
+        try {
+            if (dyn != null) dyn.setEnabled(false);
+            else if (eq != null) eq.setEnabled(false);
+        } catch (Exception ignored) {}
+    }
+
+    boolean fxOn() {
+        try { return dyn != null ? dyn.getEnabled() : eq != null && eq.getEnabled(); }
+        catch (Exception e) { return false; }
     }
 
     private void writeGain(float db) {
-        if (dyn != null) dyn.setInputGainAllChannelsTo(db);
-        else if (eq != null) {
+        if (dyn != null) {
+            dyn.setInputGainAllChannelsTo(db);
+            if (db < 0 && gain == 0) dyn.setEnabled(true);
+        } else if (eq != null) {
             short v = (short) Math.max(eq.getBandLevelRange()[0], Math.round(db * 100));
             for (short b = 0; b < eq.getNumberOfBands(); b++) eq.setBandLevel(b, v);
+            if (db < 0 && gain == 0) eq.setEnabled(true);
         }
     }
 }

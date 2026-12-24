@@ -3,13 +3,10 @@
 API=$1; P=de.h4y.stufenlos; OUT=shots; mkdir -p $OUT
 adb wait-for-device
 adb logcat -c
-( while true; do echo "@@@ $(date +%s.%N)"; adb shell dumpsys media.audio_flinger; sleep 2; done > /tmp/af.txt 2>/dev/null ) & REC=$!
 gradle connectedDebugAndroidTest assembleDebug --no-daemon > $OUT/test.txt 2>&1; T=$?
 tail -40 $OUT/test.txt
 cp -r app/build/outputs/androidTest-results/connected $OUT/results 2>/dev/null
-kill $REC
 adb logcat -d -v epoch | grep STUFENLOS > $OUT/messung.txt
-gzip -9c /tmp/af.txt > $OUT/af.txt.gz
 [ $T = 0 ] || echo "TEST FEHLGESCHLAGEN" > $OUT/FAILED
 adb logcat -c
 adb shell settings put global hide_error_dialogs 1
@@ -29,13 +26,26 @@ adb shell input swipe $X $((H*65/100)) $X $((H*40/100)) 1500; sleep 2; shot 03_l
 tap "+ 0,1"; sleep 1; adb shell input keyevent VOLUME_UP; sleep 1; shot 04_fein
 tap "STUMM"; sleep 1; shot 05_stumm; vol stumm; tap "TON AN"; sleep 1; vol tonan
 tap "TESTTON"; sleep 1; tap "TON STOPPEN"
-tap "UPDATE"; sleep 3; shot 06_update
+tap "UPDATE"; sleep 3; tap "AUTOSTART"; sleep 1; shot 06_autostart; tap "Weiter"; sleep 2; shot 06b_akku; adb shell input keyevent BACK; sleep 1; adb shell dumpsys deviceidle whitelist +$P; adb shell am start -n $P/.MainActivity; sleep 2; shot 06c_an
 adb shell input keyevent HOME; sleep 1
 adb shell dumpsys activity services $P | grep -E "isForeground|ServiceRecord" >> $OUT/steps.txt
+PID=$(adb shell pidof $P); cpu() { adb shell cat /proc/$PID/stat | awk '{print $14+$15}'; }
+sleep 10; C1=$(cpu); sleep 60; C2=$(cpu); echo "Hintergrund 60 s: $(( (C2-C1)*10 )) ms Rechenzeit; Wakelocks: $(adb shell dumpsys power | grep -c "$P.*WAKE_LOCK")" >> $OUT/steps.txt
 adb shell cmd statusbar expand-notifications; sleep 2; shot 07_notification; adb shell cmd statusbar collapse; sleep 1
 adb shell am start -n $P/.MainActivity; sleep 2; tap "BEENDEN"; sleep 2; vol beendet
 echo "Dienste nach Beenden: $(adb shell dumpsys activity services $P | grep -c ServiceRecord)" >> $OUT/steps.txt
 adb logcat -d > /tmp/lc.txt
+# Autostart: Regler auf Zwischenwert, Handy neu starten, nichts antippen
+adb shell am start -n $P/.MainActivity; sleep 3
+adb shell input swipe $X $((H*35/100)) $X $((H*55/100)) 1200; sleep 3; shot 08_vor_neustart
+adb reboot; sleep 5; adb wait-for-device
+for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
+for i in $(seq 1 30); do adb shell dumpsys activity services $P | grep -q isForeground=true && break; sleep 2; done
+sleep 8
+echo "Nach Neustart: $(adb shell dumpsys activity services $P | grep -o 'isForeground=[a-z]*')" >> $OUT/steps.txt
+adb shell dumpsys activity services $P | grep -q isForeground=true || echo "KEIN AUTOSTART" > $OUT/FAILED
+adb shell dumpsys media.audio_flinger | grep -A8 -m1 "Effect ID" > $OUT/effekt_nach_neustart.txt
+adb shell am start -n $P/.MainActivity; sleep 5; shot 09_nach_neustart
 grep -A25 "FATAL EXCEPTION" /tmp/lc.txt | grep -B3 -A25 "$P" > $OUT/crash.txt
 [ -s $OUT/crash.txt ] && echo 1 > $OUT/FAILED
 cat $OUT/steps.txt $OUT/crash.txt
