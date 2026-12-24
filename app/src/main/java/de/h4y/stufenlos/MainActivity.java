@@ -178,7 +178,8 @@ public class MainActivity extends Activity implements Engine.Listener {
 
     private Intent miuiPage() {
         Intent i = new Intent().setClassName(MIUI, "com.miui.permcenter.autostart.AutoStartManagementActivity");
-        return i.resolveActivity(getPackageManager()) == null ? null : i;
+        // Intent.resolveActivity() prüft bei festem Ziel nicht, ob es das Ziel gibt – der PackageManager schon
+        return getPackageManager().resolveActivity(i, 0) == null ? null : i;
     }
 
     private android.content.SharedPreferences sp() { return getSharedPreferences("stufenlos", MODE_PRIVATE); }

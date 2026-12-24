@@ -26,7 +26,7 @@ adb shell input swipe $X $((H*65/100)) $X $((H*40/100)) 1500; sleep 2; shot 03_l
 tap "+ 0,1"; sleep 1; adb shell input keyevent VOLUME_UP; sleep 1; shot 04_fein
 tap "STUMM"; sleep 1; shot 05_stumm; vol stumm; tap "TON AN"; sleep 1; vol tonan
 tap "TESTTON"; sleep 1; tap "TON STOPPEN"
-tap "UPDATE"; sleep 3; tap "AUTOSTART"; sleep 1; shot 06_autostart; tap "Weiter"; sleep 2; shot 06b_akku; adb shell input keyevent BACK; sleep 1; adb shell dumpsys deviceidle whitelist +$P; adb shell am start -n $P/.MainActivity; sleep 2; shot 06c_an
+tap "UPDATE"; sleep 3; tap "AUTOSTART"; sleep 1; shot 06_autostart; tap "Weiter"; sleep 2; shot 06b_akku; adb shell input keyevent BACK; sleep 1; adb shell dumpsys deviceidle whitelist +$P; adb shell am start -n $P/.MainActivity; sleep 2; shot 06c_an; tap "AUTOSTART: AN"; sleep 1; tap "OK"
 adb shell input keyevent HOME; sleep 1
 adb shell dumpsys activity services $P | grep -E "isForeground|ServiceRecord" >> $OUT/steps.txt
 PID=$(adb shell pidof $P); cpu() { adb shell cat /proc/$PID/stat | awk '{print $14+$15}'; }
@@ -37,7 +37,7 @@ echo "Dienste nach Beenden: $(adb shell dumpsys activity services $P | grep -c S
 adb logcat -d > /tmp/lc.txt
 # Autostart: Regler auf Zwischenwert, Handy neu starten, nichts antippen
 adb shell am start -n $P/.MainActivity; sleep 3
-adb shell input swipe $X $((H*35/100)) $X $((H*55/100)) 1200; sleep 3; shot 08_vor_neustart
+adb shell input swipe $X $((H*35/100)) $X $((H*56/100)) 1200; sleep 3; shot 08_vor_neustart
 adb reboot; sleep 5; adb wait-for-device
 for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
 for i in $(seq 1 30); do adb shell dumpsys activity services $P | grep -q isForeground=true && break; sleep 2; done

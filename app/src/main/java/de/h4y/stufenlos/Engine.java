@@ -229,9 +229,9 @@ public final class Engine {
 
     // ---- stufenlose Absenkung auf der Gesamtausgabe (Session 0) ----
 
-    /** Kleine Blöcke statt großer: kürzeste Verzögerung im Signalweg. */
+    /** 4-ms-Blöcke: gemessen die kürzeste Verzögerung (ca. 4 ms; Standard 10 ms, unter 3 ms wieder mehr). */
     static DynamicsProcessing newDyn(int session) {
-        return newDyn(session, DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 10f);
+        return newDyn(session, DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 4f);
     }
 
     static DynamicsProcessing newDyn(int session, int variant, float frameMs) {
