@@ -4,23 +4,19 @@ import static org.junit.Assert.*;
 
 import android.content.Context;
 import android.media.AudioManager;
-import android.media.audiofx.Visualizer;
 import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.test.rule.GrantPermissionRule;
 
 import org.junit.After;
 import org.junit.Before;
-import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class EngineTest {
-    @Rule public GrantPermissionRule perm = GrantPermissionRule.grant(android.Manifest.permission.RECORD_AUDIO);
     private Engine en;
     private AudioManager am;
     private final Tone tone = new Tone();
@@ -73,28 +69,19 @@ public class EngineTest {
         assertTrue(en.index() > 0);
     }
 
-    /** Echte Pegelmessung am Ausgang: wird das Signal wirklich leiser? */
-    @Test public void pegelSinktWirklich() {
+    /**
+     * Hörprobe für die Aufnahme hinter dem Emulator: hält feste Regler-Stellungen je 4 s.
+     * .github/pegel.py vergleicht die Aufnahme mit den hier protokollierten Soll-Werten.
+     */
+    @Test public void hoerprobe() {
         ui(() -> { en.setPos(1f); tone.start(); });
-        SystemClock.sleep(2500);
-        Visualizer v = new Visualizer(0);
-        try {
-            v.setMeasurementMode(Visualizer.MEASUREMENT_MODE_PEAK_RMS);
-            v.setEnabled(true);
-            float ref = rms(v, 0);
-            for (float g : new float[]{-0.5f, -3, -6, -12, -20}) {
-                float d = rms(v, g) - ref;
-                Log.i("STUFENLOS", "soll " + g + " dB, gemessen " + d + " dB (Referenz " + ref + ")");
-                assertEquals("Absenkung " + g, g, d, 0.4 + Math.abs(g) * 0.05);
-            }
-        } finally { v.release(); }
-    }
-
-    private float rms(Visualizer v, float g) {
-        ui(() -> en.setGain(g));
-        SystemClock.sleep(900);
-        Visualizer.MeasurementPeakRms m = new Visualizer.MeasurementPeakRms();
-        assertEquals(Visualizer.SUCCESS, v.getMeasurementPeakRms(m));
-        return m.mRms / 100f;
+        SystemClock.sleep(3000);
+        for (float p : new float[]{1f, 0.99f, 0.95f, 0.9f, 0.8f, 0.7f, 0.6f, 0.5f, 0.75f, 1f}) {
+            ui(() -> en.setPos(p));
+            Log.i("STUFENLOS", String.format(java.util.Locale.US, "PEGEL pos=%.3f idx=%d gain=%.2f soll=%.2f",
+                    p, en.index(), en.gainDb(), en.levelDb()));
+            SystemClock.sleep(4000);
+        }
+        Log.i("STUFENLOS", "PEGEL ENDE");
     }
 }

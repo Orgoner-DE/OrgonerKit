@@ -92,6 +92,8 @@ public final class Engine {
 
     public float pos() { return Math.max(0, pos); }
     public float gainDb() { return gain; }
+    /** Tatsächlich eingestellter Pegel (Stufe + Absenkung) in dB. */
+    float levelDb() { return table[index()] + gain; }
     public int index() { return am.getStreamVolume(STREAM); }
     public int maxIndex() { return am.getStreamMaxVolume(STREAM); }
     public int fxKind() { return fx; }
