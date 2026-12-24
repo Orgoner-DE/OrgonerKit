@@ -131,7 +131,7 @@ public class EngineTest {
         android.media.AudioTrack a = loop(sr, 2, 3), b = loop(sr, 1, 0);
         a.play(); b.play();
         SystemClock.sleep(1500);
-        int[][] c = {{0, 10}, {0, 1}, {1, 10}, {1, 4}, {1, 2}, {1, 1}};
+        int[][] c = {{0, 1}, {0, 2}, {0, 3}, {0, 4}, {0, 5}, {0, 6}, {0, 8}, {0, 10}, {0, 20}};
         android.media.audiofx.Visualizer v = new android.media.audiofx.Visualizer(0);
         try {
             v.setCaptureSize(1024);

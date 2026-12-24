@@ -231,7 +231,7 @@ public final class Engine {
 
     /** Kleine Blöcke statt großer: kürzeste Verzögerung im Signalweg. */
     static DynamicsProcessing newDyn(int session) {
-        return newDyn(session, DynamicsProcessing.VARIANT_FAVOR_TIME_RESOLUTION, 1f);
+        return newDyn(session, DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 10f);
     }
 
     static DynamicsProcessing newDyn(int session, int variant, float frameMs) {
