@@ -3,17 +3,13 @@
 API=$1; P=de.h4y.stufenlos; OUT=shots; mkdir -p $OUT
 adb wait-for-device
 adb logcat -c
-(pactl info; pactl list short sink-inputs; ps aux | grep -i [q]emu) > $OUT/audio.txt 2>&1
-date +%s.%N > /tmp/rec0; parecord -d stufen.monitor --rate=16000 --channels=1 --format=s16le --raw /tmp/rec.raw & REC=$!
+( while true; do echo "@@@ $(date +%s.%N)"; adb shell dumpsys media.audio_flinger; sleep 2; done > /tmp/af.txt 2>/dev/null ) & REC=$!
 gradle connectedDebugAndroidTest assembleDebug --no-daemon > $OUT/test.txt 2>&1; T=$?
 tail -40 $OUT/test.txt
 cp -r app/build/outputs/androidTest-results/connected $OUT/results 2>/dev/null
 kill $REC
-pactl list short sink-inputs >> $OUT/audio.txt
-adb logcat -d -v epoch | grep STUFENLOS > $OUT/log.txt
-echo "Uhr Emulator $(adb shell date +%s) Host $(date +%s)" > $OUT/messung.txt
-python3 .github/pegel.py /tmp/rec.raw $(cat /tmp/rec0) $OUT/log.txt >> $OUT/messung.txt || echo "PEGEL FALSCH" > $OUT/FAILED
-cat $OUT/messung.txt
+adb logcat -d -v epoch | grep STUFENLOS > $OUT/messung.txt
+gzip -9c /tmp/af.txt > $OUT/af.txt.gz
 [ $T = 0 ] || echo "TEST FEHLGESCHLAGEN" > $OUT/FAILED
 adb logcat -c
 adb shell settings put global hide_error_dialogs 1

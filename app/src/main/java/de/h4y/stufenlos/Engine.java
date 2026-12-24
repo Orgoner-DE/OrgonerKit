@@ -210,15 +210,20 @@ public final class Engine {
 
     // ---- stufenlose Absenkung auf der Gesamtausgabe (Session 0) ----
 
+    static DynamicsProcessing newDyn(int session) {
+        DynamicsProcessing.Config cfg = new DynamicsProcessing.Config.Builder(
+                DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
+                false, 0, false, 0, false, 0, false).build();
+        DynamicsProcessing d = new DynamicsProcessing(1000, session, cfg);
+        d.setInputGainAllChannelsTo(0);
+        d.setEnabled(true);
+        return d;
+    }
+
     private void openFx() {
         closeFx();
         try {
-            DynamicsProcessing.Config cfg = new DynamicsProcessing.Config.Builder(
-                    DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION, 2,
-                    false, 0, false, 0, false, 0, false).build();
-            dyn = new DynamicsProcessing(1000, 0, cfg);
-            dyn.setInputGainAllChannelsTo(0);
-            dyn.setEnabled(true);
+            dyn = newDyn(0);
             if (!dyn.getEnabled()) throw new IllegalStateException();
             fx = FX_DYN;
             return;

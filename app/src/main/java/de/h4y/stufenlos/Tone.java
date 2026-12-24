@@ -8,6 +8,8 @@ import android.media.AudioTrack;
 final class Tone {
     private AudioTrack t;
 
+    int session() { return t.getAudioSessionId(); }
+
     boolean playing() { return t != null; }
 
     void start() {

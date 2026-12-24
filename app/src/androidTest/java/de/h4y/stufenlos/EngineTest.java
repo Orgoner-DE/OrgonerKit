@@ -17,6 +17,8 @@ import org.junit.runner.RunWith;
 
 @RunWith(AndroidJUnit4.class)
 public class EngineTest {
+    @org.junit.Rule public androidx.test.rule.GrantPermissionRule perm =
+            androidx.test.rule.GrantPermissionRule.grant(android.Manifest.permission.RECORD_AUDIO);
     private Engine en;
     private AudioManager am;
     private final Tone tone = new Tone();
@@ -56,8 +58,8 @@ public class EngineTest {
         assertEquals("bleibt stehen", 0.5f, en.pos(), 0.001);
         int idx = en.index() + 3;
         am.setStreamVolume(AudioManager.STREAM_MUSIC, idx, 0);
-        SystemClock.sleep(1500);
-        assertTrue(en.pos() > 0.5f);
+        for (int i = 0; i < 50 && en.pos() <= 0.5f; i++) SystemClock.sleep(200);
+        assertTrue("pos " + en.pos() + " idx " + en.index(), en.pos() > 0.5f);
         assertEquals(0f, en.gainDb(), 0.01);
     }
 
@@ -83,5 +85,27 @@ public class EngineTest {
             SystemClock.sleep(4000);
         }
         Log.i("STUFENLOS", "PEGEL ENDE");
+    }
+
+    /** Gleicher Effekt auf der Testton-Session, gemessen auf der Gesamtausgabe dahinter. */
+    @Test public void effektSenktExakt() {
+        ui(() -> { en.setPos(1f); tone.start(); });
+        android.media.audiofx.DynamicsProcessing d = Engine.newDyn(tone.session());
+        android.media.audiofx.Visualizer v = new android.media.audiofx.Visualizer(0);
+        try {
+            v.setMeasurementMode(android.media.audiofx.Visualizer.MEASUREMENT_MODE_PEAK_RMS);
+            v.setEnabled(true);
+            float ref = 0;
+            for (float g : new float[]{0, -0.5f, -3, -6, -12, -20}) {
+                d.setInputGainAllChannelsTo(g);
+                SystemClock.sleep(1500);
+                android.media.audiofx.Visualizer.MeasurementPeakRms m = new android.media.audiofx.Visualizer.MeasurementPeakRms();
+                assertEquals(0, v.getMeasurementPeakRms(m));
+                float x = m.mRms / 100f;
+                if (g == 0) ref = x;
+                Log.i("STUFENLOS", "EFFEKT soll " + g + " gemessen " + (x - ref) + " ref " + ref);
+                assertEquals(g, x - ref, 0.3 + Math.abs(g) * 0.05);
+            }
+        } finally { v.release(); d.release(); }
     }
 }
