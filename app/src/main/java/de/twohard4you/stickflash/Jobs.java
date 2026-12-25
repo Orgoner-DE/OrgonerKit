@@ -75,11 +75,31 @@ public final class Jobs {
     }
 
     public static String installWinLoader(Saf s, File cacheDir, Ui ui) throws Exception {
-        ui.log("Suche neueste WinLoader-Version auf GitHub ...", 0);
-        Net.Release r = Net.latest("winloader-");
-        if (r == null || r.zipUrl == null) throw new IOException("kein WinLoader auf GitHub gefunden");
-        File zip = new File(cacheDir, "winloader.zip");
-        Net.downloadVerified(r.zipUrl, r.shaUrl, zip, (d, t) -> { ui.progress(d, t, "Lade WinLoader"); return !ui.cancelled(); });
+        return installBundle(s, cacheDir, ui, "winloader-", "WinLoader", 0);
+    }
+
+    public static boolean hasSystem(Saf s) {
+        try { return s.find("2H4Y/SYSTEM/system.sfs") != null; } catch (IOException e) { return false; }
+    }
+
+    public static String systemVersion(Saf s) {
+        try { String v = s.readText("2H4Y/BOOT/system.version", 64); return v == null ? null : v.trim(); } catch (IOException e) { return null; }
+    }
+
+    /** 2H4Y System (eigene Linux-Umgebung) auf den Stick. */
+    public static String installSystem(Saf s, File cacheDir, Ui ui) throws Exception {
+        return installBundle(s, cacheDir, ui, "system-", "2H4Y System", 1100L * 1024 * 1024);
+    }
+
+    static String installBundle(Saf s, File cacheDir, Ui ui, String prefix, String label, long extraFree) throws Exception {
+        ui.log("Suche neueste " + label + "-Version auf GitHub ...", 0);
+        Net.Release r = Net.latest(prefix);
+        if (r == null || r.zipUrl == null) throw new IOException("kein " + label + " auf GitHub gefunden");
+        long free = s.freeBytes();
+        if (extraFree > 0 && free >= 0 && free < extraFree + 600L * 1024 * 1024)
+            throw new IOException(String.format(Locale.GERMANY, "zu wenig Platz auf dem Stick: %.1f GB frei (mind. %.1f GB)", free / 1e9, (extraFree + 600L * 1024 * 1024) / 1e9));
+        File zip = new File(cacheDir, prefix + "bundle.zip");
+        Net.downloadVerified(r.zipUrl, r.shaUrl, zip, (d, t) -> { ui.progress(d, t, "Lade " + label); return !ui.cancelled(); });
         ui.log("Download geprueft (SHA-256)", 1);
         boolean had = hasWinLoader(s);
         boolean winOnStick = s.find("autounattend.xml") != null && s.find("sources") != null;
@@ -96,6 +116,7 @@ public final class Jobs {
             }
         }
         boolean hasConf = s.find("2H4Y/WINLOAD/winload.conf") != null;
+        String oldSys = prefix.equals("system-") ? systemVersion(s) : null;
         long total = zip.length(), done = 0; int n = 0;
         try (ZipInputStream z = new ZipInputStream(new FileInputStream(zip))) {
             ZipEntry e; byte[] buf = new byte[65536];
@@ -112,7 +133,11 @@ public final class Jobs {
             }
         }
         zip.delete();
-        ui.log("WinLoader v" + r.version + " auf dem Stick (" + n + " Dateien). PC vom Stick starten - der Rest laeuft von allein.", 1);
+        if (oldSys != null && !oldSys.equals(r.version) && s.find("2H4Y/SYSTEM/persist.img") != null) {
+            s.writeText("2H4Y/SYSTEM/persist.reset", "Update von " + oldSys + " auf " + r.version + "\n", true);
+            ui.log("Gespeicherte Aenderungen (nachinstallierte Programme, WLAN) werden beim naechsten Start zurueckgesetzt - sie passen nicht zur neuen Version", 2);
+        }
+        ui.log(label + " v" + r.version + " auf dem Stick (" + n + " Dateien). PC vom Stick starten (F12/F11/Esc/F8).", 1);
         return r.version;
     }
 

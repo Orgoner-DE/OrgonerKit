@@ -96,7 +96,7 @@ public class MainActivity extends Activity implements Jobs.Ui {
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, -2);
         hp.topMargin = dp(10);
         root.addView(hs, hp);
-        for (String[] t : new String[][]{{"stick", "STICK"}, {"doc", "STICKDOC"}, {"win", "WINDOWS 10"}, {"rep", "BERICHTE"}, {"hilfe", "HILFE & UPDATE"}}) {
+        for (String[] t : new String[][]{{"stick", "STICK"}, {"sys", "2H4Y SYSTEM"}, {"doc", "STICKDOC"}, {"win", "WINDOWS 10"}, {"rep", "BERICHTE"}, {"hilfe", "HILFE & UPDATE"}}) {
             Button bt = button(t[1], CYAN);
             bt.setTag(t[0]);
             bt.setOnClickListener(v -> showTab((String) v.getTag()));
@@ -277,6 +277,7 @@ public class MainActivity extends Activity implements Jobs.Ui {
         content.removeAllViews();
         switch (t) {
             case "stick": tabStick(); break;
+            case "sys": tabSystem(); break;
             case "doc": tabDoc(); break;
             case "win": tabWin(); break;
             case "rep": tabReports(); break;
@@ -297,7 +298,8 @@ public class MainActivity extends Activity implements Jobs.Ui {
                 String doc = Jobs.stickDocVersion(s);
                 boolean win = false, efi = false;
                 try { win = s.find("autounattend.xml") != null && s.find("sources") != null; efi = s.find("EFI/BOOT") != null; } catch (Exception ignored) {}
-                final boolean fWin = win, fEfi = efi, fWl = Jobs.hasWinLoader(s);
+                final boolean fWin = win, fEfi = efi, fWl = Jobs.hasWinLoader(s), fSys = Jobs.hasSystem(s);
+                final String fSysV = fSys ? Jobs.systemVersion(s) : null;
                 ui.post(() -> {
                     StringBuilder sb = new StringBuilder();
                     sb.append("Laufwerk: ").append(s.volumeName()).append('\n');
@@ -306,7 +308,8 @@ public class MainActivity extends Activity implements Jobs.Ui {
                     sb.append("StickDoc: ").append(doc == null ? "nicht drauf" : "v" + doc).append('\n');
                     sb.append("Windows-10-Installation: ").append(fWin ? "ja" : "nein").append('\n');
                     sb.append("Bootfaehig (UEFI): ").append(fEfi ? "ja" : "nein");
-                    if (fWl) sb.append("\nWinLoader: drauf");
+                    if (fSys) sb.append("\n2H4Y System: v").append(fSysV == null ? "?" : fSysV);
+                    else if (fWl) sb.append("\nWinLoader: drauf");
                     st.setText(sb.toString());
                     if (fs != null && !fs.contains("vfat") && !fs.contains("fat32") && !fs.equals("msdos")) {
                         para(c, "Achtung: Zum Starten am PC (UEFI) muss der Stick FAT32 sein. Mit der App 2H4Y USB Format auf FAT32 formatieren und danach hier neu verbinden.", YEL);
@@ -332,6 +335,7 @@ public class MainActivity extends Activity implements Jobs.Ui {
         para(h, "• StickDoc (Windows-Werkzeugkasten) auf den Stick spielen und aktuell halten\n"
                 + "• Windows-10-Installationsstick bauen - bootfaehig, mit Autoskript, auch fuer PCs mit Windows 11\n"
                 + "• Berichte vom Stick lesen und weiterschicken, wenn du jemandem hilfst\n"
+                + "• 2H4Y System: eigene Linux-Umgebung mit Menue auf den Stick\n"
                 + "• Formatieren auf FAT32 macht die App 2H4Y USB Format", TXT);
     }
 
@@ -368,6 +372,26 @@ public class MainActivity extends Activity implements Jobs.Ui {
                 for (String n : i.editions) if (n.contains("Windows 11")) { log("Das ist eine Windows-11-ISO - fuer Windows 10 bitte die Windows-10-ISO nehmen", 2); break; }
             }, () -> showTab("win"));
         }
+    }
+
+    // ---------------------------------------------------------------- 2H4Y SYSTEM
+    void tabSystem() {
+        LinearLayout c = card("2H4Y System - eigene Linux-Umgebung", MAG);
+        para(c, "Ein komplettes Linux (Ubuntu-Basis) auf dem Stick, mit Menue im 2H4Y-Look. Startet an jedem PC vom Stick (UEFI, Secure Boot) und nach einmal \"BIOS-Start\" auch an alten PCs. Beim ersten Start richtet es sich Speicher ein - dann bleiben nachinstallierte Programme und WLAN-Passwoerter.\n\n"
+                + "Menue: Windows 10 laden · Boot-Doktor (Fehler 1962) · Virenscan · Daten retten · Datentraeger/SMART · Netzwerk/WLAN · Dateimanager · Berichte · Update · Linux-Shell", TXT);
+        bigButton("2H4Y System auf den Stick (ca. 570 MB)", MAG, v -> {
+            if (!needStick()) return;
+            new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("2H4Y System aufspielen?")
+                    .setMessage("Laedt ca. 570 MB von GitHub (am besten im WLAN) und schreibt sie auf den Stick. StickDoc, Berichte und Windows-Dateien bleiben. Stick: FAT32, ab 4 GB (fuer Windows 10 ab 16 GB).")
+                    .setPositiveButton("AUFSPIELEN", (d, w) -> run("2H4Y System aufspielen", () -> Jobs.installSystem(saf, getCacheDir(), this), () -> showTab("sys")))
+                    .setNegativeButton("Abbrechen", null).show();
+        });
+        LinearLayout h = card("So startest du es", CYAN);
+        para(h, "• Am PC: Stick rein, beim Einschalten F12 / F11 / Esc / F8 druecken, den Stick (UEFI) waehlen.\n"
+                + "• Aus Windows heraus: StickDoc > 2H4Y System > \"Neustart ins Boot-System\".\n"
+                + "• In Windows (ohne Neustart): StickDoc > 2H4Y System > \"In Windows installieren\" - dieselbe Oberflaeche laeuft dann als Fenster.\n"
+                + "• Updates: im System Menue U, oder hier nochmal aufspielen.", TXT);
     }
 
     // ---------------------------------------------------------------- STICKDOC
