@@ -16,8 +16,9 @@ tap() {
 }
 adb shell am start -n $P/.MainActivity; sleep 8; shot 01_start
 tap "Los"; sleep 2; shot 02_plattform
-tap "KINDconnect"; sleep 3; shot 03_status
-tap "BERWACHUNG STARTEN"; sleep 5; shot 04_waechter
+tap "KINDconnect"; sleep 5; shot 03_tuneup
+tap "OK"; sleep 3; shot 04_status
+tap "BERWACHUNG STARTEN"; sleep 4
 tap "Später"; sleep 2
 adb shell dumpsys activity services $P > $OUT/services.txt
 grep -q "WatchService" $OUT/services.txt && echo "Waechter laeuft" >> $OUT/steps.txt || echo "WAECHTER LAEUFT NICHT" >> $OUT/steps.txt

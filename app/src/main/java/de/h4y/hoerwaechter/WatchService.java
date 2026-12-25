@@ -44,6 +44,8 @@ public class WatchService extends Service {
     private final Map<String, Runnable> healChecks = new HashMap<>();
     private final java.util.Set<String> healed = new java.util.HashSet<>();
     private final java.util.Set<String> healedDirect = new java.util.HashSet<>();
+    private final java.util.Set<String> waitLogged = new java.util.HashSet<>();
+    private RangeGuard guard;
 
     public static void start(Context c) {
         Intent i = new Intent(c, WatchService.class);
@@ -127,6 +129,20 @@ public class WatchService extends Service {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(rx, f, Context.RECEIVER_EXPORTED);
         else registerReceiver(rx, f);
 
+        guard = new RangeGuard(this, h, (addr, name) -> {
+            // Hörgerät ist wieder in Reichweite: mit Systemrechten Profil sofort verbinden,
+            // und falls es sich trotzdem nicht verbindet, greift nach 20 s die Auto-Reparatur.
+            if (Sys.ready()) Sys.profile(this, addr, name, "connect", null);
+            if (Prefs.autoHeal(this)) {
+                waitLogged.remove(addr);
+                Runnable old = healChecks.remove(addr);
+                if (old != null) h.removeCallbacks(old);
+                Runnable r = () -> tryHeal(addr, name);
+                healChecks.put(addr, r);
+                h.postDelayed(r, 20_000);
+            }
+        });
+
         BtState bt = BtState.get(this);
         bt.connectProxies();
         lastBt = bt.btOn();
@@ -149,6 +165,7 @@ public class WatchService extends Service {
         if (running) {
             running = false;
             try { unregisterReceiver(rx); } catch (Exception ignored) {}
+            if (guard != null) guard.disarmAll();
             EventLog.info(this, "Überwachung beendet");
         }
         if (h != null) h.removeCallbacksAndMessages(null);
@@ -165,6 +182,7 @@ public class WatchService extends Service {
             int st = i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1);
             if (st == BluetoothAdapter.STATE_OFF) {
                 EventLog.add(this, EventLog.BT_OFF, "", "", "Bluetooth am Handy ausgeschaltet", 0);
+                if (guard != null) guard.forgetAll();
             } else if (st == BluetoothAdapter.STATE_ON) {
                 EventLog.add(this, EventLog.BT_ON, "", "", "Bluetooth am Handy eingeschaltet", 0);
                 bt.connectProxies();
@@ -248,8 +266,14 @@ public class WatchService extends Service {
                 if (hc != null) h.removeCallbacks(hc);
                 healed.remove(d.addr);
                 healedDirect.remove(d.addr);
+                waitLogged.remove(d.addr);
+                if (guard != null && guard.isArmed(d.addr)) h.postDelayed(() -> guard.disarm(d.addr), 5000);
                 if (nm != null) nm.cancel(alarmId(d.addr));
             }
+        }
+        // Reichweiten-Wächter: jedes getrennte Hörgerät hat einen wartenden Verbindungsauftrag
+        if (guard != null && btOn && Prefs.rangeGuard(this)) {
+            for (BtState.Dev d : s) if (!d.connected()) guard.arm(d.addr, d.name);
         }
         lastBt = btOn;
         updateRunNotif(s);
@@ -278,6 +302,13 @@ public class WatchService extends Service {
             else { others++; if (d.connected()) othersConnected++; }
         }
         if (me == null || me.connected()) return;
+        // Außer Reichweite? Dann bringt ein Neustart nichts – der Reichweiten-Wächter verbindet automatisch.
+        // (Ist die andere Seite verbunden, ist das Gerät sicher in Reichweite – dann trotzdem reparieren.)
+        if (Prefs.rangeGuard(this) && guard != null && guard.isArmed(addr) && !guard.seen(addr) && othersConnected == 0) {
+            if (waitLogged.add(addr))
+                EventLog.add(this, EventLog.RAW, addr, me.name, me.name + " außer Reichweite – verbindet automatisch, sobald es zurück ist", 0);
+            return;
+        }
         if (healed.contains(addr)) return; // nur ein Versuch pro Abbruch
         if (Prefs.healOneSide(this) && others > 0 && othersConnected == 0) {
             EventLog.add(this, EventLog.RAW, addr, me.name, "Auto-Reparatur übersprungen: beide Seiten getrennt (Ladegerät oder ausgeschaltet?)", 0);

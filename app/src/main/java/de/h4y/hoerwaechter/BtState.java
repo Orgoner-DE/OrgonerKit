@@ -146,8 +146,9 @@ public final class BtState {
 
     public static class Dev {
         public String addr, name, side;
-        public boolean acl, asha, le;
-        public boolean connected() { return acl || asha || le; }
+        public boolean acl, asha, le, profileDev;
+        /** Hörgeräte mit Streaming-Profil gelten nur mit Profil als verbunden (eine reine Hilfsverbindung zählt nicht). */
+        public boolean connected() { return profileDev ? (asha || le) : (acl || asha || le); }
     }
 
     /** Erkennt Hörgeräte, die gerade über ASHA/LE Audio verbunden sind, und nimmt sie in die Überwachung auf. */
@@ -182,7 +183,9 @@ public final class BtState {
                     v.acl = r != null ? r : Boolean.TRUE.equals(aclMap.get(addr));
                     v.asha = stateOf(asha, d) == BluetoothProfile.STATE_CONNECTED;
                     v.le = stateOf(le, d) == BluetoothProfile.STATE_CONNECTED;
+                    if (v.asha || v.le) Prefs.setProfileDev(app, addr);
                 }
+                v.profileDev = Prefs.profileDev(app, addr);
             } catch (Exception e) {
                 v.name = addr;
             }

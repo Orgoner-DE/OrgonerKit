@@ -69,7 +69,7 @@ public final class Prefs {
     public static void setShowRaw(Context c, boolean on) { sp(c).edit().putBoolean("show_raw", on).apply(); }
 
     // ---- Auto-Reparatur (Status überschreiben) ----
-    public static boolean autoHeal(Context c) { return sp(c).getBoolean("auto_heal", false); }
+    public static boolean autoHeal(Context c) { return sp(c).getBoolean("auto_heal", true); }
     public static void setAutoHeal(Context c, boolean on) { sp(c).edit().putBoolean("auto_heal", on).apply(); }
 
     /** Nur eingreifen, wenn eine Seite fehlt und die andere verbunden ist (Ladegerät löst dann nichts aus). */
@@ -106,6 +106,19 @@ public final class Prefs {
     /** Kabelloses Debugging nach dem Shizuku-Start wieder ausschalten. */
     public static boolean debugOff(Context c) { return sp(c).getBoolean("debug_off", true); }
     public static void setDebugOff(Context c, boolean on) { sp(c).edit().putBoolean("debug_off", on).apply(); }
+
+    // ---- Reichweiten-Wächter & Tune-up ----
+    public static boolean rangeGuard(Context c) { return sp(c).getBoolean("range_guard", true); }
+    public static void setRangeGuard(Context c, boolean on) { sp(c).edit().putBoolean("range_guard", on).apply(); }
+
+    public static boolean tuneDone(Context c) { return sp(c).getBoolean("tune_done", false); }
+    public static void setTuneDone(Context c, boolean on) { sp(c).edit().putBoolean("tune_done", on).apply(); }
+
+    /** Gerät nutzt ein Hörgeräte-Profil (ASHA/LE Audio) – dann zählt nur das Profil als „verbunden“. */
+    public static boolean profileDev(Context c, String addr) { return sp(c).getBoolean("prof_" + addr, false); }
+    public static void setProfileDev(Context c, String addr) {
+        if (!profileDev(c, addr)) sp(c).edit().putBoolean("prof_" + addr, true).apply();
+    }
 
     // ---- Checkliste ----
     public static boolean checked(Context c, String key) { return sp(c).getBoolean("chk_" + key, false); }

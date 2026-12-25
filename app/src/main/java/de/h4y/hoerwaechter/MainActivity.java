@@ -121,6 +121,72 @@ public class MainActivity extends Activity {
         h.removeCallbacks(tick);
         h.postDelayed(tick, 1200);
         if (!updateChecked && Prefs.autoUpdate(this)) { updateChecked = true; checkUpdate(false); }
+        // Automatisches Tune-up nach der Installation (sobald die Einführung durch ist)
+        if (!tuneShown && !Prefs.tuneDone(this) && !Prefs.firstStart(this) && BtState.get(this).hasConnectPerm()) {
+            tuneShown = true;
+            h.postDelayed(() -> runTuneUp(true), 900);
+        }
+    }
+
+    private boolean tuneShown;
+    private List<Tuner.Item> lastTune;
+
+    /** Tune-up ausführen; beim ersten Mal als Dialog mit Ergebnis. */
+    private void runTuneUp(boolean dialog) {
+        if (isFinishing()) return;
+        tuneShown = true;
+        lastTune = Tuner.run(this);
+        render(false);
+        if (!dialog) { toastLong("Tune-up fertig: " + Tuner.okCount(lastTune) + " OK, " + Tuner.warnCount(lastTune) + " Hinweis(e)"); return; }
+        StringBuilder b = new StringBuilder();
+        for (Tuner.Item i : lastTune) b.append(i.state == Tuner.OK ? "✓ " : i.state == Tuner.WARN ? "⚠ " : "• ").append(i.title).append('\n');
+        AlertDialog.Builder d = new AlertDialog.Builder(this)
+                .setTitle("Tune-up erledigt")
+                .setMessage("Automatisch eingerichtet – getrennte Hörgeräte verbinden sich von selbst wieder, sobald sie in Reichweite sind.\n\n" + b)
+                .setPositiveButton("OK", null);
+        if (!Actions.selfBatteryFree(this)) d.setNeutralButton("Akku freigeben", (x, y) -> Actions.requestSelfBatteryFree(this));
+        d.show();
+    }
+
+    private void renderTune() {
+        LinearLayout c = Ui.card(this, Ui.OK);
+        boolean done = Prefs.tuneDone(this);
+        boolean guardOn = Prefs.rangeGuard(this), heal = Prefs.autoHeal(this);
+        title(c, done ? "✓ TUNE-UP AKTIV" : "TUNE-UP", done ? Ui.OK : Ui.CYAN);
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        line(sb, "Auto-Wiederverbinden in Reichweite", guardOn ? "an" : "aus", guardOn ? Ui.OK : Ui.WARN);
+        line(sb, "Auto-Reparatur", heal ? "an" : "aus", heal ? Ui.OK : Ui.WARN);
+        line(sb, "Wächter", WatchService.running ? "läuft" : "aus", WatchService.running ? Ui.OK : Ui.WARN);
+        TextView st = Ui.text(this, sb, 13, Ui.TEXT, false);
+        st.setPadding(0, Ui.dp(this, 6), 0, 0);
+        c.addView(st);
+        if (lastTune != null) {
+            for (Tuner.Item i : lastTune) {
+                if (i.state == Tuner.OK) continue;
+                int col = i.state == Tuner.WARN ? Ui.WARN : Ui.DIM;
+                TextView t = Ui.mono(this, (i.state == Tuner.WARN ? "⚠ " : "• ") + i.title.toUpperCase(Locale.GERMANY), 11, col);
+                t.setPadding(0, Ui.dp(this, 10), 0, 0);
+                c.addView(t);
+                dim(c, i.detail);
+                switch (i.fix) {
+                    case Tuner.FIX_BATTERY: fullButton(c, "AKKU FREIGEBEN", Ui.WARN, v -> Actions.requestSelfBatteryFree(this)); break;
+                    case Tuner.FIX_AUTOSTART: fullButton(c, "AUTOSTART ÖFFNEN", Ui.CYAN, v -> Actions.autostart(this)); break;
+                    case Tuner.FIX_BT: fullButton(c, "BLUETOOTH-EINSTELLUNGEN", Ui.CYAN, v -> Actions.bluetooth(this)); break;
+                    case Tuner.FIX_WIFI: fullButton(c, "WLAN-EINSTELLUNGEN", Ui.CYAN, v -> {
+                        try { startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); } catch (Exception ignored) {}
+                    }); break;
+                    case Tuner.FIX_PERM: fullButton(c, "BERECHTIGUNG ERTEILEN", Ui.WARN, v -> askPermissions()); break;
+                    default: break;
+                }
+            }
+        } else {
+            dim(c, "Verbindet getrennte Hörgeräte automatisch wieder, sobald sie in Reichweite sind – das Handy bleibt dabei unsichtbar. Prüft dazu Akku-Sparen, Kopplungen und WLAN-Störungen.");
+        }
+        LinearLayout r = Ui.row(this);
+        r.addView(Ui.button(this, done ? "TUNE-UP PRÜFEN" : "TUNE-UP STARTEN", Ui.OK, v -> runTuneUp(!done)));
+        r.addView(Ui.button(this, guardOn ? "REICHWEITE AUS" : "REICHWEITE AN", Ui.DIM, v -> { Prefs.setRangeGuard(this, !Prefs.rangeGuard(this)); render(false); }));
+        c.addView(r);
+        add(c);
     }
 
     @Override protected void onPause() {
@@ -133,6 +199,8 @@ public class MainActivity extends Activity {
         List<String> need = new ArrayList<>();
         if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
             need.add(Manifest.permission.BLUETOOTH_CONNECT);
+        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED)
+            need.add(Manifest.permission.BLUETOOTH_SCAN);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             need.add(Manifest.permission.POST_NOTIFICATIONS);
         if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 1);
@@ -206,6 +274,8 @@ public class MainActivity extends Activity {
             fullButton(c, "APP-EINSTELLUNGEN ÖFFNEN", Ui.DIM, v -> Actions.appInfo(this, getPackageName()));
             add(c);
         }
+
+        renderTune();
 
         // Wächter
         boolean on = WatchService.running;
@@ -645,6 +715,7 @@ public class MainActivity extends Activity {
                     Prefs.setPlatform(this, which);
                     dlg.dismiss();
                     render(false);
+                    if (!Prefs.tuneDone(this)) h.postDelayed(() -> runTuneUp(true), 600);
                 })
                 .setNegativeButton("Abbrechen", null)
                 .show();

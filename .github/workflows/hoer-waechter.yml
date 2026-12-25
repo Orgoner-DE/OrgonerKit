@@ -33,7 +33,7 @@ jobs:
           set -e
           N=${{ github.run_number }}
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/HoerWaechter-1.3.$N.apk
+          cp app/build/outputs/apk/release/app-release.apk out/HoerWaechter-1.4.$N.apk
           cp app/build/outputs/apk/release/app-release.apk out/HoerWaechter.apk
           ls -la out
       - uses: actions/upload-artifact@v4
@@ -42,23 +42,24 @@ jobs:
           path: out/HoerWaechter.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: HoerWaechter-1.3.${{ github.run_number }}
-          path: out/HoerWaechter-1.3.${{ github.run_number }}.apk
+          name: HoerWaechter-1.4.${{ github.run_number }}
+          path: out/HoerWaechter-1.4.${{ github.run_number }}.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: hoer-waechter-${{ github.run_number }}
-          name: Hör-Wächter 1.3.${{ github.run_number }}
+          name: Hör-Wächter 1.4.${{ github.run_number }}
           body: |
             2H4Y // HÖR-WÄCHTER – Bluetooth-Monitor für Hörgeräte (KINDconnect, KINDiLink, KINDwings u. a.).
             Download: **HoerWaechter.apk** (immer gleicher Name) oder die versionierte APK.
             Zeigt den Verbindungsstatus live, protokolliert Abbrüche mit Ausfallzeit, führt durch die Fix-Checkliste.
-            Neu in 1.3: Einmal-Einrichtung – danach startet der System-Modus nach jedem Neustart automatisch, Kabelloses Debugging wird danach wieder ausgeschaltet.
+            Neu in 1.4: Auto-Wiederverbinden in Reichweite (Handy bleibt unsichtbar), automatisches Tune-up bei der Installation mit WLAN-Check.
+            Seit 1.3: Einmal-Einrichtung – danach startet der System-Modus nach jedem Neustart automatisch, Kabelloses Debugging wird danach wieder ausgeschaltet.
             Seit 1.2: System-Modus über Shizuku – Hörgeräte-Profile (ASHA/LE Audio) direkt verbinden, trennen, Auto-Verbinden erzwingen, System-Diagnose.
             Seit 1.1: Eingreifen – Bluetooth neu starten (auch automatisch bei Abbruch), Verbindung anstoßen, Kopplung entfernen und neu koppeln.
             Steuert keine Hörgeräte-Funktionen (Lautstärke, Programme).
           files: |
             out/HoerWaechter.apk
-            out/HoerWaechter-1.3.${{ github.run_number }}.apk
+            out/HoerWaechter-1.4.${{ github.run_number }}.apk
 
   # Rauchtest: echte Android-Emulatoren, ohne Shizuku – Screenshots landen im Branch hoer-waechter-tests-apiNN
   smoketest:
