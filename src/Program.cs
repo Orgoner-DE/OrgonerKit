@@ -22,7 +22,7 @@ namespace HomeCenter
 {
     static class Program
     {
-        public const string Version = "1.3.0";
+        public const string Version = "1.4.0";
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
 
         [STAThread]
@@ -67,7 +67,7 @@ namespace HomeCenter
 
         public MainForm(bool hidden)
         {
-            startHidden = hidden; Text = "2H4Y // HOMECENTER"; BackColor = Color.FromArgb(9, 11, 18); MinimumSize = new Size(480, 420); StartPosition = FormStartPosition.CenterScreen;
+            startHidden = hidden; Text = "GEISTER // HOME CENTER"; BackColor = Color.FromArgb(9, 11, 18); MinimumSize = new Size(480, 420); StartPosition = FormStartPosition.CenterScreen;
             var wa = Screen.PrimaryScreen.WorkingArea; ClientSize = new Size(Math.Min(1360, wa.Width - 80), Math.Min(840, wa.Height - 100)); AutoScaleMode = AutoScaleMode.Dpi;
             try { Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
             var menu = new ContextMenuStrip(); menu.Items.Add("Öffnen", null, (s, e) => Reveal()); menu.Items.Add("Beenden", null, (s, e) => { quit = true; Close(); });
@@ -95,6 +95,7 @@ namespace HomeCenter
                 await v.EnsureCoreWebView2Async(env); var c = v.CoreWebView2; string home = "http://127.0.0.1:" + Web.Port + "/";
                 c.Settings.AreDevToolsEnabled = false; c.Settings.AreDefaultContextMenusEnabled = false; c.Settings.IsStatusBarEnabled = false; c.Settings.IsZoomControlEnabled = true; c.Settings.IsPasswordAutosaveEnabled = false; c.Settings.IsGeneralAutofillEnabled = false; c.Settings.AreBrowserAcceleratorKeysEnabled = false;
                 c.NavigationStarting += (s, e) => { if (!e.Uri.StartsWith(home, StringComparison.Ordinal)) e.Cancel = true; };
+                c.PermissionRequested += (s, e) => { e.State = e.PermissionKind == CoreWebView2PermissionKind.Microphone && e.Uri.StartsWith(home, StringComparison.Ordinal) ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny; }; // nur das Mikrofon, nur fuer das eigene Fenster
                 c.NewWindowRequested += (s, e) => { e.Handled = true; if (e.Uri.StartsWith("https://", StringComparison.Ordinal)) Process.Start(new ProcessStartInfo(e.Uri) { UseShellExecute = true }); };
                 c.ContainsFullScreenElementChanged += (s, e) => Full(c.ContainsFullScreenElement);
                 c.ProcessFailed += (s, e) => { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) BeginInvoke((Action)(() => { Controls.Remove(v); v.Dispose(); web = null; Init(); })); else if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) BeginInvoke((Action)(() => c.Reload())); };

@@ -22,6 +22,28 @@ namespace HomeCenter
         public static object FxGet() { lock (l) return Load("filter.json"); }
         public static void FxSet(string id, Dictionary<string, object> f) { lock (l) { var a = Load("filter.json"); a[id] = f; Save("filter.json", a); } }
 
+        // Tastenbelegung im Kamerabild, eigene Datei
+        public static object HudGet() { lock (l) { var a = Load("tasten.json"); Dictionary<string, object> k; return new { keys = a.TryGetValue("keys", out k) ? k : null, seen = a.ContainsKey("seen") }; } }
+        public static void HudSet(Dictionary<string, object> d) { lock (l) { var a = Load("tasten.json"); var k = d.ContainsKey("keys") ? d["keys"] as Dictionary<string, object> : null; if (k != null) a["keys"] = k; if (d.B("seen")) a["seen"] = new Dictionary<string, object>(); Save("tasten.json", a); } }
+
+        /// Infrarot an/aus: Lampe schalten und den Tag/Nacht-Filter passend stellen, denn mit Tagfilter sieht die Kamera kein Infrarot
+        static List<KeyValuePair<string, string>> IrPlan(List<Ctl> r, bool on)
+        {
+            var p = new List<KeyValuePair<string, string>>(); var h = r.Find(x => x.Key == "infrared"); if (h != null) { bool num = h.Opts.Contains("0"); p.Add(new KeyValuePair<string, string>("infrared", on ? (num ? "1" : "open") : (num ? "0" : "close"))); return p; }
+            var f = r.Find(x => x.Key == "IrCutFilter" && x.Opts.Contains(on ? "OFF" : "ON")); if (f != null) p.Add(new KeyValuePair<string, string>("IrCutFilter", on ? "OFF" : "ON"));
+            var a = r.Find(x => x.Key.StartsWith("aux:", StringComparison.Ordinal) && x.Key.IndexOf("irlamp", StringComparison.OrdinalIgnoreCase) >= 0); string v = a == null ? null : a.Opts.FirstOrDefault(o => o.EndsWith(on ? "|On" : "|Off", StringComparison.OrdinalIgnoreCase)); if (v != null) p.Add(new KeyValuePair<string, string>(a.Key, v)); return p;
+        }
+        static readonly Dictionary<string, string> lamp = new Dictionary<string, string>(); // Lampenzustand laesst sich nicht abfragen
+        public static string Ir(Camera c)
+        {
+            string w; var r = Read(c, out w); if (IrPlan(r, true).Count == 0) return "none"; var h = r.Find(x => x.Key == "infrared"); if (h != null) return h.Value == "open" || h.Value == "1" ? "on" : h.Value == "close" || h.Value == "0" ? "off" : "auto";
+            var f = r.Find(x => x.Key == "IrCutFilter"); if (f != null) return f.Value == "OFF" ? "on" : f.Value == "ON" ? "off" : "auto"; string s; lock (l) return lamp.TryGetValue(c.Id, out s) ? s : "auto";
+        }
+        public static void IrSet(Camera c, bool on)
+        {
+            string w; var r = Read(c, out w); var p = IrPlan(r, on); if (p.Count == 0) throw new CamException("Diese Kamera lässt Infrarot nicht von außen schalten"); foreach (var k in p) Set(c, k.Key, k.Value); lock (l) lamp[c.Id] = on ? "on" : "off";
+        }
+
         static string Http(Camera c, string path)
         {
             try { using (var r = CamStream.MakeReq("http://" + c.Host + path, c.User, c.Pass).GetResponse()) using (var s = new StreamReader(r.GetResponseStream())) { var b = new char[16384]; int n = s.ReadBlock(b, 0, b.Length); return new string(b, 0, n); } }
