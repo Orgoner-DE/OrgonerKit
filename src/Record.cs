@@ -10,11 +10,14 @@ namespace HomeCenter
     /// Schreibt den Originalstream 1:1 in eine MP4 (kein Umrechnen, kaum CPU). Fragmentiert = auch nach Absturz abspielbar.
     class Mp4Recorder : IRecorder
     {
-        readonly FileStream fs; readonly VideoInfo v; readonly bool h265; uint seq; ulong dts; double lastTs = -1;
+        readonly Stream fs; readonly VideoInfo v; readonly double maxUs = 1e6; readonly bool h265; uint seq; ulong dts; double lastTs = -1;
         readonly List<Frame> frag = new List<Frame>(); bool started;
         public string Path { get; private set; }
 
         public Mp4Recorder(string path, VideoInfo vi) { Path = path; v = vi; h265 = vi.Codec == "h265"; fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read, 1 << 16); }
+
+        /// Live-Ausgabe (Fernseher): kurze Haeppchen statt Datei
+        public Mp4Recorder(Stream s, VideoInfo vi, double fragUs) { v = vi; h265 = vi.Codec == "h265"; fs = s; maxUs = fragUs; }
 
         static byte[] Box(string t, params byte[][] c)
         {
@@ -54,7 +57,7 @@ namespace HomeCenter
         {
             if (f.Kind != 1) return;
             if (!started) { if (!f.Key) return; Header(); started = true; }
-            if (frag.Count > 0 && (f.Key || f.TsUs - frag[0].TsUs > 1e6)) Flush(f.TsUs);
+            if (frag.Count > 0 && (f.Key || f.TsUs - frag[0].TsUs > maxUs)) Flush(f.TsUs);
             frag.Add(f);
         }
 
@@ -79,7 +82,7 @@ namespace HomeCenter
         public void Dispose()
         {
             try { if (frag.Count > 0) Flush(frag[frag.Count - 1].TsUs + 40000); } catch { }
-            fs.Close(); if (!started) try { File.Delete(Path); } catch { }
+            fs.Close(); if (!started && Path != null) try { File.Delete(Path); } catch { }
         }
     }
 
@@ -119,7 +122,7 @@ namespace HomeCenter
                 uint end = (uint)fs.Position; T("idx1"); w.Write(idx.Count * 16); foreach (var i in idx) { T("00dc"); w.Write(0x10); w.Write(i[0]); w.Write(i[1]); }
                 w.Flush(); fs.Position = 0; Header((uint)idx.Count, idx.Count > 1 && t1 > t0 ? Math.Max(0.1, (idx.Count - 1) * 1000.0 / (t1 - t0)) : 10); w.Flush(); fs.Position = movi - 4; w.Write(end - movi);
             }
-            w.Flush(); fs.Close(); if (!started) try { File.Delete(Path); } catch { }
+            w.Flush(); fs.Close(); if (!started && Path != null) try { File.Delete(Path); } catch { }
         }
     }
 }

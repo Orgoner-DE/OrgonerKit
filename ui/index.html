@@ -12,25 +12,31 @@
   <div class="brand"><b>HOMECENTER</b><span>2H4Y // Mittelthüringen 777</span></div>
   <nav id="nav" aria-label="Bereiche">
     <button data-tab="live" class="on">Live</button>
+    <button data-tab="guard">Wächter</button>
     <button data-tab="devs">Geräte</button>
     <button data-tab="set">Einstellungen</button>
   </nav>
   <button id="upd" class="btn hot" hidden>Update</button>
   <button id="fix" class="btn" hidden>Reparieren</button>
+  <button id="tvb" class="btn" hidden>TV</button>
   <button id="padb" class="btn" aria-expanded="false">Pads</button>
   <button id="add" class="btn">Kamera hinzufügen</button>
 </header>
 <main>
   <section id="live"></section>
+  <section id="guard" hidden></section>
   <section id="devs" hidden></section>
   <section id="set" hidden></section>
 </main>
 <aside id="pads" aria-label="Sample-Pads" hidden></aside>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="motion.js"></script>
 <script src="player.js"></script>
 <script src="audio.js"></script>
 <script src="app.js"></script>
 <script src="pads.js"></script>
+<script src="tv.js"></script>
+<script src="guard.js"></script>
 </body>
 </html>

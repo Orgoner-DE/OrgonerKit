@@ -15,7 +15,7 @@ async function prep(p) {
     let v; if (p.Built) v = { hi: PadAudio.synth(p.Built, 48000), lo: PadAudio.synth(p.Built, 8000) };
     else { const r = await fetch('/pad/' + p.N); if (!r.ok) throw Error('Sample fehlt, bitte neu laden'); const b = await r.arrayBuffer(); v = { hi: await PadAudio.decode(b, 48000), lo: await PadAudio.decode(b, 8000) }; } PD.raw.set(p.N, v);
   }
-  const k = p.N + '|' + (PD.bank.Boost + p.Db); let o = PD.out.get(p.N); if (!o || o.k !== k) { const v = PD.raw.get(p.N), db = PD.bank.Boost + p.Db; o = { k, hi: PadAudio.chain(v.hi, 48000, db), lo: PadAudio.pcm16(PadAudio.chain(v.lo, 8000, db)) }; PD.out.set(p.N, o); } return o;
+  const k = p.N + '|' + (PD.bank.Boost + p.Db); let o = PD.out.get(p.N); if (!o || o.k !== k) { const v = PD.raw.get(p.N), db = PD.bank.Boost + p.Db; r = await PadAudio.render(v.hi, v.lo, db); o = { k, hi: r.hi, lo: r.lo }; PD.out.set(p.N, o); } return o;
 }
 let src; function stopPc() { try { src?.stop(); } catch { } src = null; }
 const hit = run(async n => {

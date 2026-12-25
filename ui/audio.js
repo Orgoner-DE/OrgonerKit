@@ -39,3 +39,7 @@ const PadAudio = {
   },
   pcm16(x) { const o = new Int16Array(x.length); for (let i = 0; i < x.length; i++) { const d = (Math.random() - Math.random()) * .5; o[i] = Math.max(-32768, Math.min(32767, Math.round(x[i] * 32767 + d))); } return o; }
 };
+
+// Im Hintergrund rechnen, damit das Kamerabild beim Laden langer Samples nicht ruckelt
+if (typeof document === 'undefined' && typeof self !== 'undefined') self.onmessage = e => { const { id, hi, lo, db } = e.data, a = PadAudio.chain(hi, 48000, db), b = PadAudio.pcm16(PadAudio.chain(lo, 8000, db)); self.postMessage({ id, hi: a, lo: b }, [a.buffer, b.buffer]); };
+else if (typeof Worker !== 'undefined') PadAudio.render = (hi, lo, db) => { if (!PadAudio.w) { PadAudio.w = new Worker('audio.js'); PadAudio.q = new Map(); PadAudio.w.onmessage = e => { PadAudio.q.get(e.data.id)?.(e.data); PadAudio.q.delete(e.data.id); }; } return new Promise(r => { const id = PadAudio.id = (PadAudio.id || 0) + 1; PadAudio.q.set(id, r); PadAudio.w.postMessage({ id, hi, lo, db }); }); };
