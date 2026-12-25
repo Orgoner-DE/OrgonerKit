@@ -1,0 +1,78 @@
+:root{--bg:#090b12;--panel:#11151f;--panel2:#1a2030;--line:#2a3247;--tx:#e9edf7;--mut:#94a0ba;--cy:#29e0f0;--mg:#ff3da8;--ok:#4be08a;--warn:#ffb93d;--bad:#ff5b5b;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:15px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden;user-select:none}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--cy);outline-offset:2px}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.brand{display:flex;flex-direction:column;line-height:1.1;margin-right:12px}
+.brand b{font:600 20px/1.1 Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;font-stretch:condensed;letter-spacing:.06em}
+.brand span{font-size:12px;color:var(--mg)}
+nav{display:flex;gap:2px;margin-right:auto}
+nav button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;color:var(--mut);cursor:pointer}
+nav button.on{color:var(--tx);border-color:var(--cy)}
+nav button:hover{color:var(--tx)}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:8px 14px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--cy)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.main{background:var(--cy);border-color:var(--cy);color:#041317;font-weight:600}
+.btn.hot{background:var(--mg);border-color:var(--mg);color:#1c0010;font-weight:600}
+.btn.del{color:var(--bad)}
+main{flex:1;min-height:0;position:relative}
+section{position:absolute;inset:0;overflow:auto;padding:16px}
+#live{padding:6px;overflow:hidden}
+.grid{display:grid;gap:6px;height:100%;grid-auto-rows:minmax(0,1fr)}
+.tile{position:relative;background:#000;min-width:0;min-height:0;overflow:hidden;border:1px solid var(--line)}
+.tile canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.tile::before,.tile::after{content:"";position:absolute;width:16px;height:16px;z-index:2;pointer-events:none;border:2px solid var(--cy)}
+.tile::before{left:0;top:0;border-right:0;border-bottom:0}
+.tile::after{right:0;bottom:0;border-left:0;border-top:0;border-color:var(--mg)}
+.hud{position:absolute;left:0;right:0;top:0;padding:8px 12px 18px;display:flex;gap:10px;align-items:center;z-index:3;background:linear-gradient(#000b,#0000);text-shadow:0 1px 2px #000;pointer-events:none}
+.hud b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn);flex:none}
+.dot.live{background:var(--ok)}.dot.bad{background:var(--bad)}
+.stat{margin-left:auto;font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+.rec{color:var(--bad);font-weight:600;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.msg{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:40px 24px;color:var(--mut);z-index:1}
+.msg p{margin:0;max-width:46ch}
+.msg .btn{color:var(--tx)}
+.bar{position:absolute;left:0;right:0;bottom:0;z-index:4;padding:22px 10px 10px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;background:linear-gradient(#0000,#000c);opacity:0;transition:opacity .15s}
+.tile:hover .bar,.tile:focus-within .bar,.tile.foc.act .bar{opacity:1}
+.bar .btn{padding:6px 11px;font-size:14px;background:#11151fe6}
+.bar .btn.on{border-color:var(--mg);color:var(--mg)}
+.ptz{position:absolute;right:18px;bottom:70px;z-index:4;display:grid;grid-template-columns:repeat(3,46px);grid-auto-rows:46px;gap:4px}
+.ptz .btn{padding:0;background:#11151fd9;touch-action:none}
+.empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
+.empty h1,.wrap h1{font:600 26px/1.2 Bahnschrift,"DIN Alternate","Segoe UI",sans-serif;margin:0}
+.empty p{color:var(--mut);max-width:52ch;margin:0}
+.wrap{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.wrap h2{font-size:16px;margin:10px 0 0}
+.head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.head h1{margin-right:auto}
+.row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.row>div:first-child{flex:1;min-width:200px}
+.mut{color:var(--mut);font-size:14px}
+.dps{display:flex;gap:14px;flex-wrap:wrap;align-items:center;width:100%}
+.dps label{display:flex;gap:8px;align-items:center}
+input[type=text],input[type=password],select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:9px 11px;user-select:text}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--cy);flex:none}
+input[type=range]{accent-color:var(--mg);width:160px}
+dialog{background:var(--panel);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:20px;width:min(620px,94vw);max-height:92vh;overflow:auto}
+dialog::backdrop{background:#04060bcc}
+dialog h2{margin:0 0 12px;font:600 21px/1.2 Bahnschrift,"DIN Alternate","Segoe UI",sans-serif}
+.f{display:block;margin:0 0 12px}.f>span{display:block;font-size:14px;color:var(--mut);margin-bottom:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.act{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+dialog .act .btn:first-child:not(:only-child){margin-right:auto}
+.list{border:1px solid var(--line);border-radius:4px;max-height:210px;overflow:auto;margin-bottom:14px}
+.list button{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;cursor:pointer}
+.list button:last-child{border:0}.list button:hover,.list button.on{background:var(--panel2)}
+.list button span:last-child{margin-left:auto;color:var(--mut);font-size:14px}
+.list p{margin:0;padding:12px;color:var(--mut)}
+.note{padding:10px 12px;border-radius:4px;background:var(--panel2);margin:0 0 12px;white-space:pre-line}
+.note.ok{background:#12301f}.note.err{background:#3a1720}
+details{margin-bottom:12px}summary{cursor:pointer;color:var(--cy);padding:4px 0 10px}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--cy);border-radius:4px;padding:10px 16px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw}
+#toast.on{opacity:1}#toast.err{border-color:var(--bad)}
+@media(max-width:680px){.two{grid-template-columns:1fr}.stat .x{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

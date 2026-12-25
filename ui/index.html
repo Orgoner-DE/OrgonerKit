@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2H4Y // HOMECENTER</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand"><b>HOMECENTER</b><span>2H4Y // Mittelthüringen 777</span></div>
+  <nav id="nav" aria-label="Bereiche">
+    <button data-tab="live" class="on">Live</button>
+    <button data-tab="devs">Geräte</button>
+    <button data-tab="set">Einstellungen</button>
+  </nav>
+  <button id="upd" class="btn hot" hidden>Update</button>
+  <button id="add" class="btn">Kamera hinzufügen</button>
+</header>
+<main>
+  <section id="live"></section>
+  <section id="devs" hidden></section>
+  <section id="set" hidden></section>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="player.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

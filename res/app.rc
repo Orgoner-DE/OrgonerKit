@@ -1,0 +1,25 @@
+1 ICON "app.ico"
+1 24 "app.manifest"
+1 VERSIONINFO
+FILEVERSION 1,0,0,0
+PRODUCTVERSION 1,0,0,0
+FILEOS 0x4L
+FILETYPE 0x1L
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "040704B0"
+  BEGIN
+   VALUE "CompanyName", "2HARD4YOU"
+   VALUE "FileDescription", "2H4Y HomeCenter"
+   VALUE "FileVersion", "1.0.0"
+   VALUE "ProductName", "2H4Y HomeCenter"
+   VALUE "ProductVersion", "1.0.0"
+   VALUE "OriginalFilename", "HomeCenter.exe"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x407, 1200
+ END
+END
