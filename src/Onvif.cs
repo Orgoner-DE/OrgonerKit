@@ -113,7 +113,7 @@ namespace HomeCenter
             return r;
         }
 
-        static readonly int[] Ports = { 554, 8554, 10554, 80, 8080, 8899, 2020, 6668 };
+        static readonly int[] Ports = { 554, 8554, 6554, 10554, 5543, 80, 8080, 8000, 8899, 2020, 6668 }; static readonly int[] RtspPorts = { 554, 8554, 6554, 10554, 5543, 7070 };
 
         /// Durchsucht nur das eigene Heimnetz (/24 der eigenen Adressen)
         public static List<Dictionary<string, object>> Scan(string extraHost = null)
@@ -123,6 +123,7 @@ namespace HomeCenter
             foreach (var ip in locals) { var i = ip; ts.Add(new Thread(() => WsProbe(i, onvif, names))); }
             foreach (int p in new[] { 6666, 6667 }) { int q = p; ts.Add(new Thread(() => Tuya.Listen(q, 5500, tuya))); }
             var hosts = new HashSet<string>(); if (extraHost != null) hosts.Add(extraHost);
+            foreach (var n in SecondRouter(locals)) for (int i = 1; i < 255; i++) hosts.Add(n + i);
             foreach (var ip in locals) { var b = ip.GetAddressBytes(); for (int i = 1; i < 255; i++) hosts.Add(b[0] + "." + b[1] + "." + b[2] + "." + i); }
             foreach (var ip in locals) hosts.Remove(ip.ToString()); if (extraHost != null) hosts.Add(extraHost);
             ts.Add(new Thread(() => PortScan(hosts, open)));
@@ -132,12 +133,24 @@ namespace HomeCenter
             foreach (var h in all.OrderBy(x => { IPAddress a; if (!IPAddress.TryParse(x, out a)) return 0L; var b = a.GetAddressBytes(); return (long)b[0] << 24 | (long)b[1] << 16 | (long)b[2] << 8 | b[3]; }))
             {
                 HashSet<int> ps; if (!open.TryGetValue(h, out ps)) ps = new HashSet<int>(); string ox; onvif.TryGetValue(h, out ox); Dictionary<string, object> ty; tuya.TryGetValue(h, out ty);
-                bool rtsp = ps.Contains(554) || ps.Contains(8554) || ps.Contains(10554); bool smart = ty != null || ps.Contains(6668);
+                bool rtsp = ps.Any(x => RtspPorts.Contains(x)); bool smart = ty != null || ps.Contains(6668);
                 if (!rtsp && ox == null && !smart) continue;
                 string nm; names.TryGetValue(h, out nm);
                 res.Add(new Dictionary<string, object> { { "ip", h }, { "ports", ps.OrderBy(x => x).ToArray() }, { "kind", rtsp || ox != null ? "cam" : "smart" }, { "smart", smart }, { "onvif", ox ?? "" }, { "name", nm ?? "" }, { "devId", ty.S("gwId") }, { "ver", ty.S("version") } });
             }
             return res;
+        }
+
+        /// Zwei Router hintereinander (z. B. FRITZ!Box hinter Vodafone Station): das vordere Heimnetz ist vom PC aus erreichbar, also mit durchsuchen
+        public static List<string> SecondRouter(List<IPAddress> locals)
+        {
+            var res = new List<string>(); var ts = new List<Thread>();
+            foreach (var n in new[] { "192.168.0.", "192.168.1.", "192.168.2.", "192.168.178." })
+            {
+                string net = n; if (locals.Exists(l => l.ToString().StartsWith(net))) continue;
+                var t = new Thread(() => { foreach (int p in new[] { 80, 443, 53 }) try { Net.Connect(net + "1", p, 700).Close(); lock (res) res.Add(net); return; } catch (CamException) { } }) { IsBackground = true }; t.Start(); ts.Add(t);
+            }
+            foreach (var t in ts) t.Join(3000); lock (res) return new List<string>(res);
         }
 
         static void PortScan(HashSet<string> hosts, Dictionary<string, HashSet<int>> open)
@@ -156,7 +169,7 @@ namespace HomeCenter
                 {
                     var o = pend[i]; var s = (Socket)o[0]; var r = (IAsyncResult)o[1];
                     if (r.IsCompleted) { try { s.EndConnect(r); lock (open) { HashSet<int> hs; if (!open.TryGetValue((string)o[3], out hs)) open[(string)o[3]] = hs = new HashSet<int>(); hs.Add((int)o[4]); } } catch { } s.Close(); pend.RemoveAt(i); }
-                    else if (now - (double)o[2] > 700) { s.Close(); pend.RemoveAt(i); }
+                    else if (now - (double)o[2] > 1100) { s.Close(); pend.RemoveAt(i); }
                 }
             }
         }
@@ -188,17 +201,17 @@ namespace HomeCenter
         }
 
         // Pfade bekannter (Hama-)Modelle, die ueblichsten zuerst
-        static readonly string[][] RtspPaths = { new[] { "/11", "/12" }, new[] { "/live/ch00_0", "/live/ch00_1" }, new[] { "/live/ch0", "/live/ch1" }, new[] { "/stream1", "/stream2" }, new[] { "/stream0", "/stream1" }, new[] { "/h264_stream", "" }, new[] { "/onvif1", "/onvif2" }, new[] { "/videoMain", "/videoSub" }, new[] { "/live", "" }, new[] { "/ch0_0.h264", "/ch0_1.h264" }, new[] { "/0/av0", "/0/av1" }, new[] { "/cam/realmonitor?channel=1&subtype=0", "/cam/realmonitor?channel=1&subtype=1" }, new[] { "/Streaming/Channels/101", "/Streaming/Channels/102" }, new[] { "/", "" } };
+        static readonly string[][] RtspPaths = { new[] { "/11", "/12" }, new[] { "/live/ch00_0", "/live/ch00_1" }, new[] { "/live/ch0", "/live/ch1" }, new[] { "/main", "/sub" }, new[] { "/stream_0", "/stream_1" }, new[] { "/stream1", "/stream2" }, new[] { "/stream0", "/stream1" }, new[] { "/h264_stream", "" }, new[] { "/onvif1", "/onvif2" }, new[] { "/videoMain", "/videoSub" }, new[] { "/live", "" }, new[] { "/ch0_0.h264", "/ch0_1.h264" }, new[] { "/0/av0", "/0/av1" }, new[] { "/cam/realmonitor?channel=1&subtype=0", "/cam/realmonitor?channel=1&subtype=1" }, new[] { "/Streaming/Channels/101", "/Streaming/Channels/102" }, new[] { "/", "" }, new[] { "/profile0", "/profile1" }, new[] { "/live/main", "/live/sub" }, new[] { "/live.sdp", "" }, new[] { "/cam1/mpeg4", "" }, new[] { "/user=[USERNAME]_password=[PASSWORD]_channel=1_stream=0.sdp", "/user=[USERNAME]_password=[PASSWORD]_channel=1_stream=1.sdp" } };
         static readonly string[] HttpPaths = { "/mjpg/video.mjpg", "/mjpg/1/video.mjpg", "/videostream.cgi", "/videostream.cgi?user=[USERNAME]&pwd=[PASSWORD]", "/video.cgi?resolution=VGA", "/videofeed", "/video.mjpg", "/snapshot.jpg?user=[USERNAME]&pwd=[PASSWORD]", "/snapshot.jpg?account=[USERNAME]&password=[PASSWORD]", "/snapshot.jpg", "/snapshot.cgi" };
 
-        static bool PortOpen(string h, int p) { try { Net.Connect(h, p, 1500).Close(); return true; } catch (CamException) { return false; } }
+        static bool PortOpen(string h, int p) { try { Net.Connect(h, p, 1500).Close(); return true; } catch (CamException) { try { Net.Connect(h, p, 2500).Close(); return true; } catch (CamException) { return false; } } }
 
         /// Findet zu IP + Login die richtigen Adressen
         public static Dictionary<string, object> Probe(string host, string user, string pass, string onvifUrl)
         {
             var res = new Dictionary<string, object> { { "ok", false }, { "main", "" }, { "sub", "" }, { "onvif", "" }, { "profile", "" }, { "ptz", "" }, { "name", "" }, { "info", "" } }; string auth = null;
             var pm = Regex.Match(host, @"^([^:]+):(\d+)$"); int only = 0; if (pm.Success) { host = pm.Groups[1].Value; only = int.Parse(pm.Groups[2].Value); }
-            var openP = new List<int>(); var pl = new List<Thread>(); foreach (int p in Ports.Concat(new[] { 8000, 5000, only }).Distinct().Where(x => x > 0)) { int q = p; var t = new Thread(() => { if (PortOpen(host, q)) lock (openP) openP.Add(q); }) { IsBackground = true }; t.Start(); pl.Add(t); }
+            var openP = new List<int>(); var pl = new List<Thread>(); foreach (int p in Ports.Concat(RtspPorts).Concat(new[] { 5000, only }).Distinct().Where(x => x > 0)) { int q = p; var t = new Thread(() => { if (PortOpen(host, q)) lock (openP) openP.Add(q); }) { IsBackground = true }; t.Start(); pl.Add(t); }
             foreach (var t in pl) t.Join(); openP.Sort();
             res["ports"] = openP.ToArray();
             if (openP.Count == 0) { res["info"] = "Unter dieser Adresse antwortet nichts. Ist die Kamera an und im selben WLAN?"; return res; }
@@ -214,19 +227,19 @@ namespace HomeCenter
                 catch (CamException e) { if (e.Code == 401) auth = e.Message; }
                 catch (Exception e) when (e is WebException || e is IOException || e is UriFormatException || e is SocketException) { }
 
-            foreach (int p in openP.Where(x => x == 554 || x == 8554 || x == 10554 || (x == only && x != 80 && x != 8080)))
+            foreach (int p in openP.Where(x => RtspPorts.Contains(x) || (x == only && x != 80 && x != 8080)))
             {
-                string b = "rtsp://" + host + (p == 554 ? "" : ":" + p);
+                string b = "rtsp://" + host + (p == 554 ? "" : ":" + p); int dead = 0;
                 foreach (var pa in RtspPaths)
                 {
                     try
                     {
                         if (!Try(b + pa[0], user, pass)) continue;
-                        res["ok"] = true; res["main"] = b + pa[0]; try { if (pa[1] != "" && Try(b + pa[1], user, pass)) res["sub"] = b + pa[1]; } catch (Exception) { }
+                        res["ok"] = true; res["main"] = b + pa[0]; try { if (pa[1] != "") { int big = pix; if (Try(b + pa[1], user, pass)) { res["sub"] = b + pa[1]; if (big > 0 && pix > big) { res["main"] = b + pa[1]; res["sub"] = b + pa[0]; } } } } catch (Exception) { }
                         if (pa[0] == "/11" && openP.Contains(80)) res["ptz"] = "hi3510"; res["info"] = "RTSP-Stream gefunden: " + pa[0]; return res;
                     }
-                    catch (CamException e) { if (e.Code == 401) { auth = e.Message; break; } if (e.Code == 0) break; }   // falsches Passwort: nicht weiter probieren
-                    catch (Exception e) when (e is IOException || e is SocketException) { break; }
+                    catch (CamException e) { if (e.Code == 401) { auth = e.Message; break; } if (e.Code == 0 && ++dead > 6) break; }   // falsches Passwort: nicht weiter probieren. Auflegen bei falschem Pfad ist normal.
+                    catch (Exception e) when (e is IOException || e is SocketException) { if (++dead > 6) break; }
                 }
                 if (auth != null) break;
             }
@@ -241,10 +254,16 @@ namespace HomeCenter
                         catch (WebException e) { var x = e.Response as HttpWebResponse; if (x != null && x.StatusCode == HttpStatusCode.Unauthorized) { auth = string.IsNullOrEmpty(user) ? "Kamera verlangt Benutzername und Passwort" : "Benutzername oder Passwort falsch"; break; } }
                         catch (Exception e) when (e is IOException || e is ProtocolViolationException) { }
                     }
-            res["info"] = auth ?? (openP.Contains(6668) ? "Das ist ein Hama-Smart-Home-/Tuya-Gerät ohne lokalen Videostream. Falls die Hama-App unter Einstellungen „ONVIF“ anbietet: dort einschalten und erneut prüfen. Sonst zeigt diese Kamera ihr Bild nur in der Hama-App." : "Gerät antwortet (Ports " + string.Join(", ", openP) + "), aber kein bekannter Videostream. Steht in der Anleitung eine RTSP-Adresse, trag sie unten von Hand ein.");
+            res["info"] = auth ?? (openP.Contains(6668) ? Tuya.Hint : "Gerät antwortet (Ports " + string.Join(", ", openP) + "), aber kein bekannter Videostream. Steht in der Anleitung eine RTSP-Adresse, trag sie unten von Hand ein.");
             return res;
         }
-        static bool Try(string u, string user, string pass) { using (var c = new RtspClient(u, user, pass)) { c.Open(2500); try { c.Describe(); } catch (CamException e) { if (e.Code == 404 || e.Code >= 500) return false; throw; } return c.Video != null; } }
+        [ThreadStatic] static int pix;
+        static int Pixels(SdpMedia v)
+        {
+            if (v == null) return 0;
+            try { var i = new VideoInfo(); string s = RtspClient.FmtpGet(v.Fmtp, v.Encoding == "H264" ? "sprop-parameter-sets" : "sprop-sps"); if (s == null) return 0; i.Sps = Convert.FromBase64String(s.Split(',')[0]); if (v.Encoding == "H264") Nal.ParseH264(i); else Nal.ParseH265(i); return i.Width * i.Height; } catch { return 0; }
+        }
+        static bool Try(string u, string user, string pass) { u = u.Replace("[USERNAME]", Uri.EscapeDataString(user ?? "")).Replace("[PASSWORD]", Uri.EscapeDataString(pass ?? "")); using (var c = new RtspClient(u, user, pass)) { c.Open(2500); try { c.Describe(); } catch (CamException e) { if (e.Code == 404 || e.Code >= 500) return false; throw; } pix = Pixels(c.Video); return c.Video != null; } }
 
         public static void PtzMove(Camera c, double x, double y, double z)
         {
