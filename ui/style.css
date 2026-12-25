@@ -79,6 +79,13 @@ details{margin-bottom:12px}summary{cursor:pointer;color:var(--cy);padding:4px 0 
 .pctl select{width:auto;max-width:240px;padding:6px 8px;color:var(--tx)}
 .pctl output{color:var(--tx);font-variant-numeric:tabular-nums;min-width:52px}
 .pctl .say{margin-left:auto;font-size:14px;color:var(--mut)}.pctl .say.err{color:var(--bad)}
+.tvurl{font:600 24px/1.3 Bahnschrift,"Segoe UI",sans-serif;user-select:text;letter-spacing:.02em}
+.mbox{position:absolute;border:2px solid var(--mg);z-index:2;pointer-events:none}
+.hud .eye{color:var(--mg);font-size:13px;font-weight:600;white-space:nowrap}
+.evs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.ev{background:var(--panel2);border:1px solid var(--line);border-radius:4px;overflow:hidden;font-size:14px;padding:0 0 8px;text-align:left;cursor:pointer}
+.ev img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000;margin-bottom:8px}.ev b,.ev span{display:block;padding:0 10px}.ev:hover{border-color:var(--cy)}
+input[type=time]{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:7px 9px}
 .pgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
 .pad{position:relative;height:58px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);cursor:pointer;padding:6px 8px;text-align:left;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
 .pad small{color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}

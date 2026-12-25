@@ -9,7 +9,7 @@ async function load() { Object.assign(S, await api('state')); showUpd(S.update);
 
 /* ---------- Live ---------- */
 function live() {
-  const box = $('#live'); $('#fix').hidden = !S.cams.length;
+  const box = $('#live'); $('#fix').hidden = $('#tvb').hidden = !S.cams.length;
   if (!S.cams.length) { for (const id of [...players.keys()]) drop(id); box.replaceChildren(el('div', { className: 'empty' }, el('h1', {}, 'Noch keine Kamera'), el('p', {}, 'HomeCenter sucht dein WLAN nach Hama- und anderen IP-Kameras ab. Du brauchst nur Benutzername und Passwort der Kamera.'), el('button', { className: 'btn main', onclick: () => camDlg() }, 'Kameras suchen'))); return; }
   let g = $('.grid', box); if (!g) { g = el('div', { className: 'grid' }); box.replaceChildren(g); }
   const ids = S.cams.map(c => c.Id); for (const id of [...tiles.keys()]) if (!ids.includes(id)) drop(id);
@@ -19,8 +19,8 @@ function live() {
   sync();
 }
 function sync() { // nur laufen lassen, was man sieht
-  const vis = tab === 'live' && !document.hidden;
-  for (const c of S.cams) { const on = vis && (!focus || focus === c.Id), p = players.get(c.Id), t = tiles.get(c.Id); if (!t) continue; if (on && !p) { const np = new Player(c, t.cv, x => t.state(x), S.settings.Hd || focus === c.Id || S.cams.length < 3 ? 'main' : 'sub'); players.set(c.Id, np); if (t.sound) np.setSound(true); } else if (!on && p) { p.close(); players.delete(c.Id); } else if (p) p.prefer(S.settings.Hd || focus === c.Id || S.cams.length < 3 ? 'main' : 'sub'); }
+  const vis = tab === 'live' && !document.hidden, G = window.Guard;
+  for (const c of S.cams) { const see = vis && (!focus || focus === c.Id), on = see || (G && G.on(c.Id)), want = see && (S.settings.Hd || focus === c.Id || S.cams.length < 3) ? 'main' : 'sub', p = players.get(c.Id), t = tiles.get(c.Id); if (!t) continue; if (on && !p) { const np = new Player(c, t.cv, x => t.state(x), want); players.set(c.Id, np); if (t.sound) np.setSound(true); } else if (!on && p) { p.close(); players.delete(c.Id); } else if (p) p.prefer(want); if (G) G.attach(c, players.get(c.Id), t); }
 }
 function drop(id) { players.get(id)?.close(); players.delete(id); tiles.get(id)?.el.remove(); tiles.delete(id); }
 function tile(c) {
@@ -126,10 +126,10 @@ function sett() {
   $('#set').replaceChildren(el('div', { className: 'wrap' }, el('h1', {}, 'Einstellungen'), el('h2', {}, 'Update'), el('div', { className: 'row' }, el('div', {}, 'Installiert: Version ' + S.version, info), ib, cb), sw('AutoUpdate', 'Beim Start nach Updates suchen', 'Installiert wird erst, wenn du klickst. Kameras und Einstellungen bleiben erhalten.'), el('h2', {}, 'Bild'), sw('Hd', 'Immer beste Auflösung', 'Zeigt jede Kamera in voller Auflösung, auch nebeneinander. Nur wenn die Verbindung stockt, wird kurz der kleine Stream genutzt.'), el('h2', {}, 'Programm'), sw('Tray', 'Beim Schließen im Infobereich weiterlaufen', 'Aufnahmen laufen weiter, die Anzeige wird abgeschaltet.'), sw('Autostart', 'Mit Windows starten', 'Startet unsichtbar im Infobereich.'), el('div', { className: 'row' }, el('div', {}, 'Spalten in der Live-Ansicht'), cols), el('h2', {}, 'Speicherorte'), fold('Aufnahmen', s.RecDir, 'rec'), fold('Fotos', s.SnapDir, 'snap')));
 }
 
-function go(t) { tab = t; document.querySelectorAll('#nav button').forEach(b => { b.classList.toggle('on', b.dataset.tab === t); }); for (const id of ['live', 'devs', 'set']) $('#' + id).hidden = id !== t; if (t === 'devs') devs(); if (t === 'set') sett(); live(); }
+function go(t) { tab = t; document.querySelectorAll('#nav button').forEach(b => { b.classList.toggle('on', b.dataset.tab === t); }); for (const id of ['live', 'guard', 'devs', 'set']) $('#' + id).hidden = id !== t; if (t === 'guard') Guard.draw(); if (t === 'devs') devs(); if (t === 'set') sett(); live(); }
 $('#nav').onclick = e => e.target.dataset.tab && go(e.target.dataset.tab); $('#add').onclick = () => camDlg(); $('#fix').onclick = () => { const bad = S.cams.filter(c => { const p = players.get(c.Id); return !p || p.st.state !== 'live' || p.err || !p.pic; }); fixCams(bad.length ? bad : S.cams); }; $('#upd').onclick = () => go('set');
-let ht; document.addEventListener('visibilitychange', () => { clearTimeout(ht); ht = setTimeout(sync, document.hidden ? 2000 : 0); }); addEventListener('resize', () => tab === 'live' && live());
+let ht; document.addEventListener('visibilitychange', () => { clearTimeout(ht); ht = setTimeout(sync, document.hidden ? 2000 : 0); }); let rz; addEventListener('resize', () => { if (tab === 'live' && !rz) rz = requestAnimationFrame(() => { rz = 0; live(); }); });
 addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } if (e.key === 'Escape' && !$('#dlg').open) { if (document.fullscreenElement) document.exitFullscreen(); else if (focus) { focus = null; live(); } } });
 let mt; addEventListener('mousemove', () => { const f = $('.tile.foc'); if (!f) return; f.classList.add('act'); clearTimeout(mt); mt = setTimeout(() => f.classList.remove('act'), 2500); });
 setInterval(() => { for (const t of tiles.values()) t.tick(); }, 1000);
-load().then(() => { go('live'); padsInit(); if (S.settings.AutoUpdate) api('update/check').then(u => { S.update = u; showUpd(u); }).catch(() => { }); }).catch(e => toast(e.message, true));
+load().then(async () => { await Guard.init(); go('live'); padsInit(); if (S.settings.AutoUpdate) api('update/check').then(u => { S.update = u; showUpd(u); }).catch(() => { }); }).catch(e => toast(e.message, true));

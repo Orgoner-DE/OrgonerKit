@@ -4,11 +4,11 @@ class Player {
   constructor(cam, canvas, onState, q) {
     this.cam = cam; this.cv = canvas; this.on = onState; this.want = q; this.q = cam.Sub && (cam.Mode === 'weit' || q === 'sub') ? 'sub' : 'main';
     this.ctx = canvas.getContext('2d', { alpha: false, desynchronized: cam.Mode === 'turbo' });
-    this.recv = new Map(); this.lat = 0; this.st = { state: 'verbinde' }; this.sound = false; this.badLag = 0; this.back = 60; this.shown = 0; this.open();
+    this.recv = new Map(); this.lat = 0; this.st = { state: 'verbinde' }; this.sound = false; this.badLag = 0; this.back = 60; this.shown = 0; this.skip = 0; this.open();
   }
   open() {
     if (this.dead) return;
-    const w = this.ws = new WebSocket(`ws://${location.host}/ws?id=${this.cam.Id}&q=${this.q}`); w.binaryType = 'arraybuffer';
+    const w = this.ws = new WebSocket(`ws://${location.host}/ws?id=${this.cam.Id}&q=${this.q}`); w.binaryType = 'arraybuffer'; this.born = Date.now();
     w.onmessage = e => { if (this.ws !== w) return; typeof e.data === 'string' ? this.text(JSON.parse(e.data)) : this.data(e.data); };
     w.onclose = () => { if (this.ws === w && !this.dead) { this.reset(); clearTimeout(this.rt); this.rt = setTimeout(() => this.open(), 700); } };
   }
@@ -61,16 +61,21 @@ class Player {
     if (!this.ready) { if (this.err) return; if (key) this.pend = []; if (this.pend && this.pend.length < 600) this.pend.push([kind, key, ts, rc, body]); return; }
     if (this.needKey) { if (!key) return; this.needKey = false; }
     if (this.dec.state !== 'configured') return;
-    if (this.dec.decodeQueueSize > 600) { this.needKey = true; return; }
+    if (this.dec.decodeQueueSize > 25 && Date.now() - this.born > 4000) { // PC kommt nicht nach: nie hinterherlaufen, sondern zum naechsten vollen Bild springen
+      this.needKey = true; const n = Date.now(); this.over = (this.over || []).filter(t => n - t < 60000); this.over.push(n);
+      if (this.over.length >= 3 && this.q === 'main' && this.cam.Sub) { this.over = []; this.cooling = true; this.slow = true; this.setQ('sub'); clearTimeout(this.ct); this.ct = setTimeout(() => { this.cooling = false; this.slow = false; this.prefer(this.want || 'main'); }, 300000); }
+      return;
+    }
     this.recv.set(Math.round(ts), rc); if (this.recv.size > 700) this.recv.clear();
     try { this.dec.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: Math.round(ts), data: body })); } catch { this.needKey = true; }
   }
-  show(f) { const rc = this.recv.get(f.timestamp); this.recv.delete(f.timestamp); if (!this.dead) this.draw(f, f.displayWidth, f.displayHeight, rc); f.close(); }
+  show(f) { const rc = this.recv.get(f.timestamp); this.recv.delete(f.timestamp); // Beim Aufholen veraltete Bilder gar nicht erst zeichnen
+    if (!this.dead && !(this.pic && this.dec && this.dec.decodeQueueSize > 2 && ++this.skip < 6)) { this.skip = 0; this.draw(f, f.displayWidth, f.displayHeight, rc); } f.close(); }
   draw(img, w, h, rc) {
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
     this.ctx.drawImage(img, 0, 0, w, h); this.shown++;
     if (rc) { const l = Math.max(0, Date.now() - rc); if (l < 1500) this.lat = this.lat ? this.lat * .9 + l * .1 : l; }
-    if (!this.pic) { this.pic = true; this.on(this); }
+    if (!this.pic) { this.pic = true; this.on(this); } if (this.watch) this.watch(this);
   }
   reset() { this.ep = (this.ep || 0) + 1; this.gen = (this.gen || 0) + 1; this.ready = false; this.pend = null; this.recv.clear(); this.lat = 0; this.base = undefined; try { this.dec?.close(); } catch { } this.dec = null; this.cfg = null; this.err = ''; try { this.adec?.close(); } catch { } this.adec = null; }
   setSound(on) { this.sound = on; if (on && !this.ac) this.ac = new AudioContext({ latencyHint: 'interactive' }); if (on) this.ac.resume(); else this.ac?.suspend(); this.at = 0; }

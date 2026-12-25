@@ -51,8 +51,10 @@ namespace HomeCenter
         {
             lock (l) { subs.Add(s); if (Info != null && Info.CodecString != null) s.Text(CfgJson()); s.Text(StatJson()); foreach (var f in gop) s.Push(f, Info); }
         }
+        readonly List<RawSub> raws = new List<RawSub>();
+        public void Raw(RawSub r, bool on) { lock (l) { if (on) { raws.Add(r); foreach (var f in gop) r.Push(f); } else { raws.Remove(r); idleSince = Clock.NowMs(); } } }
         public void Remove(Subscriber s) { lock (l) { subs.Remove(s); if (subs.Count == 0) idleSince = Clock.NowMs(); } }
-        public bool Idle(double now) { lock (l) return subs.Count == 0 && !recWanted && now - idleSince > 4000; }
+        public bool Idle(double now) { lock (l) return subs.Count == 0 && raws.Count == 0 && !recWanted && now - idleSince > 4000; }
 
         string CfgJson() { return Json.Str(new Dictionary<string, object> { { "t", "cfg" }, { "codec", Info.Codec }, { "cs", Info.CodecString }, { "w", Info.Width }, { "h", Info.Height }, { "audio", audioCfg } }); }
         string StatJson() { return Json.Str(new Dictionary<string, object> { { "t", "st" }, { "state", State }, { "err", Error }, { "fps", Math.Round(Fps, 1) }, { "kbps", Math.Round(Kbps) }, { "lag", Math.Round(Lag) }, { "loss", Loss }, { "tr", Transport }, { "rec", recWanted }, { "q", Quality } }); }
@@ -94,6 +96,7 @@ namespace HomeCenter
                     if (f.Key || gop.Count > 0) { gop.Add(f); if (gop.Count > 600) gop.Clear(); }
                 }
                 foreach (var s in subs) s.Push(f, Info);
+                foreach (var r in raws) r.Push(f);
                 RecAdd(f);
             }
             double now = f.RecvMs; if (statT == 0) statT = now;

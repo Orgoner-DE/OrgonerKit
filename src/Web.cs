@@ -41,11 +41,12 @@ namespace HomeCenter
             {
                 int n; h.TryGetValue("Content-Length", out v); int.TryParse(v ?? "0", out n); if (n < 0 || n > 60000000) return; var b = new byte[n]; int o = 0; while (o < n) { int r = bs.Read(b, o, n - o); if (r <= 0) return; o += r; }
                 Func<Dictionary<string, object>, object> f; if (!api.TryGetValue(path.Substring(5), out f)) { Reply(s, 404, "text/plain", ""); return; }
-                object res; try { res = f(path == "/api/snap" || path == "/api/pad/load" || path == "/api/talk" ? new Dictionary<string, object> { { "name", Q(q, "name") }, { "n", Q(q, "n") }, { "id", Q(q, "id") }, { "raw", b } } : Json.Obj(n == 0 ? "{}" : Encoding.UTF8.GetString(b))) ?? new { ok = true }; }
+                object res; try { res = f(path == "/api/snap" || path == "/api/pad/load" || path == "/api/talk" || path == "/api/motion/event" ? new Dictionary<string, object> { { "name", Q(q, "name") }, { "n", Q(q, "n") }, { "id", Q(q, "id") }, { "raw", b } } : Json.Obj(n == 0 ? "{}" : Encoding.UTF8.GetString(b))) ?? new { ok = true }; }
                 catch (Exception e) { res = new { error = e is CamException ? e.Message : "Fehler: " + e.Message }; }
                 Reply(s, 200, "application/json; charset=utf-8", Json.Str(res)); return;
             }
             var pm = Regex.Match(path, @"^/pad/(\d{1,2})$"); if (pm.Success) { string pf = Pads.Audio(int.Parse(pm.Groups[1].Value)); if (File.Exists(pf)) Reply(s, 200, "application/octet-stream", File.ReadAllBytes(pf), "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"); else Reply(s, 404, "text/plain", ""); return; }
+            if (path == "/shot") { string sf = Path.GetFileName(Q(q, "f")), sp = Path.Combine(Config.SnapDir, sf); if (Regex.IsMatch(sf, @"^[\w\-]+\.jpg$") && File.Exists(sp)) Reply(s, 200, "image/jpeg", File.ReadAllBytes(sp)); else Reply(s, 404, "text/plain", ""); return; }
             string file = path == "/" ? "index.html" : path.Substring(1); var a = Regex.IsMatch(file, @"^[a-z0-9.\-]+$") ? Assembly.GetExecutingAssembly().GetManifestResourceStream("ui." + file) : null;
             if (a == null) { Reply(s, 404, "text/plain", ""); return; }
             var ms = new MemoryStream(); a.CopyTo(ms); string ct = file.EndsWith(".html") ? "text/html; charset=utf-8" : file.EndsWith(".js") ? "text/javascript; charset=utf-8" : file.EndsWith(".css") ? "text/css; charset=utf-8" : file.EndsWith(".svg") ? "image/svg+xml" : "image/png";
@@ -107,7 +108,7 @@ namespace HomeCenter
             api["rec"] = d =>
             {
                 var c = Need(d); var r = Streams.Rec(c.Id); if (d.B("on")) { if (r == null) Streams.Get(c.Id, "main").StartRec(Config.RecDir, Config.Safe(c.Name)); return null; }
-                string f = r != null ? r.StopRec() : ""; return new { file = f != "" && File.Exists(f) ? Path.GetFileName(f) : "" };
+                Motion.Forget(c.Id); string f = r != null ? r.StopRec() : ""; return new { file = f != "" && File.Exists(f) ? Path.GetFileName(f) : "" };
             };
             api["snap"] = d => { var b = (byte[])d["raw"]; if (b.Length < 100 || b[0] != 0xFF || b[1] != 0xD8) throw new CamException("Kein Bild"); Directory.CreateDirectory(Config.SnapDir); string f = Config.Safe(d.S("name")) + "_" + DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss-fff") + ".jpg"; File.WriteAllBytes(Path.Combine(Config.SnapDir, f), b); return new { file = f }; };
             api["open"] = d => { string p = d.S("what") == "snap" ? Config.SnapDir : Config.RecDir; Directory.CreateDirectory(p); Process.Start(new ProcessStartInfo("explorer.exe", "\"" + p + "\"")); return null; };
@@ -121,6 +122,20 @@ namespace HomeCenter
             api["dev/set"] = d => { Tuya.Set(NeedDev(d), d.S("dp"), d["val"]); return null; };
             api["repair"] = d => Repair.Run(Need(d).Id, true, d.B("noH265"));
             api["cam/login"] = d => { var c = Need(d); Config.Edit(s => { c.User = d.S("user").Trim(); if (d.S("pass") != "") c.Pass = d.S("pass"); }); return null; };
+            api["motion"] = d => Motion.Get();
+            api["motion/set"] = d =>
+            {
+                Func<string, string, string> tm = (k, old) => Regex.IsMatch(d.S(k), @"^([01]\d|2[0-3]):[0-5]\d$") ? d.S(k) : old;
+                Motion.Edit(m => { m.Sens = (int)Math.Max(1, Math.Min(3, d.N("Sens", m.Sens))); m.Always = d.B("Always", m.Always); m.From = tm("From", m.From); m.To = tm("To", m.To); m.Notify = d.B("Notify", m.Notify); m.Snap = d.B("Snap", m.Snap); m.Rec = d.B("Rec", m.Rec); m.Sound = d.B("Sound", m.Sound); if (d.S("cam") != "") { m.Cams.Remove(d.S("cam")); if (d.B("on") && Config.Cam(d.S("cam")) != null) m.Cams.Add(d.S("cam")); } if (d.B("clear")) m.Events.Clear(); });
+                return Motion.Get();
+            };
+            api["motion/event"] = d => new { fresh = Motion.Event(Need(d), (byte[])d["raw"]) };
+            api["motion/test"] = d => { Motion.Toast("HomeCenter", "So sieht eine Bewegungsmeldung aus.", ""); return null; };
+            api["tv/find"] = d => Tv.Find();
+            api["tv/state"] = d => new { tv = Tv.State() };
+            api["tv/play"] = d => new { tv = Tv.Play(d.S("dev"), Need(d).Id) };
+            api["tv/stop"] = d => { Tv.Stop(); return null; };
+            api["tv/mirror"] = d => { Process.Start(new ProcessStartInfo("ms-settings-connectabledevices:devicediscovery") { UseShellExecute = true }); return null; };
             api["pads"] = d => Pads.Get();
             api["pads/set"] = d => { Pads.Edit(b => { if (d.ContainsKey("Boost")) b.Boost = Math.Max(0, Math.Min(18, d.N("Boost"))); if (d.ContainsKey("Target")) b.Target = d.S("Target"); if (d.ContainsKey("Open")) b.Open = d.B("Open"); }); return null; };
             api["pad/load"] = d => { Pads.Load((int)d.N("n"), d.S("name"), (byte[])d["raw"]); return null; };

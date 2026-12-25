@@ -265,19 +265,19 @@ namespace HomeCenter
                 int d = (short)(seq - next); if (d < 0) continue;
                 lock (this)
                 {
+                    if (hold.Count == 0 && d > 400) next = seq; d = (short)(seq - next);
                     if (d == 0) { onRtp(false, p, 0, p.Length); next = (next + 1) & 0xFFFF; }
                     else hold[d + (next | 0)] = p;           // kleiner Umsortier-Puffer
                     // Schluessel = laufende Nummer ohne Ueberlauf innerhalb des Puffers
                     if (hold.Count > 0)
                     {
-                        if (hold.Count > 24) { int f = First(hold); next = f & 0xFFFF; }
+                        if (hold.Count > 24) { int best = -1, bd = int.MaxValue; foreach (int k0 in new List<int>(hold.Keys)) { int dd = (short)((k0 & 0xFFFF) - next); if (dd < 0) { hold.Remove(k0); continue; } if (dd < bd) { bd = dd; best = k0; } } if (best >= 0) next = best & 0xFFFF; }
                         byte[] q; int k;
                         while ((k = Find(hold, next)) >= 0) { q = hold[k]; hold.Remove(k); onRtp(false, q, 0, q.Length); next = (next + 1) & 0xFFFF; }
                     }
                 }
             }
         }
-        static int First(SortedDictionary<int, byte[]> h) { foreach (var k in h.Keys) return k; return -1; }
         static int Find(SortedDictionary<int, byte[]> h, int seq) { if (h.ContainsKey(seq)) return seq; return h.ContainsKey(seq + 65536) ? seq + 65536 : -1; }
 
         public void Dispose()

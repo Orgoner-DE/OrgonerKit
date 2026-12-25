@@ -22,14 +22,14 @@ namespace HomeCenter
 {
     static class Program
     {
-        public const string Version = "1.1.0";
+        public const string Version = "1.2.0";
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
 
         [STAThread]
         static int Main(string[] args)
         {
             ServicePointManager.DefaultConnectionLimit = 64; ServicePointManager.Expect100Continue = false;
-            ThreadPool.SetMinThreads(64, 64);
+            ThreadPool.SetMinThreads(64, 64); try { System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; } catch { }
             if (Array.IndexOf(args, "--server") >= 0)
             {   // nur Kern, fuer Tests
                 Config.Load(); Web.Start(args.Length > 1 ? int.Parse(args[1]) : 0); Console.WriteLine(Web.Url); Console.Out.Flush(); Thread.Sleep(Timeout.Infinite);
@@ -73,13 +73,17 @@ namespace HomeCenter
             var menu = new ContextMenuStrip(); menu.Items.Add("Öffnen", null, (s, e) => Reveal()); menu.Items.Add("Beenden", null, (s, e) => { quit = true; Close(); });
             tray = new NotifyIcon { Icon = Icon, Text = "2H4Y HomeCenter", ContextMenuStrip = menu, Visible = hidden }; tray.DoubleClick += (s, e) => Reveal();
             Web.Host = c => { try { BeginInvoke((Action)(() => Cmd(c))); } catch { } };
-            awake.Tick += (s, e) => { if (Streams.AnyRec) Program.SetThreadExecutionState(1); }; awake.Start(); // PC bleibt waehrend Aufnahmen wach
+            string clicked = ""; tray.BalloonTipClicked += (s, e) => { Reveal(); if (clicked != "" && web != null && web.CoreWebView2 != null) web.CoreWebView2.ExecuteScriptAsync("window.focusCam&&focusCam(" + Json.Str(clicked) + ")"); };
+            Motion.Toast = (t, x, id) => { try { BeginInvoke((Action)(() => { clicked = id; tray.Visible = true; tray.ShowBalloonTip(8000, t, x, ToolTipIcon.Info); })); } catch { } };
+            Motion.Changed = () => { try { BeginInvoke((Action)TrayIcon); } catch { } };
+            awake.Tick += (s, e) => { if (Streams.AnyRec || Motion.Any) Program.SetThreadExecutionState(1); }; awake.Start(); // PC bleibt waehrend Aufnahmen wach
         }
+        void TrayIcon() { tray.Visible = !Visible || Motion.Any; }
         void Cmd(string c) { if (c == "quit") { quit = true; Close(); } else if (c == "browser") OpenEdge(); }
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); try { int on = 1; Program.DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { } }
-        protected override void OnShown(EventArgs e) { base.OnShown(e); if (startHidden) { startHidden = false; Hide(); return; } Init(); }
-        public void Reveal() { Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; tray.Visible = false; Program.Front(Handle); if (web == null) Init(); }
+        protected override void OnShown(EventArgs e) { base.OnShown(e); TrayIcon(); if (startHidden) { startHidden = false; Hide(); TrayIcon(); if (Motion.Any) Init(); return; } Init(); }
+        public void Reveal() { Show(); if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal; TrayIcon(); if (web != null) web.Visible = true; Program.Front(Handle); if (web == null) Init(); }
 
         async void Init()
         {
@@ -87,7 +91,7 @@ namespace HomeCenter
             {
                 var v = web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
                 Controls.Add(v);
-                var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "2H4Y HomeCenter", "WebView2"), new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-features=CalculateNativeWinOcclusion"));
+                var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "2H4Y HomeCenter", "WebView2"), new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --force_high_performance_gpu --disable-features=CalculateNativeWinOcclusion"));
                 await v.EnsureCoreWebView2Async(env); var c = v.CoreWebView2; string home = "http://127.0.0.1:" + Web.Port + "/";
                 c.Settings.AreDevToolsEnabled = false; c.Settings.AreDefaultContextMenusEnabled = false; c.Settings.IsStatusBarEnabled = false; c.Settings.IsZoomControlEnabled = true; c.Settings.IsPasswordAutosaveEnabled = false; c.Settings.IsGeneralAutofillEnabled = false; c.Settings.AreBrowserAcceleratorKeysEnabled = false;
                 c.NavigationStarting += (s, e) => { if (!e.Uri.StartsWith(home, StringComparison.Ordinal)) e.Cancel = true; };
@@ -120,10 +124,11 @@ namespace HomeCenter
         {
             if (!quit && e.CloseReason == CloseReason.UserClosing)
             {
-                if (Config.S.Tray) { e.Cancel = true; tray.Visible = true; Hide(); if (web != null) { Controls.Remove(web); web.Dispose(); web = null; } return; } // ohne Anzeige: 0 % Grafiklast, Aufnahmen laufen weiter
+                if (Config.S.Tray) { e.Cancel = true; tray.Visible = true; Hide(); if (Motion.Any) { if (web != null) web.Visible = false; return; } if (web != null) { Controls.Remove(web); web.Dispose(); web = null; } return; } // ohne Anzeige: 0 % Grafiklast, Aufnahmen laufen weiter
+                if (Motion.Any && MessageBox.Show(this, "Der Bewegungswächter ist an und stoppt, wenn du das Programm schließt.\n\nTipp: Mit „Beim Schließen im Infobereich weiterlaufen“ (Einstellungen) wacht er weiter.\n\nTrotzdem schließen?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { e.Cancel = true; return; }
                 if (Streams.AnyRec && MessageBox.Show(this, "Es läuft noch eine Aufnahme. Aufnahme beenden und schließen?", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) { e.Cancel = true; return; }
             }
-            Streams.Kill(null); tray.Visible = false; base.OnFormClosing(e);
+            Tv.Stop(); Streams.Kill(null); tray.Visible = false; base.OnFormClosing(e);
         }
     }
 }

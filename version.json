@@ -1,6 +1,6 @@
 {
- "version": "1.1.0",
- "setup": "2H4Y-HomeCenter-Setup-1.1.0.exe",
- "sha256": "3b01d46bfc466342cdc244859d8b0bb5d1486354fc8d706114453e4c5fe15d25",
- "notes": "Reparieren-Knopf mit automatischer Verbindung, 16 Sample-Pads über den Kameralautsprecher mit Boost und Limiter, immer beste Auflösung"
+ "version": "1.2.0",
+ "setup": "2H4Y-HomeCenter-Setup-1.2.0.exe",
+ "sha256": "3c91cf864faf6795abbf6f52c6a2505bc2bb4bc6ee2d094d511f974536ef8176",
+ "notes": "Wächter mit Bewegungsmeldung, Bild auf den Fernseher, flüssigere Anzeige und Fehlerbehebungen"
 }
