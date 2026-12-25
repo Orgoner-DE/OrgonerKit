@@ -1,0 +1,31 @@
+start: volume is 15 in range [0..15]
+leise: volume is 8 in range [0..15]
+lauter: volume is 15 in range [0..15]
+tap + 0,1
+tap STUMM
+stumm: volume is 0 in range [0..15]
+tap TON AN
+tonan: volume is 15 in range [0..15]
+tap TESTTON
+tap TON STOPPEN
+tap UPDATE
+tap AUTOSTART
+tap Weiter
+tap AUTOSTART: AN
+tap OK
+  * ServiceRecord{34ee566 u0 de.h4y.stufenlos/.VolumeService}
+    isForeground=true foregroundId=1 types=40000000 foregroundNoti=Notification(channel=vol shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff00f0ff category=service actions=3 vis=PRIVATE)
+Hintergrund 60 s: 0 ms Rechenzeit; Wakelocks: 0
+tap BEENDEN
+beendet: volume is 15 in range [0..15]
+Dienste nach Beenden: 0
+Tastengerät /dev/input/event1
+tap SYSTEM
+Window{8d1fc92 u0 Stufenlos-Regler
+Taste in fremder App: 0.49466318 -> 1x leiser 0.485 -> 2x leiser 0.465 -> lauter gehalten 0.645
+0
+tap BEENDEN
+nach Beenden: 0.645 -> 0.645
+Nach Neustart: isForeground=true
+Tastengerät /dev/input/event1
+Neustart: vorher 0.645, danach 0.645, Taste 0.635

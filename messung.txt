@@ -1,0 +1,20 @@
+         1798214540.471  4830  4851 I STUFENLOS: PEGEL pos=1.000 idx=15 gain=0.00 soll=0.00
+         1798214544.472  4830  4851 I STUFENLOS: PEGEL ENDE
+         1798214557.094  4830  4851 I STUFENLOS: LATENZ variante=0 wunsch=1ms gemessen=859 Samples = 17.89 ms (sr 48000)
+         1798214558.351  4830  4851 I STUFENLOS: LATENZ ohne Effekt -0 Samples
+         1798214560.328  4830  4851 I STUFENLOS: LATENZ variante=0 wunsch=2ms gemessen=613 Samples = 12.78 ms (sr 48000)
+         1798214561.611  4830  4851 I STUFENLOS: LATENZ ohne Effekt 0 Samples
+         1798214563.564  4830  4851 I STUFENLOS: LATENZ variante=0 wunsch=3ms gemessen=203 Samples = 4.24 ms (sr 48000)
+         1798214564.795  4830  4851 I STUFENLOS: LATENZ ohne Effekt -0 Samples
+         1798214566.731  4830  4851 I STUFENLOS: LATENZ variante=0 wunsch=4ms gemessen=198 Samples = 4.12 ms (sr 48000)
+         1798214567.963  4830  4851 I STUFENLOS: LATENZ ohne Effekt -0 Samples
+         1798214569.898  4830  4851 I STUFENLOS: LATENZ variante=0 wunsch=5ms gemessen=201 Samples = 4.18 ms (sr 48000)
+         1798214571.129  4830  4851 I STUFENLOS: LATENZ ohne Effekt -0 Samples
+         1798214573.066  4830  4851 I STUFENLOS: LATENZ variante=0 wunsch=6ms gemessen=448 Samples = 9.34 ms (sr 48000)
+         1798214574.296  4830  4851 I STUFENLOS: LATENZ ohne Effekt 0 Samples
+         1798214576.232  4830  4851 I STUFENLOS: LATENZ variante=0 wunsch=8ms gemessen=448 Samples = 9.34 ms (sr 48000)
+         1798214577.462  4830  4851 I STUFENLOS: LATENZ ohne Effekt -0 Samples
+         1798214579.395  4830  4851 I STUFENLOS: LATENZ variante=0 wunsch=10ms gemessen=448 Samples = 9.33 ms (sr 48000)
+         1798214580.626  4830  4851 I STUFENLOS: LATENZ ohne Effekt -0 Samples
+         1798214582.560  4830  4851 I STUFENLOS: LATENZ variante=0 wunsch=20ms gemessen=960 Samples = 20.01 ms (sr 48000)
+         1798214583.797  4830  4851 I STUFENLOS: LATENZ ohne Effekt -0 Samples
