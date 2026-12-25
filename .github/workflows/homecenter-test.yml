@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install playwright pillow
-      - run: python -X utf8 test/win3.py
+      - run: python -X utf8 test/win4.py
       - if: always()
         shell: bash
         run: |

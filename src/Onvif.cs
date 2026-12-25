@@ -17,7 +17,7 @@ namespace HomeCenter
 {
     class OnvifClient
     {
-        readonly string dev, user, pass; string media, ptz; TimeSpan off = TimeSpan.Zero; readonly string host;
+        readonly string dev, user, pass; string media, ptz, img; TimeSpan off = TimeSpan.Zero; readonly string host;
         public OnvifClient(string url, string user, string pass) { dev = url; host = new Uri(url).Host; this.user = user; this.pass = pass; }
         static string X(string s) { return SecurityElement.Escape(s ?? ""); }
 
@@ -74,7 +74,45 @@ namespace HomeCenter
         {
             if (media != null) return;
             var d = Call(dev, "<GetCapabilities xmlns=\"http://www.onvif.org/ver10/device/wsdl\"><Category>All</Category></GetCapabilities>");
-            media = Fix(T(d, L("Media") + "/*[local-name()='XAddr']")); ptz = Fix(T(d, L("PTZ") + "/*[local-name()='XAddr']")); if (media == "") media = dev;
+            media = Fix(T(d, L("Media") + "/*[local-name()='XAddr']")); ptz = Fix(T(d, L("PTZ") + "/*[local-name()='XAddr']")); img = Fix(T(d, L("Imaging") + "/*[local-name()='XAddr']")); if (media == "") media = dev;
+        }
+        const string TT = "xmlns=\"http://www.onvif.org/ver10/schema\"", IM = "http://www.onvif.org/ver20/imaging/wsdl";
+        string Source(string profile)
+        {
+            var d = Call(media, "<GetProfiles xmlns=\"http://www.onvif.org/ver10/media/wsdl\"/>"); string first = "";
+            foreach (XmlNode p in d.SelectNodes(L("Profiles"))) { string s = T(p, "./*[local-name()='VideoSourceConfiguration']/*[local-name()='SourceToken']"); if (s == "") continue; if (first == "") first = s; if (p.Attributes["token"] != null && p.Attributes["token"].Value == profile) return s; }
+            return first;
+        }
+        static double Num(string s) { double v; return double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v) ? v : 0; }
+        List<string> Aux(out bool viaPtz)
+        {
+            viaPtz = false; var r = new List<string>();
+            try { var m = One(Call(dev, "<GetServiceCapabilities xmlns=\"http://www.onvif.org/ver10/device/wsdl\"/>"), L("Misc")); if (m != null && m.Attributes["AuxiliaryCommands"] != null) r.AddRange(m.Attributes["AuxiliaryCommands"].Value.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)); } catch (CamException) { }
+            if (r.Count == 0 && !string.IsNullOrEmpty(ptz)) try { foreach (XmlNode n in Call(ptz, "<GetNodes xmlns=\"http://www.onvif.org/ver20/ptz/wsdl\"/>").SelectNodes(L("AuxiliaryCommands"))) r.Add(n.InnerText.Trim()); viaPtz = true; } catch (CamException) { }
+            return r.Where(x => Regex.IsMatch(x, @"^[\w:|.\-]{2,60}$")).Distinct().Take(24).ToList();
+        }
+        public List<Dictionary<string, object>> Imaging(string profile)
+        {
+            Caps(); var res = new List<Dictionary<string, object>>();
+            if (!string.IsNullOrEmpty(img))
+            {
+                string src = Source(profile), q = "<VideoSourceToken>" + X(src) + "</VideoSourceToken>"; var s = One(Call(img, "<GetImagingSettings xmlns=\"" + IM + "\">" + q + "</GetImagingSettings>"), L("ImagingSettings")); XmlNode o = null; try { o = One(Call(img, "<GetOptions xmlns=\"" + IM + "\">" + q + "</GetOptions>"), L("ImagingOptions")); } catch (CamException e) { if (e.Code == 401) throw; }
+                if (s != null) foreach (var k in new[] { "IrCutFilter", "Brightness", "Contrast", "ColorSaturation", "Sharpness", "WideDynamicRange", "BacklightCompensation" })
+                    {
+                        bool mode = k == "WideDynamicRange" || k == "BacklightCompensation"; string v = T(s, "./*[local-name()='" + k + "']" + (mode ? "/*[local-name()='Mode']" : "")); if (v == "") continue; var d = new Dictionary<string, object> { { "key", k }, { "value", v } };
+                        if (k == "IrCutFilter" || mode) { string[] op = null; if (o != null) op = o.SelectNodes(mode ? "./*[local-name()='" + k + "']/*[local-name()='Mode']" : "./*[local-name()='IrCutFilterModes']").Cast<XmlNode>().Select(n => n.InnerText.Trim()).Distinct().ToArray(); if (op == null || op.Length == 0) op = mode ? new[] { "OFF", "ON" } : new[] { "AUTO", "ON", "OFF" }; if (op.Length < 2) continue; d["type"] = "choice"; d["opts"] = op; }
+                        else { double a = o == null ? 0 : Num(T(o, "./*[local-name()='" + k + "']/*[local-name()='Min']")), b = o == null ? 100 : Num(T(o, "./*[local-name()='" + k + "']/*[local-name()='Max']")); if (b <= a) continue; d["type"] = "range"; d["min"] = a; d["max"] = b; }
+                        res.Add(d);
+                    }
+            }
+            bool vp; foreach (var g in Aux(out vp).GroupBy(x => x.Split('|')[0])) res.Add(new Dictionary<string, object> { { "key", "aux:" + g.Key }, { "type", "button" }, { "value", "" }, { "opts", g.ToArray() } }); return res;
+        }
+        public void SetImaging(string profile, string key, string val)
+        {
+            Caps(); if (key.StartsWith("aux:")) { bool vp; Aux(out vp); if (vp) Call(ptz, "<SendAuxiliaryCommand xmlns=\"http://www.onvif.org/ver20/ptz/wsdl\"><ProfileToken>" + X(profile) + "</ProfileToken><AuxiliaryData>" + X(val) + "</AuxiliaryData></SendAuxiliaryCommand>"); else Call(dev, "<SendAuxiliaryCommand xmlns=\"http://www.onvif.org/ver10/device/wsdl\"><AuxiliaryCommand>" + X(val) + "</AuxiliaryCommand></SendAuxiliaryCommand>"); return; }
+            string src = Source(profile), inner = X(val);
+            if (key == "WideDynamicRange" || key == "BacklightCompensation") { string lv = T(Call(img, "<GetImagingSettings xmlns=\"" + IM + "\"><VideoSourceToken>" + X(src) + "</VideoSourceToken></GetImagingSettings>"), L("ImagingSettings") + "/*[local-name()='" + key + "']/*[local-name()='Level']"); inner = "<Mode>" + X(val) + "</Mode>" + (lv != "" ? "<Level>" + X(lv) + "</Level>" : ""); }
+            Call(img, "<SetImagingSettings xmlns=\"" + IM + "\"><VideoSourceToken>" + X(src) + "</VideoSourceToken><ImagingSettings><" + key + " " + TT + ">" + inner + "</" + key + "></ImagingSettings><ForcePersistence>true</ForcePersistence></SetImagingSettings>");
         }
         public string Info() { try { var d = Call(dev, "<GetDeviceInformation xmlns=\"http://www.onvif.org/ver10/device/wsdl\"/>"); return (T(d, L("Manufacturer")) + " " + T(d, L("Model"))).Trim(); } catch (CamException) { return ""; } }
 

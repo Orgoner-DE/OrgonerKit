@@ -4,7 +4,7 @@ class Player {
   constructor(cam, canvas, onState, q) {
     this.cam = cam; this.cv = canvas; this.on = onState; this.want = q; this.q = cam.Sub && (cam.Mode === 'weit' || q === 'sub') ? 'sub' : 'main';
     this.ctx = canvas.getContext('2d', { alpha: false, desynchronized: cam.Mode === 'turbo' });
-    this.recv = new Map(); this.lat = 0; this.st = { state: 'verbinde' }; this.sound = false; this.badLag = 0; this.back = 60; this.shown = 0; this.skip = 0; this.open();
+    this.recv = new Map(); this.lat = 0; this.st = { state: 'verbinde' }; this.sound = false; this.badLag = 0; this.back = 60; this.shown = 0; this.open();
   }
   open() {
     if (this.dead) return;
@@ -70,10 +70,10 @@ class Player {
     try { this.dec.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: Math.round(ts), data: body })); } catch { this.needKey = true; }
   }
   show(f) { const rc = this.recv.get(f.timestamp); this.recv.delete(f.timestamp); // Beim Aufholen veraltete Bilder gar nicht erst zeichnen
-    if (!this.dead && !(this.pic && this.dec && this.dec.decodeQueueSize > 2 && ++this.skip < 6)) { this.skip = 0; this.draw(f, f.displayWidth, f.displayHeight, rc); } f.close(); }
+    if (!this.dead && !(this.pic && this.dec && (this.dec.decodeQueueSize > 2 || (rc && Date.now() - rc > (this.cam.Mode === 'weit' ? 600 : 180))) && Date.now() - (this.ld || 0) < 250)) { this.ld = Date.now(); this.draw(f, f.displayWidth, f.displayHeight, rc); } f.close(); }
   draw(img, w, h, rc) {
     if (this.cv.width !== w || this.cv.height !== h) { this.cv.width = w; this.cv.height = h; }
-    this.ctx.drawImage(img, 0, 0, w, h); this.shown++;
+    this.ctx.drawImage(img, 0, 0, w, h); this.shown++; if (this.fx) this.fx(img, w, h);
     if (rc) { const l = Math.max(0, Date.now() - rc); if (l < 1500) this.lat = this.lat ? this.lat * .9 + l * .1 : l; }
     if (!this.pic) { this.pic = true; this.on(this); } if (this.watch) this.watch(this);
   }

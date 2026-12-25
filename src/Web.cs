@@ -136,6 +136,11 @@ namespace HomeCenter
             api["tv/play"] = d => new { tv = Tv.Play(d.S("dev"), Need(d).Id) };
             api["tv/stop"] = d => { Tv.Stop(); return null; };
             api["tv/mirror"] = d => { Process.Start(new ProcessStartInfo("ms-settings-connectabledevices:devicediscovery") { UseShellExecute = true }); return null; };
+            api["fx"] = d => CamCtl.FxGet();
+            api["fx/set"] = d => { var f = d["f"] as Dictionary<string, object>; if (f == null) throw new CamException("Ungültiger Filter"); CamCtl.FxSet(Need(d).Id, f); return null; };
+            api["ctl"] = d => CamCtl.Get(Need(d));
+            api["ctl/set"] = d => { CamCtl.Set(Need(d), d.S("key"), d.S("val")); return null; };
+            api["ctl/restore"] = d => new { n = CamCtl.Restore(Need(d)) };
             api["pads"] = d => Pads.Get();
             api["pads/set"] = d => { Pads.Edit(b => { if (d.ContainsKey("Boost")) b.Boost = Math.Max(0, Math.Min(18, d.N("Boost"))); if (d.ContainsKey("Target")) b.Target = d.S("Target"); if (d.ContainsKey("Open")) b.Open = d.B("Open"); }); return null; };
             api["pad/load"] = d => { Pads.Load((int)d.N("n"), d.S("name"), (byte[])d["raw"]); return null; };

@@ -2,7 +2,7 @@
 python cam.py [port] [ip] [optionen]   path=/main (alles andere: auflegen)  chan=4 (eigene Kanaele)  audiokill (kein Bild, wenn Ton angefordert)
 talk=datei.raw (ONVIF-Rueckkanal: speichert empfangenes A-law)  login (Basic admin:geheim)"""
 import socket, struct, sys, threading, time, os, re
-data = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 't.h264'), 'rb').read()
+data = open(next((a[5:] for a in sys.argv if a.startswith('file=')), os.path.join(os.path.dirname(os.path.abspath(__file__)), 't.h264')), 'rb').read()
 nals = [n.rstrip(b'\0') for n in re.split(b'\0\0\1', data) if n.strip(b'\0')]
 frames, cur = [], []
 for n in nals:
