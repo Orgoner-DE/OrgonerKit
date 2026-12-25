@@ -6,6 +6,9 @@ adb wait-for-device
 adb shell settings put global window_animation_scale 0
 adb shell settings put global transition_animation_scale 0
 adb install -r -g "$APK" > $OUT/install.txt 2>&1; cat $OUT/install.txt
+# wie bei einem normalen Nutzer: Systemrechte gibt es erst nach der Shizuku-Einrichtung
+adb shell pm revoke $P android.permission.WRITE_SECURE_SETTINGS 2>/dev/null
+adb shell settings put global adb_wifi_enabled 0 2>/dev/null
 adb logcat -c
 shot() { adb exec-out screencap -p > $OUT/$1.png; }
 tap() {

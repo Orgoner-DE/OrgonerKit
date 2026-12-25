@@ -100,7 +100,11 @@ public final class Prefs {
     }
 
     // ---- Automatik (Einmal-Einrichtung) ----
-    public static boolean autoSys(Context c) { return sp(c).getBoolean("auto_sys", true); }
+    /** Neustart-Automatik nur nach Einrichtung. Wer sie in 1.3 schon eingerichtet hat (Recht vorhanden), behält sie. */
+    public static boolean autoSys(Context c) {
+        if (!sp(c).contains("auto_sys")) return AutoStart.hasWss(c);
+        return sp(c).getBoolean("auto_sys", false);
+    }
     public static void setAutoSys(Context c, boolean on) { sp(c).edit().putBoolean("auto_sys", on).apply(); }
 
     /** Kabelloses Debugging nach dem Shizuku-Start wieder ausschalten. */

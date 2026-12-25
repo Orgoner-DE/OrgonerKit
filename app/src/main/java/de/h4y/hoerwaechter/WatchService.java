@@ -68,7 +68,7 @@ public class WatchService extends Service {
     private void autoSystem() {
         if (!Sys.ready()) { sysReadySince = 0; Sys.tryBind(); return; }
         if (sysReadySince == 0) sysReadySince = System.currentTimeMillis();
-        if (debugOffDone || !Prefs.debugOff(this) || !AutoStart.hasWss(this) || !AutoStart.wirelessOn(this)) return;
+        if (debugOffDone || !Prefs.autoSys(this) || !Prefs.debugOff(this) || !AutoStart.hasWss(this) || !AutoStart.wirelessOn(this)) return;
         if (System.currentTimeMillis() - sysReadySince < 20_000) return;
         debugOffDone = true;
         AutoStart.setWireless(this, false);

@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
         Sys.init(this);
         Sys.setOnChange(() -> { if (visible && tab == 0) render(false); });
         Sys.tryBind();
-        if (Prefs.firstStart(this)) showIntro();
+        if (Prefs.firstStart(this)) { tuneShown = true; showIntro(); }
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -510,7 +510,7 @@ public class MainActivity extends Activity {
                         String r = AutoStart.grantSelf(this);
                         runOnUiThread(() -> {
                             toastLong(r.isEmpty() ? "Automatik eingerichtet. Ab jetzt startet der System-Modus nach jedem Neustart von selbst." : "Nicht geklappt: " + r + "\nXiaomi: „USB-Debugging (Sicherheitseinstellungen)“ einschalten.");
-                            if (r.isEmpty()) EventLog.info(this, "Automatik eingerichtet (WRITE_SECURE_SETTINGS)");
+                            if (r.isEmpty()) { Prefs.setAutoSys(this, true); EventLog.info(this, "Automatik eingerichtet (WRITE_SECURE_SETTINGS)"); }
                             render(false);
                         });
                     }).start();
