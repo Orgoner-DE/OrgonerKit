@@ -123,14 +123,14 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);border-radius
 
 /* Graffiti-Schriftzug */
 .brand{cursor:pointer}.brand .sub{font-size:11px;letter-spacing:.08em;color:var(--mut);margin-top:1px}
-.logo{position:relative;display:block;width:172px;color:inherit}.logo .tag{display:block;width:100%;overflow:visible}
+.logo{position:relative;display:block;width:150px;color:inherit}.logo .tag{display:block;width:100%;overflow:visible}
 .logo .gh{position:absolute;right:-24px;top:-3px;width:25px;animation:schweb 3.6s ease-in-out infinite alternate;will-change:transform}
 .logo.go .sp{stroke-dasharray:101;animation:spr .55s cubic-bezier(.3,.7,.3,1) backwards}
 .logo.go .o4 .sp{animation-name:spr,blitz;animation-duration:.55s,.4s}
 .logo.go .dr path{stroke-dasharray:101;animation:spr .9s ease-out backwards}
 .logo.go .dt circle{animation:punkt .5s .9s ease-out backwards}
 .intro{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:#090b12f2;pointer-events:none;animation:weg .5s 2.1s ease-in forwards}
-.intro .logo{width:min(720px,76vw)}.intro .gh{width:13%;right:-9%;top:-8%;animation:rein 1s .7s cubic-bezier(.2,.8,.3,1.2) backwards}
+.intro .logo{width:min(700px,72vw,110vh)}.intro .gh{width:13%;right:-9%;top:-8%;animation:rein 1s .7s cubic-bezier(.2,.8,.3,1.2) backwards}
 @keyframes spr{from{stroke-dashoffset:101}to{stroke-dashoffset:0}}
 @keyframes blitz{from{opacity:0}to{opacity:1}}
 @keyframes punkt{from{opacity:0}to{opacity:1}}
@@ -138,3 +138,4 @@ input[type=time]{background:var(--bg);border:1px solid var(--line);border-radius
 @keyframes rein{from{transform:translate(60%,-90%) rotate(35deg);opacity:0}to{transform:none;opacity:1}}
 @keyframes weg{to{opacity:0;visibility:hidden}}
 @media(prefers-reduced-motion:reduce){.logo *,.logo{animation:none!important}}
+@media(max-width:1120px){header{gap:8px;padding:8px 12px}header .btn{padding:7px 10px;font-size:14px}nav button{padding:8px 9px;font-size:14px}.logo{width:132px}.brand{margin-right:20px}}

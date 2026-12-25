@@ -6,13 +6,13 @@ def quit(p):
     try: p.evaluate(Jx,['host',{'cmd':'quit'}])
     except Exception: pass
 with sync_playwright() as pw:
-    b,p=page(pw); api=lambda path,d={}: p.evaluate(Jx,[path,d]); ok('alt',api('state')['version']=='1.3.0')
+    b,p=page(pw); api=lambda path,d={}: p.evaluate(Jx,[path,d]); ok('alt',api('state')['version']=='1.4.0')
     for i in (1,2): api('cam/save',dict(Name=f'Kamera {i}',Url=f'rtsp://127.0.0.{i}/live',User='admin',Pass='geheim',Mode='auto'))
     c=[x['Id'] for x in api('state')['cams']]; api('settings',dict(Columns=2,AutoUpdate=False)); api('pads/set',{'Boost':9}); api('motion/set',{'cam':c[1],'on':True,'Sens':3}); api('fx/set',{'id':c[1],'f':{'on':True,'pal':3,'auto':True}}); vor=cfg(); alt=[api('pads'),api('motion')['Cams'],api('fx')]
     quit(p); app.wait(30); print('update',subprocess.run(['test\\setup-neu.exe','/S','/UPDATE'],timeout=120).returncode)
     try: b.close()
     except Exception: pass
-    b,p=page(pw); p.on('pageerror',lambda e:(print('ERR',e),bad.append('JS'))); time.sleep(8); ok('neu',api('state')['version']=='1.4.0'); n=cfg(); ok('Einstellungen gleich',all(n[k]==vor[k] for k in vor if k!='Cams') and all(x[k]==y[k] for x,y in zip(n['Cams'],vor['Cams']) for k in ('Name','Url','User','PassEnc','Mode'))); ok('Pads, Waechter, Filter gleich',[api('pads'),api('motion')['Cams'],api('fx')]==alt)
+    b,p=page(pw); p.on('pageerror',lambda e:(print('ERR',e),bad.append('JS'))); time.sleep(8); ok('neu',api('state')['version']=='1.4.1'); n=cfg(); ok('Einstellungen gleich',all(n[k]==vor[k] for k in vor if k!='Cams') and all(x[k]==y[k] for x,y in zip(n['Cams'],vor['Cams']) for k in ('Name','Url','User','PassEnc','Mode'))); ok('Pads, Waechter, Filter gleich',[api('pads'),api('motion')['Cams'],api('fx')]==alt)
     ok('Hinweis da',p.is_visible('.hint')); ImageGrab.grab().save('shots/11-hud.png'); p.click('.hint >> text=Verstanden'); p.click('.tile >> nth=0 >> .hb >> nth=1'); time.sleep(2); ok('Infrarot erklaert sich','Infrarot' in p.inner_text('#toast'),p.inner_text('#toast')[:60])
     p.hover('.tile >> nth=0'); p.keyboard.down('v'); t=time.time(); L=False
     while time.time()-t<10 and not L: L=p.evaluate("!!(Hud.on&&Hud.on.live)"); time.sleep(.02)

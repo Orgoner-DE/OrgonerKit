@@ -22,7 +22,7 @@ namespace HomeCenter
 {
     static class Program
     {
-        public const string Version = "1.4.0";
+        public const string Version = "1.4.1";
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
 
         [STAThread]
@@ -67,7 +67,7 @@ namespace HomeCenter
 
         public MainForm(bool hidden)
         {
-            startHidden = hidden; Text = "GEISTER // HOME CENTER"; BackColor = Color.FromArgb(9, 11, 18); MinimumSize = new Size(480, 420); StartPosition = FormStartPosition.CenterScreen;
+            startHidden = hidden; Text = "ISSE WO IHR NUSS IS // HOME CENTER"; BackColor = Color.FromArgb(9, 11, 18); MinimumSize = new Size(480, 420); StartPosition = FormStartPosition.CenterScreen;
             var wa = Screen.PrimaryScreen.WorkingArea; ClientSize = new Size(Math.Min(1360, wa.Width - 80), Math.Min(840, wa.Height - 100)); AutoScaleMode = AutoScaleMode.Dpi;
             try { Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch { }
             var menu = new ContextMenuStrip(); menu.Items.Add("Öffnen", null, (s, e) => Reveal()); menu.Items.Add("Beenden", null, (s, e) => { quit = true; Close(); });
