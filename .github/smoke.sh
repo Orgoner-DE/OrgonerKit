@@ -38,6 +38,27 @@ adb logcat -d > /tmp/lc.txt
 # Autostart: Regler auf Zwischenwert, Handy neu starten, nichts antippen
 adb shell am start -n $P/.MainActivity; sleep 3
 adb shell input swipe $X $((H*35/100)) $X $((H*56/100)) 1200; sleep 3; shot 08_vor_neustart
+# Systemweite Übernahme: echte Tastensignale (nicht "input keyevent", das umgeht den Filter)
+pos() { adb shell "cat /data/data/$P/shared_prefs/stufenlos.xml" | grep -o 'name="pos" value="[^"]*' | grep -o '[0-9.E-]*$'; }
+key() { adb shell "sendevent $DEV 1 $1 1; sendevent $DEV 0 0 0; sleep $2; sendevent $DEV 1 $1 0; sendevent $DEV 0 0 0"; }
+root() { adb root >/dev/null; sleep 3; adb wait-for-device; DEV=$(adb shell getevent -pl | awk '/^add device/{d=$4} /KEY_VOLUMEDOWN/{print d; exit}' | tr -d '\r'); echo "Tastengerät $DEV" >> $OUT/steps.txt; }
+root
+tap "SYSTEM"; sleep 1; shot 10_system_dialog; adb shell input keyevent BACK
+adb shell settings put secure enabled_accessibility_services $P/$P.KeyService; adb shell settings put secure accessibility_enabled 1; sleep 3
+adb shell am start -a android.settings.SETTINGS; sleep 3
+A=$(pos); key 114 0.05; sleep 1; shot 11_ueber_app; B=$(pos); key 114 0.05; key 114 0.05; sleep 1.5; C=$(pos)
+adb shell dumpsys window windows | grep -oE "Window\{[^}]*(Stufenlos-Regler|VolumeDialog)[^}]*" >> $OUT/steps.txt
+key 115 1.5; sleep 0.8; shot 12_gehalten; sleep 1; D=$(pos); sleep 3; shot 13_weg
+echo "Taste in fremder App: $A -> 1x leiser $B -> 2x leiser $C -> lauter gehalten $D" >> $OUT/steps.txt
+python3 -c "
+a,b,c,d=map(float,'$A $B $C $D'.split())
+assert abs(a-b-.01)<.0015 and abs(b-c-.02)<.0015 and d>c+.1" || echo "UEBERNAHME FALSCH" > $OUT/FAILED
+adb shell dumpsys window windows | grep -c "Stufenlos-Regler" >> $OUT/steps.txt
+# Beenden gibt die Tasten zurück
+adb shell am start -n $P/.MainActivity; sleep 2; tap "BEENDEN"; sleep 2; adb shell am start -a android.settings.SETTINGS; sleep 2
+A=$(pos); key 114 0.05; sleep 1; shot 14_nach_beenden; echo "nach Beenden: $A -> $(pos)" >> $OUT/steps.txt; [ "$A" = "$(pos)" ] || echo "TASTEN NICHT FREI" > $OUT/FAILED
+adb shell am start -n $P/.MainActivity; sleep 4; adb shell input keyevent HOME; sleep 1
+VOR=$(pos)
 adb reboot; sleep 5; adb wait-for-device
 for i in $(seq 1 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 2; done
 for i in $(seq 1 30); do adb shell dumpsys activity services $P | grep -q isForeground=true && break; sleep 2; done
@@ -45,7 +66,10 @@ sleep 8
 echo "Nach Neustart: $(adb shell dumpsys activity services $P | grep -o 'isForeground=[a-z]*')" >> $OUT/steps.txt
 adb shell dumpsys activity services $P | grep -q isForeground=true || echo "KEIN AUTOSTART" > $OUT/FAILED
 adb shell dumpsys media.audio_flinger | grep -A8 -m1 "Effect ID" > $OUT/effekt_nach_neustart.txt
+root
+A=$(pos); key 114 0.05; sleep 1.5; echo "Neustart: vorher $VOR, danach $A, Taste $(pos)" >> $OUT/steps.txt; shot 15_neustart_taste
 adb shell am start -n $P/.MainActivity; sleep 5; shot 09_nach_neustart
+adb logcat -d | grep -A25 "FATAL EXCEPTION" | grep -B3 -A25 "$P" >> $OUT/crash.txt; [ -s $OUT/crash.txt ] && echo 1 > $OUT/FAILED
 grep -A25 "FATAL EXCEPTION" /tmp/lc.txt | grep -B3 -A25 "$P" > $OUT/crash.txt
 [ -s $OUT/crash.txt ] && echo 1 > $OUT/FAILED
 cat $OUT/steps.txt $OUT/crash.txt

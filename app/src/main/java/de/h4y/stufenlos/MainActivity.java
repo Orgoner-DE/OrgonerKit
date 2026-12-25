@@ -24,7 +24,7 @@ import java.util.Locale;
 public class MainActivity extends Activity implements Engine.Listener {
     private Engine en;
     private FaderView fader;
-    private TextView big, sub, mute, tone, upd, auto;
+    private TextView big, sub, mute, tone, upd, auto, sys;
     private final Tone tt = new Tone();
     private int newRun, pendingRun;
 
@@ -92,6 +92,11 @@ public class MainActivity extends Activity implements Engine.Listener {
         cell(r2, upd);
         root.addView(r2);
 
+        LinearLayout r4 = Ui.row(this);
+        sys = Ui.button(this, "", Ui.DIM, v -> takeover());
+        cell(r4, sys);
+        root.addView(r4);
+
         LinearLayout r3 = Ui.row(this);
         auto = Ui.button(this, "", Ui.DIM, v -> autostart());
         cell(r3, auto);
@@ -123,6 +128,7 @@ public class MainActivity extends Activity implements Engine.Listener {
     @Override protected void onResume() {
         super.onResume();
         autoLabel();
+        sysLabel();
         if (pendingRun > 0 && getPackageManager().canRequestPackageInstalls()) {
             Updater.download(this, pendingRun);
             pendingRun = 0;
@@ -166,6 +172,35 @@ public class MainActivity extends Activity implements Engine.Listener {
 
     @Override public boolean onKeyUp(int k, KeyEvent e) {
         return k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || super.onKeyUp(k, e);
+    }
+
+    // ---- Systemweite Übernahme ----
+
+    private void sysLabel() {
+        boolean on = KeyService.enabled(this);
+        int c = on ? Ui.OK : Ui.WARN;
+        sys.setText(on ? "SYSTEM: ÜBERNOMMEN" : "SYSTEM ÜBERNEHMEN");
+        sys.setTextColor(c);
+        sys.setBackground(Ui.frame(this, (c & 0x00FFFFFF) | 0x18000000, c, 4));
+    }
+
+    private void takeover() {
+        Intent page = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        AlertDialog.Builder d = new AlertDialog.Builder(this).setTitle("System übernehmen");
+        if (KeyService.enabled(this)) {
+            d.setMessage("Die Lautstärketasten steuern jetzt überall Stufenlos, der Regler liegt über allen Apps. Bei Anrufen, Wecker und Kamera bleiben die Tasten normal.")
+                    .setPositiveButton("OK", null)
+                    .setNegativeButton("Ausschalten", (x, w) -> open(page));
+        } else {
+            d.setMessage("Schalte in der nächsten Liste „Stufenlos“ ein (bei Xiaomi unter „Heruntergeladene Apps“). Dann gehören die Lautstärketasten in allen Apps dem stufenlosen Regler.\n\n"
+                            + "Die App sieht dabei nur die Lautstärketasten, keine Bildschirminhalte.\n\n"
+                            + "Ist der Schalter grau? Dann in der App-Info oben rechts auf ⋮ und „Eingeschränkte Einstellungen zulassen“.")
+                    .setPositiveButton("Einschalten", (x, w) -> open(page))
+                    .setNeutralButton("App-Info", (x, w) -> open(new Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))))
+                    .setNegativeButton("Später", null);
+        }
+        d.show();
     }
 
     // ---- Autostart ----

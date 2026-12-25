@@ -19,7 +19,7 @@ public class FaderView extends View {
     private final RectF r = new RectF();
     private Shader fill;
     private float pos, startY, startPos;
-    private boolean drag;
+    private boolean drag, compact;
     private OnMove on;
 
     public FaderView(Context c) {
@@ -29,6 +29,8 @@ public class FaderView extends View {
     }
 
     public void setOnMove(OnMove o) { on = o; }
+    /** Schmale Fassung ohne Skala für den Regler über allen Apps. */
+    public void setCompact() { compact = true; }
     public boolean dragging() { return drag; }
     public void setPos(float v) { if (v != pos) { pos = v; invalidate(); } }
 
@@ -42,7 +44,7 @@ public class FaderView extends View {
 
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), t = top(), l = len(), y = t + l * (1 - pos);
-        float half = Math.min(w * 0.22f, dp(56)), cx = w / 2;
+        float half = compact ? w / 2 - dp(10) : Math.min(w * 0.22f, dp(56)), cx = w / 2;
         p.setShader(null);
         p.setStyle(Paint.Style.FILL);
         r.set(cx - half, t, cx + half, t + l);
@@ -63,7 +65,7 @@ public class FaderView extends View {
         c.drawRoundRect(r, dp(6), dp(6), p);
         p.setStyle(Paint.Style.FILL);
         p.setTextSize(dp(12));
-        for (int i = 0; i <= 20; i++) {
+        for (int i = 0; i <= 20 && !compact; i++) {
             float ty = t + l * i / 20f, tick = i % 5 == 0 ? dp(14) : dp(7);
             p.setColor(i % 5 == 0 ? Ui.DIM : 0x558A8AA3);
             c.drawRect(cx + half + dp(12), ty - dp(0.5f), cx + half + dp(12) + tick, ty + dp(0.5f), p);

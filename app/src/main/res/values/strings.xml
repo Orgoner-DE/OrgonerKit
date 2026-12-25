@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dienst">Übernimmt die Lautstärketasten in allen Apps und zeigt den stufenlosen Regler über allem an. Bildschirminhalte werden nicht gelesen, andere Tasten nicht ausgewertet.</string>
+</resources>
