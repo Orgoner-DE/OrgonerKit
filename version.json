@@ -1,6 +1,6 @@
 {
- "version": "1.4.0",
- "setup": "2H4Y-HomeCenter-Setup-1.4.0.exe",
- "sha256": "cd4c7874aafee97f4521b96e89f3f30ae16f462db43456d3a50c3880a7a59945",
- "notes": "Infrarot-Knopf und Sprechtaste im Kamerabild, frei belegbare Tasten, neuer Graffiti-Schriftzug"
+ "version": "1.4.1",
+ "setup": "2H4Y-HomeCenter-Setup-1.4.1.exe",
+ "sha256": "56c514a6b3a6a721f3f6780436213c4673d1a3683e3ca4a2018974f163abc9c8",
+ "notes": "Neuer Name im Graffiti-Look: Isse wo ihr Nuss is"
 }
