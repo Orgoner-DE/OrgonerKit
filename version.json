@@ -1,6 +1,6 @@
 {
- "version": "1.0.0",
- "setup": "2H4Y-HomeCenter-Setup-1.0.0.exe",
- "sha256": "24084f55326678b79e33dc612eef3f28daaf3fa1529b3940f0e1f3e4a164d2d5",
- "notes": "Erste Version"
+ "version": "1.1.0",
+ "setup": "2H4Y-HomeCenter-Setup-1.1.0.exe",
+ "sha256": "3b01d46bfc466342cdc244859d8b0bb5d1486354fc8d706114453e4c5fe15d25",
+ "notes": "Reparieren-Knopf mit automatischer Verbindung, 16 Sample-Pads über den Kameralautsprecher mit Boost und Limiter, immer beste Auflösung"
 }

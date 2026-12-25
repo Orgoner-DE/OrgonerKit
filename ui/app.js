@@ -9,7 +9,7 @@ async function load() { Object.assign(S, await api('state')); showUpd(S.update);
 
 /* ---------- Live ---------- */
 function live() {
-  const box = $('#live');
+  const box = $('#live'); $('#fix').hidden = !S.cams.length;
   if (!S.cams.length) { for (const id of [...players.keys()]) drop(id); box.replaceChildren(el('div', { className: 'empty' }, el('h1', {}, 'Noch keine Kamera'), el('p', {}, 'HomeCenter sucht dein WLAN nach Hama- und anderen IP-Kameras ab. Du brauchst nur Benutzername und Passwort der Kamera.'), el('button', { className: 'btn main', onclick: () => camDlg() }, 'Kameras suchen'))); return; }
   let g = $('.grid', box); if (!g) { g = el('div', { className: 'grid' }); box.replaceChildren(g); }
   const ids = S.cams.map(c => c.Id); for (const id of [...tiles.keys()]) if (!ids.includes(id)) drop(id);
@@ -20,7 +20,7 @@ function live() {
 }
 function sync() { // nur laufen lassen, was man sieht
   const vis = tab === 'live' && !document.hidden;
-  for (const c of S.cams) { const on = vis && (!focus || focus === c.Id), p = players.get(c.Id), t = tiles.get(c.Id); if (!t) continue; if (on && !p) { const np = new Player(c, t.cv, x => t.state(x), focus === c.Id || S.cams.length < 3 ? 'main' : 'sub'); players.set(c.Id, np); if (t.sound) np.setSound(true); } else if (!on && p) { p.close(); players.delete(c.Id); } else if (p) p.prefer(focus === c.Id || S.cams.length < 3 ? 'main' : 'sub'); }
+  for (const c of S.cams) { const on = vis && (!focus || focus === c.Id), p = players.get(c.Id), t = tiles.get(c.Id); if (!t) continue; if (on && !p) { const np = new Player(c, t.cv, x => t.state(x), S.settings.Hd || focus === c.Id || S.cams.length < 3 ? 'main' : 'sub'); players.set(c.Id, np); if (t.sound) np.setSound(true); } else if (!on && p) { p.close(); players.delete(c.Id); } else if (p) p.prefer(S.settings.Hd || focus === c.Id || S.cams.length < 3 ? 'main' : 'sub'); }
 }
 function drop(id) { players.get(id)?.close(); players.delete(id); tiles.get(id)?.el.remove(); tiles.delete(id); }
 function tile(c) {
@@ -41,13 +41,32 @@ function tile(c) {
   t.state = p => {
     const s = p.st, ok = s.state === 'live' && !p.err; dot.className = 'dot ' + (ok ? 'live' : s.state === 'getrennt' || s.state === 'gesperrt' || p.err ? 'bad' : ''); const h = p.cv.height;
     stat.replaceChildren(...(ok && p.pic ? [`${Math.round(p.lat + (s.lag || 0))} ms im PC`, el('span', { className: 'x' }, ` · ${Math.round(s.fps)} B/s · ${h}p · ${(s.kbps / 1000).toFixed(1)} Mbit/s${p.q === 'sub' ? ' · klein' : ''}`)] : []));
-    snd.hidden = !p.cfg?.audio; msg.hidden = ok && p.pic; const m = p.err || s.err; msg.replaceChildren(el('p', {}, m || (s.state === 'live' ? 'Warte auf das erste Bild …' : 'Verbinde …')), ...(s.state === 'gesperrt' ? [el('button', { className: 'btn', onclick: () => camDlg(c) }, 'Zugangsdaten ändern')] : []));
+    snd.hidden = !p.cfg?.audio; msg.hidden = ok && p.pic; const m = p.err || s.err; msg.replaceChildren(el('p', {}, m || (s.state === 'live' ? 'Warte auf das erste Bild …' : s.state === 'repariert' ? 'Verbindung wird repariert …' : 'Verbinde …')), ...(s.state === 'gesperrt' || s.state === 'getrennt' || p.err ? [el('button', { className: 'btn main', onclick: () => fixCams([c]) }, 'Reparieren')] : []));
     if (s.rec !== undefined && s.q === 'main' && s.rec !== !!c.Rec) { c.Rec = s.rec; c.RecSince = Date.now(); } t.tick();
   };
   t.tick(); return t;
 }
 const TIP = { stark: 'Die Funkstrecke ist gut. Modus „Automatisch“ oder „Turbo“ passt.', mittel: 'Brauchbar, aber mit Schwankungen. „Automatisch“ schaltet bei Bedarf auf den kleineren Stream.', schwach: 'Zu schwach für ruhiges Bild. Stell die Kamera auf „Weite Strecke“, setz einen WLAN-Repeater auf halben Weg oder richte die Antenne neu aus. Durch Wände trägt 2,4 GHz weiter als 5 GHz.', aus: 'Die Kamera antwortet nicht auf Ping. Entweder ist sie aus, oder sie blockt Pings (dann ist das Ergebnis ohne Aussage).' };
 async function radio(c) { const d = $('#dlg'); d.replaceChildren(el('h2', {}, 'Funk-Check: ' + c.Name), el('p', { className: 'mut' }, 'Messe 25 Pakete …')); d.showModal(); try { const r = await api('radio', { id: c.Id }); d.replaceChildren(el('h2', {}, `Funk-Check: ${c.Name}`), el('p', { className: 'note' + (r.grade === 'stark' ? ' ok' : r.grade === 'schwach' || r.grade === 'aus' ? ' err' : '') }, `Verbindung: ${r.grade}\nLaufzeit ${r.avg} ms (max. ${r.max} ms), Schwankung ${r.jitter} ms, Verlust ${r.loss} %`), el('p', {}, TIP[r.grade]), acts(el('button', { className: 'btn', onclick: () => radio(c) }, 'Nochmal messen'), el('button', { className: 'btn main', onclick: () => d.close() }, 'Fertig'))); } catch (e) { d.close(); toast(e.message, true); } }
+
+/* ---------- Reparieren ---------- */
+async function fixCams(list) {
+  const d = $('#dlg'), body = el('div'), done = el('button', { className: 'btn main', onclick: () => d.close() }, 'Fertig'); done.hidden = true;
+  d.replaceChildren(el('h2', {}, 'Verbindung reparieren'), body, acts(done)); if (!d.open) d.showModal();
+  for (const c of list) {
+    const ul = el('ul', { className: 'steps' }), n = el('p', { className: 'note' }, 'Prüfe Adresse, Login und Bild. Das kann bis zu einer Minute dauern …'), box = el('div', {}, el('h3', { style: 'margin:0 0 6px' }, c.Name), ul, n); body.append(box);
+    const go1 = async () => {
+      n.className = 'note'; n.textContent = 'Prüfe Adresse, Login und Bild. Das kann bis zu einer Minute dauern …'; box.querySelector('form')?.remove();
+      try {
+        const p = players.get(c.Id), r = await api('repair', { id: c.Id, noH265: !!(p && p.err && p.cfg && p.cfg.codec === 'h265') }); ul.replaceChildren(...r.steps.map(s => el('li', { className: s.ok ? '' : 'no' }, s.text)));
+        n.className = 'note ' + (r.ok ? 'ok' : 'err'); n.textContent = r.ok ? 'Läuft wieder. Name, Passwort und Einstellungen sind unverändert.' : r.info || 'Das ließ sich nicht automatisch beheben.';
+        if (r.need === 'pass') { const u = inp(c.User || 'admin'), w = inp('', { type: 'password', autocomplete: 'new-password' }), f = el('form', { onsubmit: async e => { e.preventDefault(); try { await api('cam/login', { id: c.Id, user: u.value, pass: w.value }); c.User = u.value; await go1(); } catch (x) { n.textContent = x.message; } } }, el('div', { className: 'two' }, F('Benutzername', u), F('Passwort', w)), el('button', { className: 'btn main', type: 'submit' }, 'Speichern und reparieren')); box.append(f); w.focus(); }
+      } catch (e) { n.className = 'note err'; n.textContent = e.message; }
+    };
+    await go1();
+  }
+  done.hidden = false; await run(load)(); for (const c of list) drop(c.Id); live(); if (window.padsRefresh) padsRefresh();
+}
 
 /* ---------- Dialoge ---------- */
 const acts = (...b) => el('div', { className: 'act' }, b); const F = (l, i) => el('label', { className: 'f' }, el('span', {}, l), i);
@@ -104,13 +123,13 @@ function sett() {
   const cb = el('button', { className: 'btn', onclick: () => busy(cb, 'Prüfe …', run(async () => { const u = S.update = await api('update/check'); showUpd(u); ib.hidden = !u.available; info.textContent = u.available ? `Version ${u.latest} ist da. ${u.notes || ''}` : 'Du hast die neueste Version.'; })) }, 'Nach Updates suchen');
   const cols = sel(String(s.Columns || 0), { 0: 'Automatisch', 1: '1', 2: '2', 3: '3', 4: '4' }); cols.style.width = '150px'; cols.onchange = run(async () => { s.Columns = +cols.value; await api('settings', { Columns: s.Columns }); });
   const fold = (t, p, w) => el('div', { className: 'row' }, el('div', {}, t, el('div', { className: 'mut' }, p)), el('button', { className: 'btn', onclick: run(() => api('open', { what: w })) }, 'Ordner öffnen'));
-  $('#set').replaceChildren(el('div', { className: 'wrap' }, el('h1', {}, 'Einstellungen'), el('h2', {}, 'Update'), el('div', { className: 'row' }, el('div', {}, 'Installiert: Version ' + S.version, info), ib, cb), sw('AutoUpdate', 'Beim Start nach Updates suchen', 'Installiert wird erst, wenn du klickst. Kameras und Einstellungen bleiben erhalten.'), el('h2', {}, 'Programm'), sw('Tray', 'Beim Schließen im Infobereich weiterlaufen', 'Aufnahmen laufen weiter, die Anzeige wird abgeschaltet.'), sw('Autostart', 'Mit Windows starten', 'Startet unsichtbar im Infobereich.'), el('div', { className: 'row' }, el('div', {}, 'Spalten in der Live-Ansicht'), cols), el('h2', {}, 'Speicherorte'), fold('Aufnahmen', s.RecDir, 'rec'), fold('Fotos', s.SnapDir, 'snap')));
+  $('#set').replaceChildren(el('div', { className: 'wrap' }, el('h1', {}, 'Einstellungen'), el('h2', {}, 'Update'), el('div', { className: 'row' }, el('div', {}, 'Installiert: Version ' + S.version, info), ib, cb), sw('AutoUpdate', 'Beim Start nach Updates suchen', 'Installiert wird erst, wenn du klickst. Kameras und Einstellungen bleiben erhalten.'), el('h2', {}, 'Bild'), sw('Hd', 'Immer beste Auflösung', 'Zeigt jede Kamera in voller Auflösung, auch nebeneinander. Nur wenn die Verbindung stockt, wird kurz der kleine Stream genutzt.'), el('h2', {}, 'Programm'), sw('Tray', 'Beim Schließen im Infobereich weiterlaufen', 'Aufnahmen laufen weiter, die Anzeige wird abgeschaltet.'), sw('Autostart', 'Mit Windows starten', 'Startet unsichtbar im Infobereich.'), el('div', { className: 'row' }, el('div', {}, 'Spalten in der Live-Ansicht'), cols), el('h2', {}, 'Speicherorte'), fold('Aufnahmen', s.RecDir, 'rec'), fold('Fotos', s.SnapDir, 'snap')));
 }
 
 function go(t) { tab = t; document.querySelectorAll('#nav button').forEach(b => { b.classList.toggle('on', b.dataset.tab === t); }); for (const id of ['live', 'devs', 'set']) $('#' + id).hidden = id !== t; if (t === 'devs') devs(); if (t === 'set') sett(); live(); }
-$('#nav').onclick = e => e.target.dataset.tab && go(e.target.dataset.tab); $('#add').onclick = () => camDlg(); $('#upd').onclick = () => go('set');
+$('#nav').onclick = e => e.target.dataset.tab && go(e.target.dataset.tab); $('#add').onclick = () => camDlg(); $('#fix').onclick = () => { const bad = S.cams.filter(c => { const p = players.get(c.Id); return !p || p.st.state !== 'live' || p.err || !p.pic; }); fixCams(bad.length ? bad : S.cams); }; $('#upd').onclick = () => go('set');
 let ht; document.addEventListener('visibilitychange', () => { clearTimeout(ht); ht = setTimeout(sync, document.hidden ? 2000 : 0); }); addEventListener('resize', () => tab === 'live' && live());
 addEventListener('keydown', e => { if (e.key === 'F11') { e.preventDefault(); document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } if (e.key === 'Escape' && !$('#dlg').open) { if (document.fullscreenElement) document.exitFullscreen(); else if (focus) { focus = null; live(); } } });
 let mt; addEventListener('mousemove', () => { const f = $('.tile.foc'); if (!f) return; f.classList.add('act'); clearTimeout(mt); mt = setTimeout(() => f.classList.remove('act'), 2500); });
 setInterval(() => { for (const t of tiles.values()) t.tick(); }, 1000);
-load().then(() => { go('live'); if (S.settings.AutoUpdate) api('update/check').then(u => { S.update = u; showUpd(u); }).catch(() => { }); }).catch(e => toast(e.message, true));
+load().then(() => { go('live'); padsInit(); if (S.settings.AutoUpdate) api('update/check').then(u => { S.update = u; showUpd(u); }).catch(() => { }); }).catch(e => toast(e.message, true));

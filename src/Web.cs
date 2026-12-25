@@ -41,10 +41,11 @@ namespace HomeCenter
             {
                 int n; h.TryGetValue("Content-Length", out v); int.TryParse(v ?? "0", out n); if (n < 0 || n > 60000000) return; var b = new byte[n]; int o = 0; while (o < n) { int r = bs.Read(b, o, n - o); if (r <= 0) return; o += r; }
                 Func<Dictionary<string, object>, object> f; if (!api.TryGetValue(path.Substring(5), out f)) { Reply(s, 404, "text/plain", ""); return; }
-                object res; try { res = f(path == "/api/snap" ? new Dictionary<string, object> { { "name", Q(q, "name") }, { "raw", b } } : Json.Obj(n == 0 ? "{}" : Encoding.UTF8.GetString(b))) ?? new { ok = true }; }
+                object res; try { res = f(path == "/api/snap" || path == "/api/pad/load" || path == "/api/talk" ? new Dictionary<string, object> { { "name", Q(q, "name") }, { "n", Q(q, "n") }, { "id", Q(q, "id") }, { "raw", b } } : Json.Obj(n == 0 ? "{}" : Encoding.UTF8.GetString(b))) ?? new { ok = true }; }
                 catch (Exception e) { res = new { error = e is CamException ? e.Message : "Fehler: " + e.Message }; }
                 Reply(s, 200, "application/json; charset=utf-8", Json.Str(res)); return;
             }
+            var pm = Regex.Match(path, @"^/pad/(\d{1,2})$"); if (pm.Success) { string pf = Pads.Audio(int.Parse(pm.Groups[1].Value)); if (File.Exists(pf)) Reply(s, 200, "application/octet-stream", File.ReadAllBytes(pf), "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"); else Reply(s, 404, "text/plain", ""); return; }
             string file = path == "/" ? "index.html" : path.Substring(1); var a = Regex.IsMatch(file, @"^[a-z0-9.\-]+$") ? Assembly.GetExecutingAssembly().GetManifestResourceStream("ui." + file) : null;
             if (a == null) { Reply(s, 404, "text/plain", ""); return; }
             var ms = new MemoryStream(); a.CopyTo(ms); string ct = file.EndsWith(".html") ? "text/html; charset=utf-8" : file.EndsWith(".js") ? "text/javascript; charset=utf-8" : file.EndsWith(".css") ? "text/css; charset=utf-8" : file.EndsWith(".svg") ? "image/svg+xml" : "image/png";
@@ -81,7 +82,7 @@ namespace HomeCenter
 
         static void Routes()
         {
-            api["state"] = d => new { version = Program.Version, cams = Config.S.Cams.ConvertAll(CamView), devices = Config.S.Devices.ConvertAll(x => (object)new { x.Id, x.Name, x.Ip, x.Ver, HasKey = x.KeyEnc != "" }), settings = new { Config.S.AutoUpdate, Config.S.Tray, Config.S.Autostart, Config.S.Columns, RecDir = Config.RecDir, SnapDir = Config.SnapDir }, update = Update.Last };
+            api["state"] = d => new { version = Program.Version, cams = Config.S.Cams.ConvertAll(CamView), devices = Config.S.Devices.ConvertAll(x => (object)new { x.Id, x.Name, x.Ip, x.Ver, HasKey = x.KeyEnc != "" }), settings = new { Config.S.AutoUpdate, Config.S.Hd, Config.S.Tray, Config.S.Autostart, Config.S.Columns, RecDir = Config.RecDir, SnapDir = Config.SnapDir }, update = Update.Last };
             api["scan"] = d => Discovery.Scan();
             api["probe"] = d =>
             {
@@ -94,10 +95,10 @@ namespace HomeCenter
                 Config.Edit(s =>
                 {
                     var c = s.Cams.Find(x => x.Id == id); if (c == null) { if (!neu) throw new CamException("Kamera nicht gefunden"); c = new Camera { Id = id }; s.Cams.Add(c); }
-                    c.Name = d.S("Name").Trim() == "" ? "Kamera " + s.Cams.Count : d.S("Name").Trim(); c.Url = url; c.Sub = sub; c.User = d.S("User"); if (d.S("Pass") != "") c.Pass = d.S("Pass"); if (d.B("ClearPass")) c.PassEnc = "";
+                    c.Name = d.S("Name").Trim() == "" ? "Kamera " + s.Cams.Count : d.S("Name").Trim(); if (c.Url != url) { c.Fix = ""; c.Mac = ""; } c.Url = url; c.Sub = sub; c.User = d.S("User"); if (d.S("Pass") != "") c.Pass = d.S("Pass"); if (d.B("ClearPass")) c.PassEnc = "";
                     string mo = d.S("Mode"); c.Mode = mo == "turbo" || mo == "weit" ? mo : "auto"; c.Onvif = d.S("Onvif"); c.Profile = d.S("Profile"); c.Ptz = d.S("Ptz"); c.Audio = d.B("Audio", true);
                 });
-                Streams.Kill(id); return new { id };
+                Streams.Kill(id); Talk.Kill(id); return new { id };
             };
             api["cam/delete"] = d => { var c = Need(d); Streams.Kill(c.Id); Config.Edit(s => s.Cams.Remove(c)); return null; };
             api["cam/move"] = d => { var c = Need(d); Config.Edit(s => { int i = s.Cams.IndexOf(c), n = Math.Max(0, Math.Min(s.Cams.Count - 1, i + (int)d.N("by"))); s.Cams.RemoveAt(i); s.Cams.Insert(n, c); }); return null; };
@@ -118,7 +119,17 @@ namespace HomeCenter
             api["dev/delete"] = d => { var x = NeedDev(d); Config.Edit(s => s.Devices.Remove(x)); return null; };
             api["dev/status"] = d => new { dps = Tuya.Status(NeedDev(d)) };
             api["dev/set"] = d => { Tuya.Set(NeedDev(d), d.S("dp"), d["val"]); return null; };
-            api["settings"] = d => { Config.Edit(s => { s.AutoUpdate = d.B("AutoUpdate", s.AutoUpdate); s.Tray = d.B("Tray", s.Tray); s.Columns = (int)d.N("Columns", s.Columns); if (d.ContainsKey("Autostart")) { s.Autostart = d.B("Autostart"); Program.SetAutostart(s.Autostart); } }); return null; };
+            api["repair"] = d => Repair.Run(Need(d).Id, true, d.B("noH265"));
+            api["cam/login"] = d => { var c = Need(d); Config.Edit(s => { c.User = d.S("user").Trim(); if (d.S("pass") != "") c.Pass = d.S("pass"); }); return null; };
+            api["pads"] = d => Pads.Get();
+            api["pads/set"] = d => { Pads.Edit(b => { if (d.ContainsKey("Boost")) b.Boost = Math.Max(0, Math.Min(18, d.N("Boost"))); if (d.ContainsKey("Target")) b.Target = d.S("Target"); if (d.ContainsKey("Open")) b.Open = d.B("Open"); }); return null; };
+            api["pad/load"] = d => { Pads.Load((int)d.N("n"), d.S("name"), (byte[])d["raw"]); return null; };
+            api["pad/edit"] = d => { int n = (int)d.N("n"); Pads.Edit(b => { var p = b.Pads.Find(x => x.N == n); if (p == null) return; if (d.S("name").Trim() != "") p.Name = d.S("name").Trim(); p.Db = Math.Max(-24, Math.Min(12, d.N("db", p.Db))); }); return null; };
+            api["pad/clear"] = d => { Pads.Clear((int)d.N("n")); return null; };
+            api["talk/open"] = d => { Talk.Open(Need(d).Id); return null; };
+            api["talk"] = d => { Talk.Open(Need(d).Id).Play((byte[])d["raw"]); return null; };
+            api["talk/stop"] = d => { Talk.Stop(d.S("id")); return null; };
+            api["settings"] = d => { Config.Edit(s => { s.AutoUpdate = d.B("AutoUpdate", s.AutoUpdate); s.Tray = d.B("Tray", s.Tray); s.Hd = d.B("Hd", s.Hd); s.Columns = (int)d.N("Columns", s.Columns); if (d.ContainsKey("Autostart")) { s.Autostart = d.B("Autostart"); Program.SetAutostart(s.Autostart); } }); return null; };
             api["update/check"] = d => Update.Check();
             api["update/install"] = d => { Update.Install(); return null; };
             api["host"] = d => { Host(d.S("cmd")); return null; };

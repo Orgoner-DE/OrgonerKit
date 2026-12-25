@@ -34,12 +34,14 @@ namespace HomeCenter
     {
         public readonly string CamId, Quality; public string State = "verbinde", Error = ""; public VideoInfo Info; public double Fps, Kbps, Lag; public int Loss; public string Transport = "";
         readonly List<Subscriber> subs = new List<Subscriber>(); readonly List<Frame> gop = new List<Frame>(); readonly object l = new object();
-        Thread th; volatile bool stop; IDisposable active; double idleSince; IRecorder rec; string recDir, recName; bool recWanted; VideoInfo recInfo; double recStart; bool authFail; bool preferTcp;
+        Thread th; volatile bool stop; IDisposable active; double idleSince; IRecorder rec; string recDir, recName; bool recWanted; VideoInfo recInfo; double recStart; bool authFail; bool preferTcp; volatile bool kick;
         int frames; long bytes; double statT, minOff = double.MaxValue, minOffT; string audioCfg;
         public CamStream(string id, string q) { CamId = id; Quality = q; }
 
         public void Start() { idleSince = Clock.NowMs(); th = new Thread(Run) { IsBackground = true, Priority = ThreadPriority.AboveNormal, Name = "cam-" + CamId }; th.Start(); }
         public void Stop() { stop = true; var a = active; if (a != null) try { a.Dispose(); } catch { } }
+        /// Verbindung sofort neu aufbauen, laufende Zuschauer/Aufnahme bleiben angemeldet
+        public void Kick() { kick = true; preferTcp = false; var a = active; if (a != null) try { a.Dispose(); } catch { } }
         public bool Dead { get { return stop; } }
         public bool Recording { get { return recWanted; } }
         public string RecFile { get { var r = rec; return r == null ? "" : r.Path; } }
@@ -95,7 +97,7 @@ namespace HomeCenter
                 RecAdd(f);
             }
             double now = f.RecvMs; if (statT == 0) statT = now;
-            if (now - statT >= 1000) { Fps = frames * 1000 / (now - statT); Kbps = bytes * 8 / (now - statT); frames = 0; bytes = 0; statT = now; if (State != "live") State = "live"; Error = ""; Broadcast(StatJson()); }
+            if (now - statT >= 1000) { Fps = frames * 1000 / (now - statT); Kbps = bytes * 8 / (now - statT); frames = 0; bytes = 0; statT = now; if (State != "live") { State = "live"; Repair.Learn(CamId); } Error = ""; Broadcast(StatJson()); }
         }
 
         void Run()
@@ -103,6 +105,7 @@ namespace HomeCenter
             int fails = 0;
             while (!stop)
             {
+                if (Repair.Busy(CamId)) { if (State != "repariert") Set("repariert"); Thread.Sleep(100); fails = 0; continue; }
                 double t0 = Clock.NowMs();
                 try
                 {
@@ -121,11 +124,11 @@ namespace HomeCenter
                     string msg = ce != null ? ce.Message : e is WebException ? HttpErr((WebException)e) : e is IOException || e is System.Net.Sockets.SocketException || e is ObjectDisposedException ? "Verbindung unterbrochen" : e.Message;
                     if (msg.IndexOf("Passwort", StringComparison.Ordinal) >= 0) authFail = true;
                     if (Clock.NowMs() - t0 > 10000) fails = 0;
-                    Set(authFail ? "gesperrt" : "getrennt", msg); fails++;
+                    Set(authFail ? "gesperrt" : "getrennt", msg); fails++; if (!authFail && fails >= 4 && !Repair.Busy(CamId)) Repair.Auto(CamId);
                 }
                 finally { active = null; lock (l) { gop.Clear(); foreach (var s in subs) s.NeedKey = true; } }
                 // falsches Passwort: selten probieren, sonst sperren manche Kameras das Konto
-                double wait = authFail ? 60000 : Math.Min(5000, 400 * Math.Pow(1.7, fails)); double end = Clock.NowMs() + wait; while (!stop && Clock.NowMs() < end) Thread.Sleep(50);
+                double wait = authFail ? 60000 : Math.Min(5000, 400 * Math.Pow(1.7, fails)); double end = Clock.NowMs() + wait; while (!stop && !kick && !Repair.Busy(CamId) && Clock.NowMs() < end) Thread.Sleep(50); kick = false;
             }
             lock (l) { recWanted = false; CloseRec(); }
         }
@@ -135,7 +138,7 @@ namespace HomeCenter
         {
             using (var c = new RtspClient(url, cam.User, cam.Pass))
             {
-                active = c; if (stop) return; c.Open(); c.Describe();
+                active = c; if (stop) return; c.Open(); c.Options(); c.Describe();
                 var v = c.Video; if (v == null) throw new CamException(c.Media.Exists(m => m.Encoding == "JPEG") ? "RTSP-MJPEG wird nicht unterstützt – bitte die HTTP-Adresse nutzen" : "Kein H.264/H.265-Bild in diesem Stream");
                 var info = new VideoInfo { Codec = v.Encoding == "H264" ? "h264" : "h265" };
                 Info = null; bool sent = false; string last = null;
@@ -143,8 +146,8 @@ namespace HomeCenter
                 var a = c.Audio; audioCfg = a == null ? null : a.Encoding == "MPEG4-GENERIC" ? "aac," + a.Clock + "," + a.Channels + "," + RtspClient.FmtpGet(a.Fmtp, "config") : a.Encoding.ToLowerInvariant() + "," + a.Clock + "," + a.Channels;
                 foreach (var k in v.Encoding == "H264" ? new[] { "sprop-parameter-sets" } : new[] { "sprop-vps", "sprop-sps", "sprop-pps" })
                 { string s = RtspClient.FmtpGet(v.Fmtp, k); if (s != null) foreach (var x in s.Split(',')) try { if (x != "") dep.SetParam(Convert.FromBase64String(x)); } catch (FormatException) { } }
-                bool udp = cam.Mode == "turbo" && !preferTcp; Transport = udp ? "UDP" : "TCP"; int lastSeq = -1; long lb = 0;
-                c.Play(udp, cam.Audio, (aud, b, o, n) =>
+                bool udp = (cam.Mode == "turbo" && !preferTcp) || cam.Fix.Contains("udp"); Transport = udp ? "UDP" : "TCP"; int lastSeq = -1; long lb = 0;
+                c.Play(udp, cam.Audio && !cam.Fix.Contains("stumm"), (aud, b, o, n) =>
                 {
                     if (n < 12 || (b[o] & 0xC0) != 0x80) return;
                     int cc = b[o] & 15, hl = 12 + cc * 4; if ((b[o] & 0x10) != 0) { if (n < hl + 4) return; hl += 4 + 4 * (b[o + hl + 2] << 8 | b[o + hl + 3]); }
@@ -238,6 +241,7 @@ namespace HomeCenter
         }
         static void Reap() { double now = Clock.NowMs(); lock (all) foreach (var k in new List<string>(all.Keys)) if (all[k].Dead || all[k].Idle(now)) { all[k].Stop(); all.Remove(k); } }
         public static CamStream Rec(string id) { lock (all) foreach (var c in all.Values) if (c.CamId == id && c.Recording) return c; return null; }
+        public static void Kick(string id) { lock (all) foreach (var c in all.Values) if (c.CamId == id) c.Kick(); }
         public static bool AnyRec { get { lock (all) foreach (var c in all.Values) if (c.Recording) return true; return false; } }
         /// Verbindung neu aufbauen (Einstellungen geaendert)
         public static void Kill(string id) { lock (all) foreach (var k in new List<string>(all.Keys)) if (id == null || all[k].CamId == id) { all[k].StopRec(); all[k].Stop(); all.Remove(k); } }

@@ -12,6 +12,7 @@ namespace HomeCenter
     /// Hama Smart Home = Tuya-Technik. Steuert Geraete direkt im WLAN (Protokoll 3.3 und 3.4), ohne Umweg ueber die Cloud.
     static class Tuya
     {
+        public const string Hint = "Das WLAN ist in Ordnung, aber die Kamera gibt ihr Bild lokal nicht frei. So schaltest du es ein: Hama-App öffnen, Kamera antippen, oben rechts Einstellungen, „ONVIF“ einschalten und ein Passwort vergeben. Dann hier Benutzername „admin“ und genau dieses Passwort eintragen. Gibt es den Punkt „ONVIF“ in der App nicht, zeigt diese Kamera ihr Bild nur in der Hama-App.";
         static readonly uint[] Crc = Enumerable.Range(0, 256).Select(i => { uint c = (uint)i; for (int k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1; return c; }).ToArray();
         static uint Crc32(byte[] b, int n) { uint c = 0xFFFFFFFF; for (int i = 0; i < n; i++) c = Crc[(c ^ b[i]) & 255] ^ (c >> 8); return ~c; }
         static byte[] Ecb(byte[] key, byte[] d, bool enc, bool pad = true)

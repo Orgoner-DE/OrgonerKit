@@ -72,6 +72,24 @@ dialog .act .btn:first-child:not(:only-child){margin-right:auto}
 .note{padding:10px 12px;border-radius:4px;background:var(--panel2);margin:0 0 12px;white-space:pre-line}
 .note.ok{background:#12301f}.note.err{background:#3a1720}
 details{margin-bottom:12px}summary{cursor:pointer;color:var(--cy);padding:4px 0 10px}
+#pads{border-top:1px solid var(--line);background:var(--panel);padding:10px 12px 12px;display:flex;flex-direction:column;gap:10px}
+#pads.drop{outline:2px dashed var(--mg);outline-offset:-4px}
+.pctl{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap}
+.pctl label{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
+.pctl select{width:auto;max-width:240px;padding:6px 8px;color:var(--tx)}
+.pctl output{color:var(--tx);font-variant-numeric:tabular-nums;min-width:52px}
+.pctl .say{margin-left:auto;font-size:14px;color:var(--mut)}.pctl .say.err{color:var(--bad)}
+.pgrid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.pad{position:relative;height:58px;border:1px solid var(--line);border-radius:4px;background:var(--panel2);cursor:pointer;padding:6px 8px;text-align:left;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between}
+.pad small{color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
+.pad span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:14px}
+.pad.full{border-color:#1c7f8a}.pad:hover{border-color:var(--cy)}.pad.none span{color:var(--mut);font-weight:400}
+.pad.on{background:var(--mg);border-color:var(--mg);color:#1c0010}.pad.on small{color:#1c0010}
+.pad.drop{border:2px dashed var(--mg)}
+.pads-edit .pad.full{border-color:var(--warn);border-style:dashed}
+.steps{list-style:none;margin:0 0 12px;padding:0}.steps li{padding:6px 0 6px 26px;position:relative}
+.steps li::before{content:"✓";position:absolute;left:2px;color:var(--ok)}.steps li.no::before{content:"✕";color:var(--bad)}
+@media(max-width:900px){.pgrid{grid-template-columns:repeat(4,minmax(0,1fr))}.pad{height:46px}}
 #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--cy);border-radius:4px;padding:10px 16px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20;max-width:90vw}
 #toast.on{opacity:1}#toast.err{border-color:var(--bad)}
 @media(max-width:680px){.two{grid-template-columns:1fr}.stat .x{display:none}}

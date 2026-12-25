@@ -19,13 +19,13 @@ namespace HomeCenter
 
     class Camera
     {
-        public string Id = "", Name = "", Url = "", Sub = "", User = "", PassEnc = "", Mode = "auto", Onvif = "", Profile = "", Ptz = ""; public bool Audio = true;
+        public string Id = "", Name = "", Url = "", Sub = "", User = "", PassEnc = "", Mode = "auto", Onvif = "", Profile = "", Ptz = "", Mac = "", Fix = ""; public bool Audio = true;
         [ScriptIgnore] public string Pass { get { return Secret.Open(PassEnc); } set { PassEnc = Secret.Seal(value); } }
         [ScriptIgnore] public string Host { get { Uri u; return Uri.TryCreate(Url, UriKind.Absolute, out u) ? u.Host : ""; } }
     }
     class Device { public string Id = "", Name = "", Ip = "", KeyEnc = "", Ver = "3.3"; [ScriptIgnore] public string Key { get { return Secret.Open(KeyEnc); } set { KeyEnc = Secret.Seal(value); } } }
 
-    class Settings { public List<Camera> Cams = new List<Camera>(); public List<Device> Devices = new List<Device>(); public bool AutoUpdate = true, Tray = false, Autostart = false; public string RecDir = "", SnapDir = ""; public int Columns = 0; }
+    class Settings { public List<Camera> Cams = new List<Camera>(); public List<Device> Devices = new List<Device>(); public bool AutoUpdate = true, Hd = true, Tray = false, Autostart = false; public string RecDir = "", SnapDir = ""; public int Columns = 0; }
 
     /// Passwoerter liegen mit Windows (DPAPI) verschluesselt, nur dieses Benutzerkonto kann sie lesen
     static class Secret

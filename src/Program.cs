@@ -22,7 +22,7 @@ namespace HomeCenter
 {
     static class Program
     {
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
 
         [STAThread]

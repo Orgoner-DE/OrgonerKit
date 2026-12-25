@@ -41,7 +41,7 @@ namespace HomeCenter
 
     class RtspResponse { public int Code; public Dictionary<string, List<string>> H = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase); public string Body = ""; public string Get(string k) { List<string> v; return H.TryGetValue(k, out v) ? v[0] : null; } }
 
-    class SdpMedia { public string Kind, Control, Encoding, Fmtp = ""; public int Pt, Clock = 90000, Channels = 1; }
+    class SdpMedia { public string Kind, Control, Encoding, Fmtp = "", Dir = ""; public List<int> Pts = new List<int>(); public int Pt, Clock = 90000, Channels = 1; }
 
     class RtspClient : IDisposable
     {
@@ -49,12 +49,13 @@ namespace HomeCenter
         Socket sock; BufferedStream inp; NetworkStream net; int cseq; string session; int sessTimeout = 60;
         string realm, nonce, qop, opaque; bool basic; bool authSet; readonly object wl = new object();
         UdpClient vRtp, vRtcp, aRtp, aRtcp; bool udp; volatile bool closed;
-        public string Server = "";
+        public string Server = ""; string pub = null; public bool Back; const string Req = "Require: www.onvif.org/ver20/backchannel\r\n"; int vCh = 0, aCh = 2;
         public List<SdpMedia> Media = new List<SdpMedia>();
         public int Lost; public long Bytes;
 
         public RtspClient(string url, string user, string pass)
         {
+            url = url.Replace("[USERNAME]", Uri.EscapeDataString(user ?? "")).Replace("[PASSWORD]", Uri.EscapeDataString(pass ?? ""));
             var m = Regex.Match(url, @"^rtsp://(?:([^:@/]*)(?::([^@/]*))?@)?([^:/]+)(?::(\d+))?(/.*)?$", RegexOptions.IgnoreCase);
             if (!m.Success) throw new CamException("Ungültige RTSP-Adresse");
             host = m.Groups[3].Value; port = m.Groups[4].Success ? int.Parse(m.Groups[4].Value) : 554;
@@ -138,21 +139,23 @@ namespace HomeCenter
             return r;
         }
 
-        public string Options() { var r = Request("OPTIONS", url); Server = r.Get("Server") ?? ""; return Server; }
+        public void Options() { try { var r = Request("OPTIONS", url); pub = r.Get("Public") ?? ""; } catch (CamException e) { if (e.Code == 401) throw; if (sock == null || !sock.Connected) throw; } }
 
         public void Describe()
         {
-            var r = Request("DESCRIBE", url, "Accept: application/sdp\r\n");
+            var r = Request("DESCRIBE", url, "Accept: application/sdp\r\n" + (Back ? Req : ""));
             Server = r.Get("Server") ?? "";
             if (r.Code == 404 || r.Code == 454 || r.Code == 400 || r.Code == 451) throw new CamException("Diesen Stream-Pfad kennt die Kamera nicht (" + r.Code + ")", 404);
+            if (r.Code == 551 || (Back && r.Code != 200)) throw new CamException("Diese Kamera nimmt über WLAN keinen Ton an", 551);
             if (r.Code != 200) throw new CamException("Kamera antwortet mit Fehler " + r.Code, r.Code);
             baseUrl = r.Get("Content-Base") ?? r.Get("Content-Location") ?? url;
             string sessCtl = null; SdpMedia cur = null;
             foreach (var raw in r.Body.Split('\n'))
             {
                 string l = raw.Trim(); Match m;
-                if (l.StartsWith("m=")) { var p = l.Substring(2).Split(' '); cur = new SdpMedia { Kind = p[0] }; if (p.Length > 3) int.TryParse(p[3], out cur.Pt); if (cur.Pt == 0) { cur.Encoding = "PCMU"; cur.Clock = 8000; } if (cur.Pt == 8) { cur.Encoding = "PCMA"; cur.Clock = 8000; } if (cur.Pt == 26) cur.Encoding = "JPEG"; Media.Add(cur); }
+                if (l.StartsWith("m=")) { var p = l.Substring(2).Split(' '); cur = new SdpMedia { Kind = p[0] }; if (p.Length > 3) int.TryParse(p[3], out cur.Pt); for (int i = 3; i < p.Length; i++) { int x; if (int.TryParse(p[i], out x)) cur.Pts.Add(x); } if (cur.Pt == 0) { cur.Encoding = "PCMU"; cur.Clock = 8000; } if (cur.Pt == 8) { cur.Encoding = "PCMA"; cur.Clock = 8000; } if (cur.Pt == 26) cur.Encoding = "JPEG"; Media.Add(cur); }
                 else if (l.StartsWith("a=control:")) { string c = l.Substring(10).Trim(); if (cur == null) sessCtl = c; else cur.Control = c; }
+                else if (cur != null && (l == "a=sendonly" || l == "a=recvonly")) cur.Dir = l.Substring(2);
                 else if (cur != null && (m = Regex.Match(l, @"^a=rtpmap:(\d+) ([^/]+)/(\d+)(?:/(\d+))?")).Success && int.Parse(m.Groups[1].Value) == cur.Pt) { cur.Encoding = m.Groups[2].Value.ToUpperInvariant(); cur.Clock = int.Parse(m.Groups[3].Value); if (m.Groups[4].Success) cur.Channels = int.Parse(m.Groups[4].Value); }
                 else if (cur != null && (m = Regex.Match(l, @"^a=fmtp:(\d+) (.*)$")).Success && int.Parse(m.Groups[1].Value) == cur.Pt) cur.Fmtp = m.Groups[2].Value;
             }
@@ -160,7 +163,7 @@ namespace HomeCenter
         }
 
         public SdpMedia Video { get { return Media.Find(m => m.Kind == "video" && (m.Encoding == "H264" || m.Encoding == "H265" || m.Encoding == "HEVC")); } }
-        public SdpMedia Audio { get { return Media.Find(m => m.Kind == "audio" && (m.Encoding == "PCMU" || m.Encoding == "PCMA" || (m.Encoding == "MPEG4-GENERIC" && m.Fmtp.IndexOf("config=", StringComparison.OrdinalIgnoreCase) >= 0))); } }
+        public SdpMedia Audio { get { return Media.Find(m => m.Kind == "audio" && (m.Dir != "sendonly" || Media.FindAll(x => x.Kind == "audio").Count == 1) && (m.Encoding == "PCMU" || m.Encoding == "PCMA" || (m.Encoding == "MPEG4-GENERIC" && m.Fmtp.IndexOf("config=", StringComparison.OrdinalIgnoreCase) >= 0))); } }
         public static string FmtpGet(string f, string k) { var m = Regex.Match(f, @"(?:^|;)\s*" + k + @"=([^;\s]+)", RegexOptions.IgnoreCase); return m.Success ? m.Groups[1].Value : null; }
 
         string Ctl(SdpMedia m)
@@ -187,9 +190,10 @@ namespace HomeCenter
             string tr;
             if (useUdp) { Pair(out rtp, out rtcp); tr = "RTP/AVP;unicast;client_port=" + LocalPort(rtp) + "-" + LocalPort(rtcp); }
             else tr = "RTP/AVP/TCP;unicast;interleaved=" + ch + "-" + (ch + 1);
-            var r = Request("SETUP", Ctl(m), "Transport: " + tr + "\r\n");
+            var r = Request("SETUP", Ctl(m), "Transport: " + tr + "\r\n" + (Back ? Req : ""));
             if (r.Code != 200) throw new CamException(useUdp ? "Kamera unterstützt kein UDP" : "Kamera lehnt die Übertragung ab (" + r.Code + ")", useUdp ? 461 : r.Code);
             string s = r.Get("Session"); if (s != null) { var p = s.Split(';'); session = p[0].Trim(); var tm = Regex.Match(s, @"timeout=(\d+)"); if (tm.Success) sessTimeout = Math.Max(10, int.Parse(tm.Groups[1].Value)); }
+            var il = Regex.Match(r.Get("Transport") ?? "", @"interleaved=(\d+)"); if (il.Success) { if (ch == 0) vCh = int.Parse(il.Groups[1].Value); else aCh = int.Parse(il.Groups[1].Value); } // manche Kameras vergeben eigene Kanaele
             if (useUdp)
             {
                 var sp = Regex.Match(r.Get("Transport") ?? "", @"server_port=(\d+)-(\d+)"); if (sp.Success)
@@ -208,11 +212,24 @@ namespace HomeCenter
             if (a != null) try { Setup(a, 2, useUdp, ref aRtp, ref aRtcp); } catch (CamException) { a = null; }
             var r = Request("PLAY", baseUrl, "Range: npt=0.000-\r\n");
             if (r.Code != 200) throw new CamException("Kamera startet den Stream nicht (" + r.Code + ")", r.Code);
-            using (var keep = new Timer(_ => { try { Send("GET_PARAMETER", baseUrl, ""); } catch { } }, null, sessTimeout * 400, sessTimeout * 400))
+            using (var keep = new Timer(_ => { try { Send(!string.IsNullOrEmpty(pub) && pub.IndexOf("GET_PARAMETER", StringComparison.OrdinalIgnoreCase) < 0 ? "OPTIONS" : "GET_PARAMETER", baseUrl, ""); } catch { } }, null, sessTimeout * 400, sessTimeout * 400))
             {
                 if (useUdp) LoopUdp(onRtp); else LoopTcp(onRtp);
             }
         }
+
+        /// Rueckkanal zur Kamera (Lautsprecher). Liefert die Sendefunktion fuer RTP-Pakete.
+        public SdpMedia OpenTalk(bool withVideo)
+        {
+            var au = Media.FindAll(m => m.Kind == "audio"); var t = au.FindLast(m => m.Dir == "sendonly") ?? (au.Count > 1 ? au[au.Count - 1] : null);
+            if (t == null) throw new CamException("Diese Kamera nimmt über WLAN keinen Ton an", 551);
+            if (t.Pts.Contains(8)) { t.Pt = 8; t.Encoding = "PCMA"; t.Clock = 8000; } else if (t.Pts.Contains(0)) { t.Pt = 0; t.Encoding = "PCMU"; t.Clock = 8000; }
+            if (t.Encoding != "PCMA" && t.Encoding != "PCMU") throw new CamException("Der Kameralautsprecher nutzt ein Tonformat (" + t.Encoding + "), das noch nicht unterstützt wird", 551);
+            if (withVideo) Setup(Video, 0, false, ref vRtp, ref vRtcp); Setup(t, 2, false, ref aRtp, ref aRtcp);
+            var r = Request("PLAY", baseUrl, "Range: npt=0.000-\r\n" + Req); if (r.Code != 200) throw new CamException("Kameralautsprecher startet nicht (" + r.Code + ")", 550); return t;
+        }
+        public void SendRtp(byte[] p) { var b = new byte[p.Length + 4]; b[0] = (byte)'$'; b[1] = (byte)aCh; b[2] = (byte)(p.Length >> 8); b[3] = (byte)p.Length; Buffer.BlockCopy(p, 0, b, 4, p.Length); lock (wl) net.Write(b, 0, b.Length); }
+        public void TalkLoop() { sock.ReceiveTimeout = 0; using (new Timer(_ => { try { Send(!string.IsNullOrEmpty(pub) && pub.IndexOf("GET_PARAMETER", StringComparison.OrdinalIgnoreCase) < 0 ? "OPTIONS" : "GET_PARAMETER", baseUrl, ""); } catch { } }, null, sessTimeout * 400, sessTimeout * 400)) LoopTcp((a, b, o, n) => { }); }
 
         void LoopTcp(Action<bool, byte[], int, int> onRtp)
         {
@@ -223,7 +240,7 @@ namespace HomeCenter
                 if (c == '$')
                 {
                     Fill(h, 3); int n = h[1] << 8 | h[2]; Fill(buf, n); Bytes += n + 4;
-                    if (h[0] == 0) onRtp(false, buf, 0, n); else if (h[0] == 2) onRtp(true, buf, 0, n);
+                    if (h[0] == vCh) onRtp(false, buf, 0, n); else if (h[0] == aCh) onRtp(true, buf, 0, n);
                 }
                 else if (c == 'R') { string l = "R" + Line(); if (l.StartsWith("RTSP/")) ReadResponse(l); }
             }
