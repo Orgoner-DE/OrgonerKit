@@ -36,6 +36,7 @@ namespace HomeCenter
             if (path == "/" && Q(q, "t") == Token) { Reply(s, 302, "text/plain", "", "Set-Cookie: hc=" + Token + "; Path=/; HttpOnly; SameSite=Strict\r\nLocation: /\r\n"); return; }
             string ck; h.TryGetValue("Cookie", out ck); if (ck == null || !Regex.IsMatch(ck, @"(^|;\s*)hc=" + Token + "(;|$)")) { Reply(s, 403, "text/plain; charset=utf-8", "Bitte über das Programm öffnen."); return; }
             string org; if (h.TryGetValue("Origin", out org) && org != "http://" + me) { Reply(s, 403, "text/plain", "nein"); return; }
+            if (path == "/mic") { if (org == null) return; Mic(c, s, bs, h, Q(q, "id")); return; }
             if (path == "/ws") { if (org == null) return; WebSocket(c, s, bs, h, Q(q, "id"), Q(q, "q")); return; }
             if (m.Groups[1].Value == "POST" && path.StartsWith("/api/"))
             {
@@ -61,6 +62,21 @@ namespace HomeCenter
         {
             byte[] h; if (d.Length < 126) h = new[] { (byte)(0x80 | op), (byte)d.Length }; else if (d.Length < 65536) h = new byte[] { (byte)(0x80 | op), 126, (byte)(d.Length >> 8), (byte)d.Length }; else h = new byte[] { (byte)(0x80 | op), 127, 0, 0, 0, 0, (byte)(d.Length >> 24), (byte)(d.Length >> 16), (byte)(d.Length >> 8), (byte)d.Length };
             lock (l) { if (d.Length < 1400) { var x = new byte[h.Length + d.Length]; h.CopyTo(x, 0); d.CopyTo(x, h.Length); s.Write(x, 0, x.Length); } else { s.Write(h, 0, h.Length); s.Write(d, 0, d.Length); } }
+        }
+        /// Mikrofon -> Kamera. Solange die Verbindung offen ist, wird gesprochen.
+        static void Mic(TcpClient c, Stream s, Stream inp, Dictionary<string, string> h, string id)
+        {
+            string k; if (!h.TryGetValue("Sec-WebSocket-Key", out k) || Config.Cam(id) == null) return; string acc; using (var sh = SHA1.Create()) acc = Convert.ToBase64String(sh.ComputeHash(Encoding.ASCII.GetBytes(k + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")));
+            var r = Encoding.ASCII.GetBytes("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + acc + "\r\n\r\n"); s.Write(r, 0, r.Length); var l = new object(); Talk t;
+            try { t = Talk.Open(id); } catch (CamException e) { Ws(s, 1, Encoding.UTF8.GetBytes(Json.Str(new { err = e.Message })), l); Ws(s, 8, new byte[0], l); return; }
+            c.ReceiveTimeout = 3000; t.LiveStart(); Ws(s, 1, Encoding.UTF8.GetBytes("{\"ready\":true}"), l); // kommt 3 s nichts, wird das Mikrofon sicher geschlossen
+            try
+            {
+                var m = new byte[4]; while (!t.Dead) { int a = inp.ReadByte(), b = inp.ReadByte(); if (a < 0 || b < 0 || (a & 15) == 8) break; int n = b & 127; if (n == 126) n = inp.ReadByte() << 8 | inp.ReadByte(); else if (n == 127) break; if ((b & 128) == 0 || n < 0) break; var d = new byte[n + 4]; int o = 0; while (o < d.Length) { int x = inp.Read(d, o, d.Length - o); if (x <= 0) return; o += x; } var p = new byte[n]; for (int i = 0; i < n; i++) p[i] = (byte)(d[i + 4] ^ d[i & 3]); if ((a & 15) == 2) t.LivePush(p, n); }
+                if (t.Dead) Ws(s, 1, Encoding.UTF8.GetBytes(Json.Str(new { err = "Die Kamera hat den Sprechkanal beendet" })), l);
+            }
+            catch (IOException) { }
+            finally { t.LiveEnd(); }
         }
         static void WebSocket(TcpClient c, Stream s, Stream inp, Dictionary<string, string> h, string id, string q)
         {
@@ -138,6 +154,10 @@ namespace HomeCenter
             api["tv/mirror"] = d => { Process.Start(new ProcessStartInfo("ms-settings-connectabledevices:devicediscovery") { UseShellExecute = true }); return null; };
             api["fx"] = d => CamCtl.FxGet();
             api["fx/set"] = d => { var f = d["f"] as Dictionary<string, object>; if (f == null) throw new CamException("Ungültiger Filter"); CamCtl.FxSet(Need(d).Id, f); return null; };
+            api["ir"] = d => { string st = CamCtl.Ir(Need(d)); return new { state = st }; };
+            api["ir/set"] = d => { CamCtl.IrSet(Need(d), d.B("on")); return new { state = d.B("on") ? "on" : "off" }; };
+            api["hud"] = d => CamCtl.HudGet();
+            api["hud/set"] = d => { CamCtl.HudSet(d); return null; };
             api["ctl"] = d => CamCtl.Get(Need(d));
             api["ctl/set"] = d => { CamCtl.Set(Need(d), d.S("key"), d.S("val")); return null; };
             api["ctl/restore"] = d => new { n = CamCtl.Restore(Need(d)) };

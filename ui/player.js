@@ -45,7 +45,7 @@ class Player {
   }
   data(buf) {
     const d = new DataView(buf), kind = d.getUint8(0), key = d.getUint8(1) === 1, ts = d.getFloat64(8, true), rc = d.getFloat64(16, true), body = new Uint8Array(buf, 24);
-    if (kind === 2) { if (this.sound) this.play(body, ts); return; }
+    if (kind === 2) { if (this.sound && !this.mute) this.play(body, ts); return; }
     if (this.cam.Mode === 'weit') { // kleiner Puffer gleicht Funkschwankungen aus
       const o = rc - ts / 1000; this.base = this.base === undefined || o < this.base || o > this.base + 5000 ? o : this.base + 0.02;
       const wait = ts / 1000 + this.base + 300 - Date.now(); if (wait > 2 && wait < 1500) { const g = this.ep || 0; setTimeout(() => g === (this.ep || 0) && this.feed(kind, key, ts, rc, body), wait); return; }

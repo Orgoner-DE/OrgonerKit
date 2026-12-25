@@ -13,7 +13,7 @@ namespace HomeCenter
     class Talk
     {
         static readonly Dictionary<string, Talk> all = new Dictionary<string, Talk>(); [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms); [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
-        readonly string id; readonly RtspClient c; readonly SdpMedia m; readonly object l = new object(); short[] cur; int pos; bool dead; double used = Clock.NowMs(); readonly AutoResetEvent wake = new AutoResetEvent(false);
+        readonly string id; readonly RtspClient c; readonly SdpMedia m; readonly object l = new object(); short[] cur; int pos; volatile bool dead; double used = Clock.NowMs(); readonly AutoResetEvent wake = new AutoResetEvent(false);
 
         Talk(string id, RtspClient c, SdpMedia m)
         {
@@ -49,6 +49,14 @@ namespace HomeCenter
         /// PCM 16 Bit, 8 kHz, mono. Ein neuer Druck ersetzt den laufenden Spruch.
         public void Play(byte[] pcm) { var s = new short[pcm.Length / 2]; Buffer.BlockCopy(pcm, 0, s, 0, s.Length * 2); lock (l) { cur = s; pos = 0; used = Clock.NowMs(); } wake.Set(); }
 
+        // Sprechtaste: laufender Ton vom Mikrofon. Mehr als 240 ms Vorrat wird verworfen, damit nichts hinterherhinkt.
+        readonly Queue<short> live = new Queue<short>(); bool liveOn;
+        public void LiveStart() { lock (l) { cur = null; live.Clear(); liveOn = true; used = Clock.NowMs(); } wake.Set(); }
+        public void LivePush(byte[] b, int n) { lock (l) { if (!liveOn) return; for (int i = 0; i + 1 < n; i += 2) live.Enqueue((short)(b[i] | b[i + 1] << 8)); while (live.Count > 1920) live.Dequeue(); used = Clock.NowMs(); } }
+        public void LiveEnd() { lock (l) { liveOn = false; used = Clock.NowMs(); } }
+        public bool Dead { get { return dead; } }
+        bool Active { get { return cur != null || liveOn || live.Count > 0; } }
+
         void Send()
         {
             var sw = Stopwatch.StartNew(); ushort seq = (ushort)new Random().Next(65536); uint ts = 1000, ssrc = (uint)Environment.TickCount; const int N = 160; bool win = Path.DirectorySeparatorChar == '\\';
@@ -56,8 +64,8 @@ namespace HomeCenter
             {
                 while (!dead)
                 {
-                    lock (l) if (cur == null && Clock.NowMs() - used > 90000) { Close(); return; }
-                    if (cur == null) { wake.WaitOne(1000); if (cur == null) continue; }
+                    lock (l) if (!Active && Clock.NowMs() - used > 90000) { Close(); return; }
+                    bool go; lock (l) go = Active; if (!go) { wake.WaitOne(1000); continue; }
                     if (win) try { timeBeginPeriod(1); } catch { }
                     long t0 = sw.ElapsedMilliseconds; int sent = 0; bool first = true; int tail = 8;   // 160 ms Stille danach, damit nichts abgeschnitten wird
                     ts += (uint)(8 * Math.Min(100000, t0 % 100000 + 160)); int lead = 2;                    // 40 ms Stille davor, damit der Verstaerker wach ist
@@ -66,8 +74,8 @@ namespace HomeCenter
                         var p = new byte[12 + N]; p[0] = 0x80; p[1] = (byte)(m.Pt | (first ? 128 : 0)); first = false; seq++; p[2] = (byte)(seq >> 8); p[3] = (byte)seq; p[4] = (byte)(ts >> 24); p[5] = (byte)(ts >> 16); p[6] = (byte)(ts >> 8); p[7] = (byte)ts; p[8] = (byte)(ssrc >> 24); p[9] = (byte)(ssrc >> 16); p[10] = (byte)(ssrc >> 8); p[11] = (byte)ssrc; bool end = false;
                         lock (l)
                         {
-                            for (int i = 0; i < N; i++) { short v = lead <= 0 && cur != null && pos < cur.Length ? cur[pos++] : (short)0; p[12 + i] = m.Pt == 8 || m.Encoding == "PCMA" ? ALaw(v) : ULaw(v); }
-                            if (lead > 0) lead--; else if (cur != null && pos >= cur.Length) cur = null; if (cur == null && --tail <= 0) end = true; else if (cur != null) tail = 8;
+                            for (int i = 0; i < N; i++) { short v = lead <= 0 && cur != null && pos < cur.Length ? cur[pos++] : lead <= 0 && cur == null && live.Count > 0 ? live.Dequeue() : (short)0; p[12 + i] = m.Pt == 8 || m.Encoding == "PCMA" ? ALaw(v) : ULaw(v); }
+                            if (lead > 0) lead--; else if (cur != null && pos >= cur.Length) cur = null; if (Active) tail = 8; else if (--tail <= 0) end = true;
                         }
                         c.SendRtp(p); ts += N; sent++; if (end) break;
                         long due = t0 + sent * 20 - 40; long w = due - sw.ElapsedMilliseconds; if (w > 0) Thread.Sleep((int)w); // 40 ms Vorsprung gegen Aussetzer
