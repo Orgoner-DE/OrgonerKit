@@ -1,0 +1,44 @@
+12-25 16:02:39.248  6288  6306 I TestRunner: started: reglerLaeuftDurch(de.h4y.stufenlos.EngineTest)
+12-25 16:02:39.250  6288  6306 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+12-25 16:02:39.250  1688  6327 E EffectDP: DP_reset(0xec288000): null DynamicsProcessing
+12-25 16:02:39.250  1688  6327 I chatty  : uid=1041(audioserver) HwBinder:1688_4 identical 1 line
+12-25 16:02:39.250  1688  6327 E EffectDP: DP_reset(0xec288000): null DynamicsProcessing
+12-25 16:02:39.251  6288  6288 W DynamicsProcessing: WARNING: attaching a DynamicsProcessing to global output mix isdeprecated!
+12-25 16:02:39.260  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 0
+12-25 16:02:39.260  2080  2253 I vol.Events: writeEvent mute_changed STREAM_MUSIC true
+12-25 16:02:39.263  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 1
+12-25 16:02:39.264  2080  2253 I vol.Events: writeEvent mute_changed STREAM_MUSIC false
+12-25 16:02:39.292  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 2
+12-25 16:02:39.293  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:39.294  1688  6809 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:39.294  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:39.301  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 3
+12-25 16:02:39.303  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:39.303  1688  6809 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:39.303  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:39.313  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 4
+12-25 16:02:39.319  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 5
+12-25 16:02:39.327  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 6
+12-25 16:02:39.328  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:39.328  1688  6809 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:39.328  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:39.334  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 7
+12-25 16:02:39.341  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 8
+12-25 16:02:39.349  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 9
+12-25 16:02:39.349  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:39.349  1688  6809 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:39.349  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:39.357  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 10
+12-25 16:02:39.362  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 11
+12-25 16:02:39.369  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 12
+12-25 16:02:39.377  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 13
+12-25 16:02:39.383  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 14
+12-25 16:02:39.388  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:39.388  1688  6809 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:39.388  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:39.391  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 15
+12-25 16:02:39.411  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:40.889  1688  6809 I chatty  : uid=1041(audioserver) audio@2.0-servi identical 4030 lines
+12-25 16:02:40.889  1688  6809 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:40.901  1739  1739 W APM_AudioPolicyManager: unregisterEffect effect 179 enabled
+12-25 16:02:40.901  6288  6306 I TestRunner: finished: reglerLaeuftDurch(de.h4y.stufenlos.EngineTest)

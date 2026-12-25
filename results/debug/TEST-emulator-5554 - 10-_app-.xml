@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="de.h4y.stufenlos.EngineTest" tests="8" failures="0" errors="0" skipped="0" time="95.004" timestamp="2026-12-25T16:02:42" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 10" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="tastenVonAussen" classname="de.h4y.stufenlos.EngineTest" time="1.81" />
+  <testcase name="effektSenktExakt" classname="de.h4y.stufenlos.EngineTest" time="9.153" />
+  <testcase name="hoerprobe" classname="de.h4y.stufenlos.EngineTest" time="43.065" />
+  <testcase name="effektSchlaeft" classname="de.h4y.stufenlos.EngineTest" time="2.065" />
+  <testcase name="stummUndZurueck" classname="de.h4y.stufenlos.EngineTest" time="0.022" />
+  <testcase name="beendenMerktSichDenWert" classname="de.h4y.stufenlos.EngineTest" time="5.42" />
+  <testcase name="verzoegerung" classname="de.h4y.stufenlos.EngineTest" time="31.137" />
+  <testcase name="reglerLaeuftDurch" classname="de.h4y.stufenlos.EngineTest" time="1.67" />
+</testsuite>

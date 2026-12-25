@@ -1,0 +1,9 @@
+	Effect ID 11:
+		Session Status State Registered Enabled Suspended Engine:
+		00000   000    002   y          y       n         0x703a3327f2d0
+		Descriptor:
+		- UUID: e0e6539b-1781-7261-676f-6d7573696340
+		- TYPE: 7261676f-6d75-7369-6364-28e2fd3ac39e
+		- apiVersion: A6C8A0EF
+		- flags: 00000050 (conn. mode: insert, insert pref: last, volume mgmt: implements control, input mode: not set, output mode: not set)
+		- name: Dynamics Processing

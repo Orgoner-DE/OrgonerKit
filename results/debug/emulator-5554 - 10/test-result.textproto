@@ -1,0 +1,432 @@
+# 2026-12-25T16:02:42.637534597Z:
+test_suite_meta_data {
+  scheduled_test_case_count: 8
+}
+test_status: PASSED
+test_result {
+  test_case {
+    test_class: "EngineTest"
+    test_package: "de.h4y.stufenlos"
+    test_method: "tastenVonAussen"
+    start_time {
+      seconds: 1798214467
+      nanos: 554000000
+    }
+    end_time {
+      seconds: 1798214469
+      nanos: 415000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/logcat-de.h4y.stufenlos.EngineTest-tastenVonAussen.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "EngineTest"
+    test_package: "de.h4y.stufenlos"
+    test_method: "effektSenktExakt"
+    start_time {
+      seconds: 1798214469
+      nanos: 429000000
+    }
+    end_time {
+      seconds: 1798214478
+      nanos: 588000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/logcat-de.h4y.stufenlos.EngineTest-effektSenktExakt.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "EngineTest"
+    test_package: "de.h4y.stufenlos"
+    test_method: "hoerprobe"
+    start_time {
+      seconds: 1798214478
+      nanos: 590000000
+    }
+    end_time {
+      seconds: 1798214521
+      nanos: 651000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/logcat-de.h4y.stufenlos.EngineTest-hoerprobe.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "EngineTest"
+    test_package: "de.h4y.stufenlos"
+    test_method: "effektSchlaeft"
+    start_time {
+      seconds: 1798214521
+      nanos: 654000000
+    }
+    end_time {
+      seconds: 1798214523
+      nanos: 712000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/logcat-de.h4y.stufenlos.EngineTest-effektSchlaeft.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "EngineTest"
+    test_package: "de.h4y.stufenlos"
+    test_method: "stummUndZurueck"
+    start_time {
+      seconds: 1798214523
+      nanos: 715000000
+    }
+    end_time {
+      seconds: 1798214523
+      nanos: 741000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/logcat-de.h4y.stufenlos.EngineTest-stummUndZurueck.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "EngineTest"
+    test_package: "de.h4y.stufenlos"
+    test_method: "beendenMerktSichDenWert"
+    start_time {
+      seconds: 1798214523
+      nanos: 742000000
+    }
+    end_time {
+      seconds: 1798214529
+      nanos: 163000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/logcat-de.h4y.stufenlos.EngineTest-beendenMerktSichDenWert.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "EngineTest"
+    test_package: "de.h4y.stufenlos"
+    test_method: "verzoegerung"
+    start_time {
+      seconds: 1798214529
+      nanos: 165000000
+    }
+    end_time {
+      seconds: 1798214560
+      nanos: 300000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/logcat-de.h4y.stufenlos.EngineTest-verzoegerung.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "EngineTest"
+    test_package: "de.h4y.stufenlos"
+    test_method: "reglerLaeuftDurch"
+    start_time {
+      seconds: 1798214560
+      nanos: 301000000
+    }
+    end_time {
+      seconds: 1798214561
+      nanos: 962000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/logcat-de.h4y.stufenlos.EngineTest-reglerLaeuftDurch.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+output_artifact {
+  label {
+    label: "test-results.log"
+    namespace: "com.google.testing.platform.runtime.android.driver.AndroidInstrumentationDriver"
+  }
+  source_path {
+    path: "/home/runner/work/OrgonerKit/OrgonerKit/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/testlog/test-results.log"
+  }
+  type: TEST_DATA
+  mime_type: "text/plain"
+}

@@ -1,0 +1,15 @@
+12-25 16:02:02.660  6288  6306 I TestRunner: started: stummUndZurueck(de.h4y.stufenlos.EngineTest)
+12-25 16:02:02.661  6288  6306 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+12-25 16:02:02.662  1688  1688 E EffectDP: DP_reset(0xee2a3600): null DynamicsProcessing
+12-25 16:02:02.663  1688  1688 I chatty  : uid=1041(audioserver) audio@2.0-servi identical 1 line
+12-25 16:02:02.664  1688  1688 E EffectDP: DP_reset(0xee2a3600): null DynamicsProcessing
+12-25 16:02:02.664  6288  6288 W DynamicsProcessing: WARNING: attaching a DynamicsProcessing to global output mix isdeprecated!
+12-25 16:02:02.665  2467  3779 I Icing   : Usage reports ok 0, Failed Usage reports 0, indexed 0, rejected 0
+12-25 16:02:02.674  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 7
+12-25 16:02:02.675  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 5
+12-25 16:02:02.677  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 0
+12-25 16:02:02.683  2080  2253 I vol.Events: writeEvent mute_changed STREAM_MUSIC true
+12-25 16:02:02.689  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 5
+12-25 16:02:02.689  2080  2253 I vol.Events: writeEvent mute_changed STREAM_MUSIC false
+12-25 16:02:02.694  1739  2032 W APM_AudioPolicyManager: unregisterEffect effect 59 enabled
+12-25 16:02:02.694  6288  6306 I TestRunner: finished: stummUndZurueck(de.h4y.stufenlos.EngineTest)

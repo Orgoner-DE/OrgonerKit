@@ -1,0 +1,307 @@
+12-25 16:02:00.613  6288  6306 I TestRunner: started: effektSchlaeft(de.h4y.stufenlos.EngineTest)
+12-25 16:02:00.614  6288  6306 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+12-25 16:02:00.615  1688  1688 E EffectDP: DP_reset(0xec288000): null DynamicsProcessing
+12-25 16:02:00.616  1688  1688 I chatty  : uid=1041(audioserver) audio@2.0-servi identical 1 line
+12-25 16:02:00.616  1688  1688 E EffectDP: DP_reset(0xec288000): null DynamicsProcessing
+12-25 16:02:00.616  6288  6288 W DynamicsProcessing: WARNING: attaching a DynamicsProcessing to global output mix isdeprecated!
+12-25 16:02:00.625  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 7
+12-25 16:02:00.630  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 15
+12-25 16:02:00.652  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:00.957  1688  6629 I chatty  : uid=1041(audioserver) effect identical 894 lines
+12-25 16:02:00.957  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:00.980  2059  3424 W Nearby  : Failed attempt #3 out of 3 for RestoreDeviceName [CONTEXT service_id=49 ]
+12-25 16:02:00.980  2059  3424 W Nearby  : java.lang.IllegalStateException: BluetoothAdapter not ready yet!
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at ajpy.d(:com.google.android.gms@202414023@20.24.14 (040800-319035315):2)
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at ajpx.run(Unknown Source:0)
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at bwuj.call(Unknown Source:0)
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at bwuo.a(:com.google.android.gms@202414023@20.24.14 (040800-319035315):2)
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at bwuo.a(:com.google.android.gms@202414023@20.24.14 (040800-319035315):9)
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at ajpw.run(Unknown Source:0)
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at java.lang.Thread.run(Thread.java:919)
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at sow.run(Unknown Source:0)
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at sux.run(:com.google.android.gms@202414023@20.24.14 (040800-319035315):0)
+12-25 16:02:00.980  2059  3424 W Nearby  : 	at java.lang.Thread.run(Thread.java:919)
+12-25 16:02:00.981  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.316  1688  6629 I chatty  : uid=1041(audioserver) effect identical 958 lines
+12-25 16:02:01.316  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.336  3040  3040 I BgTaskExecutorImpl: Starting EXCLUSIVE background task INTERNAL_PERIODIC_TASK_SYNC.
+12-25 16:02:01.336  1879  1939 E memtrack: Couldn't load memtrack module
+12-25 16:02:01.336  1879  1939 W android.os.Debug: failed to get memory consumption info: -1
+12-25 16:02:01.339  1668  1668 D Zygote  : Forked child process 6630
+12-25 16:02:01.340  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.340  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:01.340  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.341  6630  6630 W .apps.wallpape: Unexpected CPU variant for X86 using defaults: x86_64
+12-25 16:02:01.342  1879  1939 E memtrack: Couldn't load memtrack module
+12-25 16:02:01.342  1879  1939 W android.os.Debug: failed to get memory consumption info: -1
+12-25 16:02:01.342  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task AWARE_TIP_WORKER_PROCESS_TIPS.
+12-25 16:02:01.349  6630  6630 D ApplicationLoaders: Returning zygote-cached class loader: /system/framework/android.hidl.base-V1.0-java.jar
+12-25 16:02:01.349  6630  6630 D ApplicationLoaders: Returning zygote-cached class loader: /system/framework/android.hidl.manager-V1.0-java.jar
+12-25 16:02:01.349  6630  6630 D ApplicationLoaders: Returning zygote-cached class loader: /system/framework/android.hidl.base-V1.0-java.jar
+12-25 16:02:01.352  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task BACKGROUNDRETRY_CACHE_SWEEP.
+12-25 16:02:01.357  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task CHROME_EXPERIMENT_SYNC.
+12-25 16:02:01.364  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.364  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:01.364  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.366  6630  6630 I .apps.wallpape: The ClassLoaderContext is a special shared library.
+12-25 16:02:01.367  6630  6630 I .apps.wallpape: The ClassLoaderContext is a special shared library.
+12-25 16:02:01.368  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task CLEAR_DATA_DETECTOR.
+12-25 16:02:01.370  6630  6630 I MultiDex: VM with version 2.1.0 has multidex support
+12-25 16:02:01.370  6630  6630 I MultiDex: install
+12-25 16:02:01.370  6630  6630 I MultiDex: VM has multidex support, MultiDex support library is disabled.
+12-25 16:02:01.375  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task FETCH_ADVERTISING_INFO.
+12-25 16:02:01.376  3040  3561 I FirstRunClassifier: First run of com.google.android.googlequicksearchbox on this device detected
+12-25 16:02:01.377  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task FETCH_OPT_IN_STATUSES.
+12-25 16:02:01.386  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task LOG_ATTEMPTED_SEARCHES_TO_KANSAS.
+12-25 16:02:01.387  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task MDH_FORCED_SYNC.
+12-25 16:02:01.388  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.388  1688  6629 I chatty  : uid=1041(audioserver) effect identical 45 lines
+12-25 16:02:01.388  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.388  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task MDH_WIPEOUT.
+12-25 16:02:01.388  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.388  1688  6629 I chatty  : uid=1041(audioserver) effect identical 15 lines
+12-25 16:02:01.388  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.396  6630  6657 W DiskBasedLogger: Disk-based log buffer doesn't exist, so there's nothing to clean up.
+12-25 16:02:01.399  1879  1942 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.399  1879  1942 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.400  1879  2159 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.401  1879  1932 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.401  1879  1948 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.401  1879  1879 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.402  1879  2896 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.403  1879  3372 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.403  1879  3403 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.403  1879  1908 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.403  1879  2850 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.405  1879  2044 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.405  1879  5705 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.407  1879  2273 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:01.411  1879  1942 I system_server: Alloc young concurrent copying GC freed 17512(1037KB) AllocSpace objects, 5(164KB) LOS objects, 31% free, 11MB/16MB, paused 24us total 11.888ms
+12-25 16:02:01.411  1879  2159 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 10.185ms
+12-25 16:02:01.411  1879  2159 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.411  1879  1932 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 9.423ms
+12-25 16:02:01.411  1879  1932 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.411  1879  1948 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 9.443ms
+12-25 16:02:01.411  1879  1948 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.411  1879  1879 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 9.411ms
+12-25 16:02:01.411  1879  1879 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.411  1879  2896 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 9.114ms
+12-25 16:02:01.411  1879  2896 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.411  1879  3372 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 7.872ms
+12-25 16:02:01.411  1879  3372 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.411  1879  3403 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 7.912ms
+12-25 16:02:01.411  1879  3403 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.411  1879  1908 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 7.940ms
+12-25 16:02:01.411  1879  1908 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.411  1879  2850 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 7.937ms
+12-25 16:02:01.411  1879  2850 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.412  1879  2044 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 6.970ms
+12-25 16:02:01.412  1879  2044 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.412  1879  5705 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 6.833ms
+12-25 16:02:01.412  1879  5705 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.412  1879  2273 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 5.086ms
+12-25 16:02:01.412  1879  2273 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.412  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.412  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:01.412  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.415  2467  6660 I Vision  : Requesting optional module download of ocr.
+12-25 16:02:01.415  2467  6660 I Vision  : Checking for download completion for 127008 -- ocr
+12-25 16:02:01.419  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task REFRESH_AUTH_TOKENS.
+12-25 16:02:01.422  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task REFRESH_NOW_CONFIGURATION.
+12-25 16:02:01.426  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task REFRESH_SEARCH_HISTORY.
+12-25 16:02:01.428  3040  3581 W LocationOracle: getBestLocation(): no location is available
+12-25 16:02:01.429  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task RESTORE_SPEAKER_MODEL.
+12-25 16:02:01.430  3040  3609 I RestoreSpeakerModelTask: Canceling restore - user account is null
+12-25 16:02:01.433  3040  3581 W LocationOracle: getBestLocation(): no location is available
+12-25 16:02:01.436  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.436  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:01.436  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.437  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task UPDATE_GSERVICES_CONFIG.
+12-25 16:02:01.439  3040  3610 I GservicesUpdateTask: Updating Gservices keys
+12-25 16:02:01.441  3040  3581 W CDHeaderDataHandler: Invalid integer value "" in experiments IDs.
+12-25 16:02:01.447  1668  1668 I Zygote  : Process 3616 exited due to signal 9 (Killed)
+12-25 16:02:01.449  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task UPDATE_LANGUAGE_PACKS.
+12-25 16:02:01.449  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task UPLOAD_AUDIO_LOGS.
+12-25 16:02:01.456  3040  3610 I S3UtteranceSender: send account: %s, modelType: %d[null, OK_HEY_GOOGLE]
+12-25 16:02:01.456  1879  1942 I libprocessgroup: Successfully killed process cgroup uid 10060 pid 3616 in 44ms
+12-25 16:02:01.460  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.460  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:01.460  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.465  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task UPDATE_LAUNCHER_SHORTCUT.
+12-25 16:02:01.467  1668  1668 D Zygote  : Forked child process 6662
+12-25 16:02:01.474  6662  6662 W d.process.medi: Unexpected CPU variant for X86 using defaults: x86_64
+12-25 16:02:01.477  3040  3040 I BgTaskExecutorImpl: Starting PERIODIC background task UPLOAD_HOTWORD_SETTINGS.
+12-25 16:02:01.484  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.484  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:01.484  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.489  1879  2020 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.490  1879  2020 I system_server: Starting a blocking GC Alloc
+12-25 16:02:01.496  3040  3581 E SuggestionOnlyFetcher: unrecognized content type: text/html; charset=UTF-8
+12-25 16:02:01.499  6662  6662 I d.process.medi: The ClassLoaderContext is a special shared library.
+12-25 16:02:01.500  1879  2020 I system_server: Alloc young concurrent copying GC freed 4273(544KB) AllocSpace objects, 0(0B) LOS objects, 30% free, 11MB/16MB, paused 26us total 10.045ms
+12-25 16:02:01.503  6662  6662 I d.process.medi: The ClassLoaderContext is a special shared library.
+12-25 16:02:01.508  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.508  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:01.508  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.511  3040  3560 I MDH     : [Storage] Creating database v2
+12-25 16:02:01.512  5916  5954 I Dialer  : OmtpVvmCarrierCfgHlpr - OmtpEvent:CONFIG_STATUS_SMS_TIME_OUT
+12-25 16:02:01.512  3040  3560 I MDH     : Creating MDH subscription table.
+12-25 16:02:01.513  3040  3560 I MDH     : Creating MDH wipeout table.
+12-25 16:02:01.513  5916  5916 I Dialer  : RetryPolicy - discarding deferred status: configuration_state=4
+12-25 16:02:01.514  3040  3560 V MDH     : Opening MDH wipeout table.
+12-25 16:02:01.514  5916  5916 I Dialer  : VvmTaskExecutor - no more tasks, stopping service if no task are added in 5000 millis
+12-25 16:02:01.516  5916  5916 I Dialer  : VvmTaskReceiver - task received
+12-25 16:02:01.516  5916  5916 I Dialer  : VvmTaskReceiver - TaskExecutor already running
+12-25 16:02:01.516  5916  5916 I Dialer  : Task.createTask - create task:com.android.voicemail.impl.ActivationTask
+12-25 16:02:01.517  5916  5916 I Dialer  : RetryPolicy - retry #1 for com.android.voicemail.impl.ActivationTask@2ff4584 queued, executing in 5000
+12-25 16:02:01.517  5916  5916 I Dialer  : VvmTaskExecutor - com.android.voicemail.impl.ActivationTask@2ff4584 added
+12-25 16:02:01.517  5916  5916 I Dialer  : VvmTaskExecutor - minimal wait time:4999
+12-25 16:02:01.517  5916  5916 I Dialer  : VvmTaskExecutor - sleep for 4999 millis
+12-25 16:02:01.517  3040  6652 I MdhYoutubeWorker: Reading YouTube deletion data
+12-25 16:02:01.517  3040  6652 I MdhYoutubeWorker: There is no logged in account in AGSA.
+12-25 16:02:01.531  6662  6684 D DownloadManager: [5] Starting
+12-25 16:02:01.532  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.532  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:01.532  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.537  6662  6684 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-25 16:02:01.538  6662  6684 D NetworkSecurityConfig: Using Network Security Config from resource network_security_config debugBuild: false
+12-25 16:02:01.540  6662  6684 D NetworkSecurityConfig: No Network Security Config specified, using platform default
+12-25 16:02:01.556  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.604  1688  6629 I chatty  : uid=1041(audioserver) effect identical 190 lines
+12-25 16:02:01.604  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.611  6662  6684 W StorageManager: fallocate() not supported; falling back to ftruncate()
+12-25 16:02:01.628  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.700  1688  6629 I chatty  : uid=1041(audioserver) effect identical 254 lines
+12-25 16:02:01.700  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.707  2059  4131 I .gms.persisten: Starting a blocking GC Alloc
+12-25 16:02:01.707  2059  4131 I .gms.persisten: Starting a blocking GC Alloc
+12-25 16:02:01.723  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.723  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:01.723  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.733  2059  4131 I .gms.persisten: Alloc young concurrent copying GC freed 18498(1296KB) AllocSpace objects, 24(672KB) LOS objects, 20% free, 10MB/13MB, paused 14us total 25.683ms
+12-25 16:02:01.747  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.963  1688  6629 I chatty  : uid=1041(audioserver) effect identical 638 lines
+12-25 16:02:01.963  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.986  6662  6684 D DownloadManager: [5] Finished with status SUCCESS
+12-25 16:02:01.987  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.987  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:01.987  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:01.992  3040  6652 W BlobLobber: Not processing download id 5, not a BlobLobber blob
+12-25 16:02:01.992  3040  6652 W BlobLobber: Notification for download id 5 which we didn't know or failed
+12-25 16:02:01.995  3040  3040 I BgTaskExecutorImpl: Starting NONEXCLUSIVE background task ZIP_DOWNLOAD_PROCESSOR.
+12-25 16:02:01.999  3040  6652 I ModelDnldProcssHelpr: #handleDownloadComplete, downloadId=5
+12-25 16:02:01.999  3040  6652 E ModelDnldProcssHelpr: pending download info for pending_hotword_model_download_info is null
+12-25 16:02:01.999  3040  6652 E ModelDnldProcssHelpr: pending download info for pending_xgoogle_hotword_model_download_info is null
+12-25 16:02:02.003  3040  3581 I ZipDownloadProcessorTsk: cacheDestination: /data/user/0/com.google.android.googlequicksearchbox/app_g3_models/en-US.zip
+12-25 16:02:02.011  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.106  1688  6629 I chatty  : uid=1041(audioserver) effect identical 318 lines
+12-25 16:02:02.106  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.126  3040  3581 I ZipDownloadProcessorTsk: Hash from server: 14DFA583B17298B4E72D43C43EB7875BE9D2D0C275227E3648469A14E171F8DA
+12-25 16:02:02.126  3040  3581 I ZipDownloadProcessorTsk: Hash from download: 14DFA583B17298B4E72D43C43EB7875BE9D2D0C275227E3648469A14E171F8DA
+12-25 16:02:02.130  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.418  1688  6629 I chatty  : uid=1041(audioserver) effect identical 830 lines
+12-25 16:02:02.418  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.421  1879  3403 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.421  1879  3403 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.423  1879  2273 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:02.424  1879  1944 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:02.424  1879  1932 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:02.426  1879  2850 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:02.426  1879  2159 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:02.427  1879  2896 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:02.427  1879  5705 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:02.428  1879  1879 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:02.432  1879  3403 I system_server: Alloc young concurrent copying GC freed 9176(946KB) AllocSpace objects, 8(884KB) LOS objects, 30% free, 11MB/16MB, paused 24us total 10.636ms
+12-25 16:02:02.432  1879  2273 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 9.402ms
+12-25 16:02:02.432  1879  2273 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.432  1879  1944 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 8.378ms
+12-25 16:02:02.432  1879  1944 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.433  1879  1932 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 8.368ms
+12-25 16:02:02.433  1879  1932 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.433  1879  2850 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 6.222ms
+12-25 16:02:02.433  1879  2850 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.433  1879  2159 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 6.222ms
+12-25 16:02:02.433  1879  2159 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.433  1879  2896 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 5.749ms
+12-25 16:02:02.433  1879  2896 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.433  1879  5705 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 5.613ms
+12-25 16:02:02.433  1879  5705 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.433  1879  1879 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.437  3040  3307 I EngineIdGenerator: Refusing EXCLUSIVE task NOW_UPDATE_GCM_REGISTRATION, it is already pending. Try again in 7436 seconds.
+12-25 16:02:02.438  1879  2007 I InputReader: Reconfiguring input devices.  changes=0x00000010
+12-25 16:02:02.442  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.442  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:02.442  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.454  2333  2333 D CarrierSvcBindHelper: No carrier app for: 0
+12-25 16:02:02.454  1668  1668 D Zygote  : Forked child process 6694
+12-25 16:02:02.462  6694  6694 W viders.calenda: Unexpected CPU variant for X86 using defaults: x86_64
+12-25 16:02:02.466  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.466  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:02.466  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.467  1879  1948 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.467  1879  1948 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.471  1879  2896 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:02.472  1879  1948 I system_server: Alloc young concurrent copying GC freed 7704(674KB) AllocSpace objects, 4(80KB) LOS objects, 29% free, 11MB/16MB, paused 15us total 5.624ms
+12-25 16:02:02.472  1879  2896 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.487  6694  6694 I viders.calenda: The ClassLoaderContext is a special shared library.
+12-25 16:02:02.490  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.490  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:02.490  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.499  2059  6711 I Fitness : OnPackageChangedOperation got intent: Intent { act=android.intent.action.PACKAGE_CHANGED dat=package:com.google.android.googlequicksearchbox flg=0x45000010 cmp=com.google.android.gms/.chimera.PersistentIntentOperationService (has extras) } [CONTEXT service_id=17 ]
+12-25 16:02:02.508  2059  6724 I Fitness : FitCleanupIntentOperation received Intent android.intent.action.PACKAGE_CHANGED [CONTEXT service_id=17 ]
+12-25 16:02:02.513  6694  6694 I CalendarProvider2: Created com.android.providers.calendar.CalendarAlarmManager@816b7f2(com.android.providers.calendar.CalendarProvider2@4e43e43)
+12-25 16:02:02.513  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.514  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:02.514  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.516  1879  2850 W Binder  : Outgoing transactions from this process must be FLAG_ONEWAY
+12-25 16:02:02.516  1879  2850 W Binder  : java.lang.Throwable
+12-25 16:02:02.516  1879  2850 W Binder  : 	at android.os.BinderProxy.transact(BinderProxy.java:480)
+12-25 16:02:02.516  1879  2850 W Binder  : 	at android.content.ContentProviderProxy.getType(ContentProviderNative.java:456)
+12-25 16:02:02.516  1879  2850 W Binder  : 	at com.android.server.am.ActivityManagerService.getProviderMimeType(ActivityManagerService.java:7667)
+12-25 16:02:02.516  1879  2850 W Binder  : 	at android.app.IActivityManager$Stub.onTransact(IActivityManager.java:3205)
+12-25 16:02:02.516  1879  2850 W Binder  : 	at com.android.server.am.ActivityManagerService.onTransact(ActivityManagerService.java:2741)
+12-25 16:02:02.516  1879  2850 W Binder  : 	at android.os.Binder.execTransactInternal(Binder.java:1021)
+12-25 16:02:02.516  1879  2850 W Binder  : 	at android.os.Binder.execTransact(Binder.java:994)
+12-25 16:02:02.537  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.537  1688  6629 I chatty  : uid=1041(audioserver) effect identical 35 lines
+12-25 16:02:02.537  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.537  2609  3242 W QsbUiManager: Doodle is not valid.
+12-25 16:02:02.537  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.537  1688  6629 I chatty  : uid=1041(audioserver) effect identical 6 lines
+12-25 16:02:02.537  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.537  2609  3242 W QsbUiManager: Doodle bitmap is not valid.
+12-25 16:02:02.537  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.561  1688  6629 I chatty  : uid=1041(audioserver) effect identical 81 lines
+12-25 16:02:02.561  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.579  2467  3962 I Icing   : IndexChimeraService.getServiceInterface callingPackage=com.google.android.gms componentName=AppsCorpus serviceId=36
+12-25 16:02:02.585  2059  3729 I .gms.persisten: Starting a blocking GC Alloc
+12-25 16:02:02.585  2059  3729 I .gms.persisten: Starting a blocking GC Alloc
+12-25 16:02:02.585  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.585  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:02.585  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.598  2059  3729 I .gms.persisten: Alloc young concurrent copying GC freed 3502(443KB) AllocSpace objects, 0(0B) LOS objects, 20% free, 10MB/13MB, paused 8us total 12.766ms
+12-25 16:02:02.602  2467  3779 W Icing   : No valid account for uploading user actions
+12-25 16:02:02.610  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.610  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:02.610  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.629  2467  3962 I Icing   : IndexChimeraService.getServiceInterface callingPackage=com.google.android.gms componentName=null serviceId=30
+12-25 16:02:02.635  1879  1940 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.635  1879  1940 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.637  1879  2159 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:02.637  1879  5705 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:02.640  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.640  1688  6629 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:02.640  1688  6629 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:02.649  1879  1940 I system_server: Alloc young concurrent copying GC freed 14692(946KB) AllocSpace objects, 4(144KB) LOS objects, 28% free, 11MB/16MB, paused 23us total 13.518ms
+12-25 16:02:02.649  1879  2159 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 11.884ms
+12-25 16:02:02.649  1879  2159 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.649  1879  5705 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 11.882ms
+12-25 16:02:02.649  1879  5705 I system_server: Starting a blocking GC Alloc
+12-25 16:02:02.653  2467  3779 I Icing   : Usage reports ok 0, Failed Usage reports 0, indexed 0, rejected 0
+12-25 16:02:02.653  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 7
+12-25 16:02:02.657  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 6
+12-25 16:02:02.658  2467  3779 W Icing   : No valid account for uploading user actions
+12-25 16:02:02.658  1739  1839 W APM_AudioPolicyManager: unregisterEffect effect 51 enabled
+12-25 16:02:02.658  6288  6306 I TestRunner: finished: effektSchlaeft(de.h4y.stufenlos.EngineTest)

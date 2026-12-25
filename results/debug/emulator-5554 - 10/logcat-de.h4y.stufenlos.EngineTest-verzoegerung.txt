@@ -1,0 +1,168 @@
+12-25 16:02:08.126  6288  6306 I TestRunner: started: verzoegerung(de.h4y.stufenlos.EngineTest)
+12-25 16:02:08.127  6288  6306 I GrantPermissionCallable: Permission: android.permission.RECORD_AUDIO is already granted!
+12-25 16:02:08.129  1688  6327 E EffectDP: DP_reset(0xee2a3600): null DynamicsProcessing
+12-25 16:02:08.129  1688  6327 I chatty  : uid=1041(audioserver) HwBinder:1688_4 identical 1 line
+12-25 16:02:08.130  1688  6327 E EffectDP: DP_reset(0xee2a3600): null DynamicsProcessing
+12-25 16:02:08.131  6288  6288 W DynamicsProcessing: WARNING: attaching a DynamicsProcessing to global output mix isdeprecated!
+12-25 16:02:08.141  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 15
+12-25 16:02:08.141  1879  2029 I system_server: Starting a blocking GC Alloc
+12-25 16:02:08.141  1879  2029 I system_server: Starting a blocking GC Alloc
+12-25 16:02:08.148  1879  5705 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:08.148  1879  3238 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:08.149  1879  2273 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:08.150  1879  2029 I system_server: Alloc young concurrent copying GC freed 1339(227KB) AllocSpace objects, 0(0B) LOS objects, 26% free, 11MB/16MB, paused 36us total 9.208ms
+12-25 16:02:08.150  1879  5705 I system_server: Starting a blocking GC Alloc
+12-25 16:02:08.150  1879  3238 I system_server: Starting a blocking GC Alloc
+12-25 16:02:08.150  1879  2273 I system_server: Starting a blocking GC Alloc
+12-25 16:02:08.155  1739  1739 D AF::TrackHandle: OpPlayAudio: track:58 usage:1 not muted
+12-25 16:02:08.158  1739  6780 D AF::TrackHandle: OpPlayAudio: track:59 usage:1 not muted
+12-25 16:02:08.160  1688  6326 W audio_hw_generic: Not supplying enough data to HAL, expected position 2431207 , only wrote 2431158
+12-25 16:02:08.184  1688  6783 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:08.896  1688  6783 I chatty  : uid=1041(audioserver) effect identical 1918 lines
+12-25 16:02:08.896  1688  6783 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:08.898  1879  1946 I system_server: Starting a blocking GC Alloc
+12-25 16:02:08.898  1879  1946 I system_server: Starting a blocking GC Alloc
+12-25 16:02:08.920  1688  6783 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:08.920  1688  6783 I chatty  : uid=1041(audioserver) effect identical 62 lines
+12-25 16:02:08.920  1688  6783 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:08.921  1879  1946 I system_server: Clamp target GC heap from 16MB to 16MB
+12-25 16:02:08.921  1879  1946 I system_server: Alloc concurrent copying GC freed 17967(1176KB) AllocSpace objects, 3(124KB) LOS objects, 33% free, 10MB/16MB, paused 14us total 22.792ms
+12-25 16:02:08.944  1688  6783 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:10.141  1688  6783 I chatty  : uid=1041(audioserver) effect identical 3262 lines
+12-25 16:02:10.141  1688  6783 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:10.165  1688  6783 E EffectDP: mState is not DYNAMICS_PROCESSING_STATE_ACTIVE. Current mState 1
+12-25 16:02:10.886  1688  6327 E EffectDP: DP_reset(0xec288240): null DynamicsProcessing
+12-25 16:02:10.886  1688  6327 I chatty  : uid=1041(audioserver) HwBinder:1688_4 identical 1 line
+12-25 16:02:10.886  1688  6327 E EffectDP: DP_reset(0xec288240): null DynamicsProcessing
+12-25 16:02:10.932  1688  6787 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 256
+12-25 16:02:11.410  1688  6787 I chatty  : uid=1041(audioserver) effect identical 5816 lines
+12-25 16:02:11.410  1688  6787 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 256
+12-25 16:02:11.431  1879  1939 E memtrack: Couldn't load memtrack module
+12-25 16:02:11.431  1879  1939 W android.os.Debug: failed to get memory consumption info: -1
+12-25 16:02:11.431  2467  6788 I Vision  : Requesting optional module download of ocr.
+12-25 16:02:11.431  2467  6788 I Vision  : Checking for download completion for 137025 -- ocr
+12-25 16:02:11.434  1688  6787 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 256
+12-25 16:02:11.724  1688  6787 I chatty  : uid=1041(audioserver) effect identical 11087 lines
+12-25 16:02:11.724  1688  6787 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 256
+12-25 16:02:11.736  6757  6775 I e.process.gapp: Waiting for a blocking GC ProfileSaver
+12-25 16:02:11.745  1688  6787 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 256
+12-25 16:02:12.538  1688  6787 I chatty  : uid=1041(audioserver) effect identical 31247 lines
+12-25 16:02:12.538  1688  6787 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 256
+12-25 16:02:12.559  1772  1772 E wifi_forwarder: RemoteConnection failed to initialize: RemoteConnection failed to open pipe
+12-25 16:02:12.560  1688  6787 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 256
+12-25 16:02:12.801  1688  6787 I chatty  : uid=1041(audioserver) audio@2.0-servi identical 12247 lines
+12-25 16:02:12.801  1688  6787 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 256
+12-25 16:02:12.811  6288  6306 I STUFENLOS: LATENZ variante=0 wunsch=1ms gemessen=820 Samples = 18.60 ms (sr 44100)
+12-25 16:02:12.811  1739  6780 W APM_AudioPolicyManager: unregisterEffect effect 107 enabled
+12-25 16:02:12.852  1763  1763 E netmgr  : Failed to open QEMU pipe 'qemud:network': Invalid argument
+12-25 16:02:14.035  6288  6306 I STUFENLOS: LATENZ ohne Effekt 0 Samples
+12-25 16:02:14.037  1688  6327 E EffectDP: DP_reset(0xee2a36c0): null DynamicsProcessing
+12-25 16:02:14.037  1688  6327 I chatty  : uid=1041(audioserver) HwBinder:1688_4 identical 1 line
+12-25 16:02:14.037  1688  6327 E EffectDP: DP_reset(0xee2a36c0): null DynamicsProcessing
+12-25 16:02:14.068  1688  6791 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 512
+12-25 16:02:15.960  1688  6791 I chatty  : uid=1041(audioserver) audio@2.0-servi identical 22159 lines
+12-25 16:02:15.960  1688  6791 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 512
+12-25 16:02:15.963  6288  6306 I STUFENLOS: LATENZ variante=0 wunsch=2ms gemessen=604 Samples = 13.69 ms (sr 44100)
+12-25 16:02:15.963  1739  6780 W APM_AudioPolicyManager: unregisterEffect effect 115 enabled
+12-25 16:02:17.187  6288  6306 I STUFENLOS: LATENZ ohne Effekt -0 Samples
+12-25 16:02:17.189  1688  6327 E EffectDP: DP_reset(0xec288240): null DynamicsProcessing
+12-25 16:02:17.189  1688  6327 I chatty  : uid=1041(audioserver) HwBinder:1688_4 identical 1 line
+12-25 16:02:17.189  1688  6327 E EffectDP: DP_reset(0xec288240): null DynamicsProcessing
+12-25 16:02:17.229  1688  6793 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:19.096  1688  6793 I chatty  : uid=1041(audioserver) audio@2.0-servi identical 5054 lines
+12-25 16:02:19.096  1688  6793 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:19.113  6288  6306 I STUFENLOS: LATENZ variante=0 wunsch=3ms gemessen=163 Samples = 3.69 ms (sr 44100)
+12-25 16:02:19.114  1739  6780 W APM_AudioPolicyManager: unregisterEffect effect 123 enabled
+12-25 16:02:19.488  2467  4457 W ChimeraConfigurator: Error syncing flags: qoq: COMMIT_TIMEOUT
+12-25 16:02:19.489  2467  4457 I ChmraDebugLogger: [79] COMMIT_TIMEOUT
+12-25 16:02:19.491  2467  4457 I ChmraDebugLogger: [52] null
+12-25 16:02:19.494  2467  4457 I ChimeraConfigService: Scheduling checkin for one-off execution between [3300,43200] seconds from now (1798214539494)
+12-25 16:02:19.495  2467  3779 W gle.android.gm: Long monitor contention with owner [com.google.android.gms.chimera.GmsIntentOperationService$ChimeraService-Executor] processing qlx for action com.google.android.chimera.container.REQUESTED_FEATURES_CHANGED (4457) at void java.lang.Thread.sleep(java.lang.Object, long, int)(Thread.java:-2) waiters=0 in boolean qmo.a(int, qmh, java.util.List, qmn) for 12.690s
+12-25 16:02:19.495  2467  3779 I ChimeraConfigurator: Starting update, reason: 1 urgentFeatures:
+12-25 16:02:19.505  2467  3779 I ChmraDebugLogger: [52] null
+12-25 16:02:19.506  2467  3779 W ChimeraConfigService: Retry attempt was throttled.
+12-25 16:02:19.508  2467  3779 I ChimeraConfigService: Scheduling checkin every 43200 seconds, with flex of 1800 seconds
+12-25 16:02:19.521  2467  2538 I TelephonySpam: TelephonySpamChimeraService - Running Telephony Spam Chimera Service
+12-25 16:02:20.338  6288  6306 I STUFENLOS: LATENZ ohne Effekt 0 Samples
+12-25 16:02:20.339  1688  6327 E EffectDP: DP_reset(0xee2a36c0): null DynamicsProcessing
+12-25 16:02:20.339  1688  6327 I chatty  : uid=1041(audioserver) HwBinder:1688_4 identical 1 line
+12-25 16:02:20.339  1688  6327 E EffectDP: DP_reset(0xee2a36c0): null DynamicsProcessing
+12-25 16:02:20.366  1688  6799 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:21.419  1688  6799 I chatty  : uid=1041(audioserver) effect identical 2878 lines
+12-25 16:02:21.419  1688  6799 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:21.433  1879  1939 E memtrack: Couldn't load memtrack module
+12-25 16:02:21.433  1879  1939 W android.os.Debug: failed to get memory consumption info: -1
+12-25 16:02:21.433  2467  4457 I Vision  : Requesting optional module download of ocr.
+12-25 16:02:21.433  2467  4457 I Vision  : Exceeded maximum feature download tries for ocr
+12-25 16:02:21.433  2467  4457 W Vision  : Request of optional module download of ocr failed.
+12-25 16:02:21.434  2467  4457 I Vision  : Checking for download completion for 147027 -- ocr
+12-25 16:02:21.443  1688  6799 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:22.257  1688  6799 I chatty  : uid=1041(audioserver) audio@2.0-servi identical 2238 lines
+12-25 16:02:22.257  1688  6799 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:22.264  6288  6306 I STUFENLOS: LATENZ variante=0 wunsch=4ms gemessen=164 Samples = 3.73 ms (sr 44100)
+12-25 16:02:22.264  1739  6780 W APM_AudioPolicyManager: unregisterEffect effect 131 enabled
+12-25 16:02:23.489  6288  6306 I STUFENLOS: LATENZ ohne Effekt 0 Samples
+12-25 16:02:23.490  1688  6327 E EffectDP: DP_reset(0xec288240): null DynamicsProcessing
+12-25 16:02:23.490  1688  6327 I chatty  : uid=1041(audioserver) HwBinder:1688_4 identical 1 line
+12-25 16:02:23.490  1688  6327 E EffectDP: DP_reset(0xec288240): null DynamicsProcessing
+12-25 16:02:23.527  1688  6800 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:25.394  1688  6800 I chatty  : uid=1041(audioserver) audio@2.0-servi identical 5054 lines
+12-25 16:02:25.394  1688  6800 E DPFrequency: Error: SHCircularBuffer no space to write. allocated size 1024
+12-25 16:02:25.415  6288  6306 I STUFENLOS: LATENZ variante=0 wunsch=5ms gemessen=163 Samples = 3.70 ms (sr 44100)
+12-25 16:02:25.415  1739  6780 W APM_AudioPolicyManager: unregisterEffect effect 139 enabled
+12-25 16:02:26.499  1879  1939 E memtrack: Couldn't load memtrack module
+12-25 16:02:26.499  1879  1939 W android.os.Debug: failed to get memory consumption info: -1
+12-25 16:02:26.537  1668  1668 I Zygote  : Process 6119 exited due to signal 9 (Killed)
+12-25 16:02:26.537  1879  2159 I system_server: Starting a blocking GC Alloc
+12-25 16:02:26.537  1879  2159 I system_server: Starting a blocking GC Alloc
+12-25 16:02:26.538  1879  2020 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:26.538  1668  1668 I Zygote  : Process 5752 exited due to signal 9 (Killed)
+12-25 16:02:26.538  1879  5705 I system_server: Waiting for a blocking GC Alloc
+12-25 16:02:26.544  1879  2159 I system_server: Alloc young concurrent copying GC freed 12745(766KB) AllocSpace objects, 2(104KB) LOS objects, 32% free, 10MB/16MB, paused 34us total 6.450ms
+12-25 16:02:26.544  1879  2020 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 6.874ms
+12-25 16:02:26.544  1879  2020 I system_server: Starting a blocking GC Alloc
+12-25 16:02:26.546  1879  5705 I system_server: WaitForGcToComplete blocked Alloc on HeapTrim for 7.055ms
+12-25 16:02:26.546  1879  5705 I system_server: Starting a blocking GC Alloc
+12-25 16:02:26.581  1879  1942 I libprocessgroup: Successfully killed process cgroup uid 10104 pid 6119 in 83ms
+12-25 16:02:26.581  1879  1942 I libprocessgroup: Successfully killed process cgroup uid 10144 pid 5752 in 0ms
+12-25 16:02:26.640  6288  6306 I STUFENLOS: LATENZ ohne Effekt -0 Samples
+12-25 16:02:26.641  1688  6327 E EffectDP: DP_reset(0xee2a36c0): null DynamicsProcessing
+12-25 16:02:26.641  1688  6327 I chatty  : uid=1041(audioserver) HwBinder:1688_4 identical 1 line
+12-25 16:02:26.641  1688  6327 E EffectDP: DP_reset(0xee2a36c0): null DynamicsProcessing
+12-25 16:02:28.437  1879  1939 E memtrack: Couldn't load memtrack module
+12-25 16:02:28.437  1879  1939 W android.os.Debug: failed to get memory consumption info: -1
+12-25 16:02:28.439  1879  1939 E memtrack: Couldn't load memtrack module
+12-25 16:02:28.439  1879  1939 W android.os.Debug: failed to get memory consumption info: -1
+12-25 16:02:28.486  1668  1668 I Zygote  : Process 6145 exited due to signal 9 (Killed)
+12-25 16:02:28.488  1668  1668 I Zygote  : Process 6352 exited due to signal 9 (Killed)
+12-25 16:02:28.516  1879  1942 I libprocessgroup: Successfully killed process cgroup uid 10073 pid 6352 in 78ms
+12-25 16:02:28.516  1879  1942 I libprocessgroup: Successfully killed process cgroup uid 10137 pid 6145 in 0ms
+12-25 16:02:28.566  6288  6306 I STUFENLOS: LATENZ variante=0 wunsch=6ms gemessen=480 Samples = 10.88 ms (sr 44100)
+12-25 16:02:28.566  1739  1739 W APM_AudioPolicyManager: unregisterEffect effect 147 enabled
+12-25 16:02:29.791  6288  6306 I STUFENLOS: LATENZ ohne Effekt 0 Samples
+12-25 16:02:29.792  1688  6327 E EffectDP: DP_reset(0xec288240): null DynamicsProcessing
+12-25 16:02:29.792  1688  6327 I chatty  : uid=1041(audioserver) HwBinder:1688_4 identical 1 line
+12-25 16:02:29.792  1688  6327 E EffectDP: DP_reset(0xec288240): null DynamicsProcessing
+12-25 16:02:29.874  1879  1939 E memtrack: Couldn't load memtrack module
+12-25 16:02:29.874  1879  1939 W android.os.Debug: failed to get memory consumption info: -1
+12-25 16:02:31.443  2467  6804 I Vision  : Requesting optional module download of ocr.
+12-25 16:02:31.447  2467  6804 I Vision  : Checking for download completion for 157041 -- ocr
+12-25 16:02:31.448  2467  6805 I ChimeraConfigurator: Starting update, reason: 4 urgentFeatures: vision.ocr:-1
+12-25 16:02:31.716  6288  6306 I STUFENLOS: LATENZ variante=0 wunsch=8ms gemessen=480 Samples = 10.88 ms (sr 44100)
+12-25 16:02:31.717  1739  1739 W APM_AudioPolicyManager: unregisterEffect effect 155 enabled
+12-25 16:02:32.941  6288  6306 I STUFENLOS: LATENZ ohne Effekt 0 Samples
+12-25 16:02:32.942  1688  6327 E EffectDP: DP_reset(0xee2a36c0): null DynamicsProcessing
+12-25 16:02:32.942  1688  6327 I chatty  : uid=1041(audioserver) HwBinder:1688_4 identical 1 line
+12-25 16:02:32.942  1688  6327 E EffectDP: DP_reset(0xee2a36c0): null DynamicsProcessing
+12-25 16:02:34.867  6288  6306 I STUFENLOS: LATENZ variante=0 wunsch=10ms gemessen=480 Samples = 10.89 ms (sr 44100)
+12-25 16:02:34.868  1739  1739 W APM_AudioPolicyManager: unregisterEffect effect 163 enabled
+12-25 16:02:36.092  6288  6306 I STUFENLOS: LATENZ ohne Effekt 0 Samples
+12-25 16:02:36.093  1688  6327 E EffectDP: DP_reset(0xec288240): null DynamicsProcessing
+12-25 16:02:36.093  1688  1688 E EffectDP: DP_reset(0xec288240): null DynamicsProcessing
+12-25 16:02:36.093  1688  1688 E EffectDP: DP_reset(0xec288240): null DynamicsProcessing
+12-25 16:02:37.822  1879  1939 E memtrack: Couldn't load memtrack module
+12-25 16:02:37.822  1879  1939 W android.os.Debug: failed to get memory consumption info: -1
+12-25 16:02:38.020  6288  6306 I STUFENLOS: LATENZ variante=0 wunsch=20ms gemessen=992 Samples = 22.49 ms (sr 44100)
+12-25 16:02:38.020  1739  6780 W APM_AudioPolicyManager: unregisterEffect effect 171 enabled
+12-25 16:02:39.244  6288  6306 I STUFENLOS: LATENZ ohne Effekt 0 Samples
+12-25 16:02:39.247  6288  6306 I TestRunner: finished: verzoegerung(de.h4y.stufenlos.EngineTest)

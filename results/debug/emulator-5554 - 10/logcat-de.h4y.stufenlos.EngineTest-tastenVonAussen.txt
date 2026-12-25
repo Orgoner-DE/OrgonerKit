@@ -1,0 +1,87 @@
+12-25 16:01:06.507  6288  6306 I TestRunner: started: tastenVonAussen(de.h4y.stufenlos.EngineTest)
+12-25 16:01:06.529  6288  6306 I UiAutomationShellCmd: Requesting permission: pm grant de.h4y.stufenlos android.permission.RECORD_AUDIO
+12-25 16:01:06.529  6288  6306 W UiAutomation: UiAutomation.grantRuntimePermission() is more robust and should be used instead of 'pm grant'
+12-25 16:01:06.626  1739  1843 D PermissionCache: checking android.permission.MODIFY_AUDIO_SETTINGS for uid=10146 => granted (169 us)
+12-25 16:01:06.650  1688  1861 E EffectDP: DP_reset(0xec2881e0): null DynamicsProcessing
+12-25 16:01:06.652  1688  1861 I chatty  : uid=1041(audioserver) HwBinder:1688_3 identical 1 line
+12-25 16:01:06.652  1688  1861 E EffectDP: DP_reset(0xec2881e0): null DynamicsProcessing
+12-25 16:01:06.653  6288  6288 W DynamicsProcessing: WARNING: attaching a DynamicsProcessing to global output mix isdeprecated!
+12-25 16:01:06.661  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 6
+12-25 16:01:06.664  2467  2789 I Icing   : Indexing com.google.android.gms-apps from com.google.android.gms
+12-25 16:01:06.681  1879  3408 I system_server: Starting a blocking GC Alloc
+12-25 16:01:06.681  1879  3408 I system_server: Starting a blocking GC Alloc
+12-25 16:01:06.700  1879  3408 I system_server: Clamp target GC heap from 16MB to 16MB
+12-25 16:01:06.700  1879  3408 I system_server: Alloc concurrent copying GC freed 19049(1537KB) AllocSpace objects, 3(352KB) LOS objects, 32% free, 10MB/16MB, paused 14us total 19.439ms
+12-25 16:01:06.712  2467  2789 I Icing   : Indexing done com.google.android.gms-apps
+12-25 16:01:06.735  2467  2789 I Icing   : Indexing com.google.android.gms-apps from com.google.android.gms
+12-25 16:01:06.735  2467  2789 I Icing   : Indexing done com.google.android.gms-apps
+12-25 16:01:06.766  2467  2789 I Icing   : Indexing com.google.android.gms-internal.3p:MobileApplication from com.google.android.gms
+12-25 16:01:06.770  2467  2789 I Icing   : Indexing done com.google.android.gms-internal.3p:MobileApplication
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: Exception thrown while unbinding
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: java.lang.IllegalArgumentException: Service not registered: tel@8a88d2d
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: 	at android.app.LoadedApk.forgetServiceDispatcher(LoadedApk.java:1751)
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: 	at android.app.ContextImpl.unbindService(ContextImpl.java:1776)
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: 	at android.content.ContextWrapper.unbindService(ContextWrapper.java:741)
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: 	at sib.b(PG:29)
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: 	at sib.a(PG:25)
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: 	at tem.q(PG:48)
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: 	at tdx.a(PG:5)
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: 	at svs.run(PG:5)
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:462)
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-25 16:01:06.975  5752  5854 W ConnectionTracker: 	at tbd.run(PG:36)
+12-25 16:01:07.142  2467  2789 I Icing   : Indexing com.google.android.gms-apps from com.google.android.gms
+12-25 16:01:07.143  2467  2789 I Icing   : Indexing done com.google.android.gms-apps
+12-25 16:01:07.151  2467  2789 I Icing   : Indexing com.google.android.gms-internal.3p:MobileApplication from com.google.android.gms
+12-25 16:01:07.153  2467  2789 I Icing   : Indexing done com.google.android.gms-internal.3p:MobileApplication
+12-25 16:01:07.241  2467  2789 I Icing   : Indexing com.google.android.gms-apps from com.google.android.gms
+12-25 16:01:07.242  2467  2789 I Icing   : Indexing done com.google.android.gms-apps
+12-25 16:01:07.274  2467  2789 I Icing   : Indexing com.google.android.gms-apps from com.google.android.gms
+12-25 16:01:07.275  2467  2789 I Icing   : Indexing done com.google.android.gms-apps
+12-25 16:01:07.285  2467  2789 I Icing   : Indexing com.google.android.gms-internal.3p:MobileApplication from com.google.android.gms
+12-25 16:01:07.288  2467  2789 I Icing   : Indexing done com.google.android.gms-internal.3p:MobileApplication
+12-25 16:01:07.303  3040  3610 W LocationOracle: No location history returned by ContextManager
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: Can not find ARP file or impossible to read file.
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: java.io.FileNotFoundException: proc/net/arp: open failed: EACCES (Permission denied)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at libcore.io.IoBridge.open(IoBridge.java:496)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at java.io.FileInputStream.<init>(FileInputStream.java:159)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at java.io.FileReader.<init>(FileReader.java:72)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at com.google.android.apps.gsa.search.core.google.a.q.b(SourceFile:71)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at com.google.android.apps.gsa.search.core.google.a.q.a(SourceFile:23)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at com.google.android.apps.gsa.staticplugins.g.g.a(Unknown Source:1)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at com.google.android.apps.gsa.v.d.a.d.call(Unknown Source:2)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at java.util.concurrent.FutureTask.run(FutureTask.java:266)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at com.google.android.apps.gsa.v.d.a.f.run(SourceFile:16)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at com.google.android.apps.gsa.v.d.a.n.run(Unknown Source:3)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at com.google.android.apps.gsa.shared.util.c.b.f.run(Unknown Source:3)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at com.google.android.apps.gsa.shared.util.c.b.bj.run(SourceFile:3)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1167)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:641)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at java.lang.Thread.run(Thread.java:919)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at com.google.android.apps.gsa.shared.util.c.b.m.run(SourceFile:6)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: Caused by: android.system.ErrnoException: open failed: EACCES (Permission denied)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at libcore.io.Linux.open(Native Method)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:167)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at libcore.io.BlockGuardOs.open(BlockGuardOs.java:252)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at libcore.io.ForwardingOs.open(ForwardingOs.java:167)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at android.app.ActivityThread$AndroidOs.open(ActivityThread.java:7255)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	at libcore.io.IoBridge.open(IoBridge.java:482)
+12-25 16:01:07.316  3040  3642 E LocalNetworkId: 	... 15 more
+12-25 16:01:07.320  2059  3478 W GCoreFlp: No location to return for getLastLocation()
+12-25 16:01:07.323  3040  3289 W CronetNetworkRqstWrppr: Upload request without a content type.
+12-25 16:01:07.335  3040  3364 W LocationOracle: No location returned by GMS core getLastLocation()
+12-25 16:01:07.297  3040  3040 W UserFacing11: type=1400 audit(0.0:50): avc: denied { read } for name="arp" dev="proc" ino=4026532043 scontext=u:r:priv_app:s0:c512,c768 tcontext=u:object_r:proc_net:s0 tclass=file permissive=0 app=com.google.android.googlequicksearchbox
+12-25 16:01:07.340  3040  3422 W LocationOracle: getBestLocation(): no location is available
+12-25 16:01:07.341  3040  3422 W CDHeaderDataHandler: Invalid integer value "" in experiments IDs.
+12-25 16:01:07.362  2467  2789 I Icing   : Indexing com.google.android.gms-internal.3p:MobileApplication from com.google.android.gms
+12-25 16:01:07.363  2467  2789 I Icing   : Indexing done com.google.android.gms-internal.3p:MobileApplication
+12-25 16:01:07.363  2467  2789 I Icing   : Indexing com.google.android.gms-apps from com.google.android.gms
+12-25 16:01:07.364  2467  2789 I Icing   : Indexing done com.google.android.gms-apps
+12-25 16:01:07.397  2467  2789 I Icing   : Indexing com.google.android.gms-apps from com.google.android.gms
+12-25 16:01:07.397  2467  2789 I Icing   : Indexing done com.google.android.gms-apps
+12-25 16:01:07.397  2467  2789 I Icing   : Indexing com.google.android.gms-internal.3p:MobileApplication from com.google.android.gms
+12-25 16:01:07.398  2467  2789 I Icing   : Indexing done com.google.android.gms-internal.3p:MobileApplication
+12-25 16:01:07.540  2609  3280 D ProtoStore: no cached data
+12-25 16:01:08.162  2080  2253 I vol.Events: writeEvent level_changed STREAM_MUSIC 9
+12-25 16:01:08.362  1739  2031 W APM_AudioPolicyManager: unregisterEffect effect 11 enabled
+12-25 16:01:08.363  6288  6306 I TestRunner: finished: tastenVonAussen(de.h4y.stufenlos.EngineTest)
