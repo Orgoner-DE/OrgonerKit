@@ -124,6 +124,10 @@ public class MainActivity extends Activity {
             }
         });
 
+        // Auto-Freigabe: Kamera-Erlaubnis gleich beim ersten Start einholen, danach gibt die App sie selbst an die KI-Kamera weiter
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_CAM);
+
         if (b != null) web.restoreState(b);
         else web.loadUrl(START);
     }

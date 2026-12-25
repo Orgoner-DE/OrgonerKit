@@ -4,7 +4,7 @@ on:
     branches: [paulines-welt-apk]
   workflow_dispatch:
   schedule:
-    - cron: '23 4 * * *'   # täglich: neue Web-Version? -> neue APK
+    - cron: '17 * * * *'   # stündlich: neue Web-Version? -> automatisch neue APK freigeben
 permissions:
   contents: write
 concurrency:
@@ -28,7 +28,7 @@ jobs:
           set -e
           VER=$(jq -r .version web/paulines-welt/version.json)
           echo "WEB_VERSION=$VER" >> $GITHUB_ENV
-          if [ "${{ github.event_name }}" = "schedule" ] && gh release view "paulines-welt-v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if [ "${{ github.event_name }}" != "push" ] && gh release view "paulines-welt-v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "SKIP=1" >> $GITHUB_ENV; echo "Version $VER schon gebaut – nichts zu tun."
           fi
       - name: Spieldateien in die App
