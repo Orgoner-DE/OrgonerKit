@@ -1,0 +1,32 @@
+plugins { id 'com.android.application' }
+
+def runNo = (System.getenv("GITHUB_RUN_NUMBER") ?: "0").toInteger()
+
+android {
+    namespace 'de.h4y.pixielab'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'de.h4y.pixielab'
+        minSdk 24
+        targetSdk 34
+        versionCode 100 + runNo
+        versionName "1.0." + runNo
+    }
+    signingConfigs {
+        h4y {
+            storeFile file('h4y-pixie.keystore')
+            storePassword 'h4ypixie777'
+            keyAlias 'h4y'
+            keyPassword 'h4ypixie777'
+        }
+    }
+    buildTypes {
+        debug   { signingConfig signingConfigs.h4y }
+        release { signingConfig signingConfigs.h4y; minifyEnabled false }
+    }
+    buildFeatures { buildConfig true }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

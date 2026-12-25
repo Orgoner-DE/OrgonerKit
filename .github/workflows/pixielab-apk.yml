@@ -1,0 +1,47 @@
+name: Build PIXIE LAB (apk)
+on:
+  push:
+    branches: [pixielab-apk]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: In-App-Version ins Spiel schreiben
+        run: |
+          V="1.0.${{ github.run_number }}"
+          sed -i "s/const VERSION = \"[0-9.]*\";/const VERSION = \"$V\";/" app/src/main/assets/index.html
+          echo "APPV=$V" >> $GITHUB_ENV
+      - name: Build
+        run: gradle assembleRelease --no-daemon
+      - name: APK benennen
+        run: |
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk out/PixieLab-${{ env.APPV }}.apk
+          cp app/build/outputs/apk/release/app-release.apk out/PixieLab.apk
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PixieLab-${{ env.APPV }}
+          path: out/*.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pixielabapk-${{ github.run_number }}
+          name: PIXIE LAB 777 (APK) ${{ env.APPV }}
+          body: |
+            PIXIE LAB 777 — WPS/Pixie-Dust Lern-Simulation als Android-APK (2HARD4YOU).
+            Erfundene Router, kein echter Angriff, kein Exploit. Update-Funktion eingebaut.
+            Installieren: APK laden, "Unbekannte Quellen" erlauben, öffnen. Android 7+.
+          files: |
+            out/PixieLab.apk
+            out/PixieLab-${{ env.APPV }}.apk
