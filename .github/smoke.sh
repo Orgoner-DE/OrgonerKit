@@ -37,7 +37,7 @@ echo "Dienste nach Beenden: $(adb shell dumpsys activity services $P | grep -c S
 adb logcat -d > /tmp/lc.txt
 # Autostart: Regler auf Zwischenwert, Handy neu starten, nichts antippen
 adb shell am start -n $P/.MainActivity; sleep 3
-adb shell input swipe $X $((H*35/100)) $X $((H*56/100)) 1200; sleep 3; shot 08_vor_neustart
+adb shell input swipe $X $((H*56/100)) $X $((H*20/100)) 800; sleep 1; adb shell input swipe $X $((H*32/100)) $X $((H*49/100)) 1200; sleep 3; shot 08_vor_neustart
 # Systemweite Übernahme: echte Tastensignale (nicht "input keyevent", das umgeht den Filter)
 pos() { adb shell "cat /data/data/$P/shared_prefs/stufenlos.xml" | grep -o 'name="pos" value="[^"]*' | grep -o '[0-9.E-]*$'; }
 key() { adb shell "sendevent $DEV 1 $1 1; sendevent $DEV 0 0 0; sleep $2; sendevent $DEV 1 $1 0; sendevent $DEV 0 0 0"; }

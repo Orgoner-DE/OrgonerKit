@@ -188,4 +188,22 @@ public class EngineTest {
         }
         return Math.atan2(sy, sx) / (2 * Math.PI) * 1024;
     }
+
+    @Test public void beendenMerktSichDenWert() {
+        ui(() -> en.setPos(0.55f));
+        assertTrue(en.gainDb() < 0);
+        ui(() -> en.stop());
+        SystemClock.sleep(1200);
+        ui(() -> en.start());
+        SystemClock.sleep(1500);
+        assertEquals(0.55f, en.pos(), 0.001);
+        // zwischendurch von außen verstellt: dann gilt der neue Wert
+        ui(() -> en.stop());
+        am.setStreamVolume(AudioManager.STREAM_MUSIC, 2, 0);
+        SystemClock.sleep(1200);
+        ui(() -> en.start());
+        SystemClock.sleep(1500);
+        assertEquals(2, en.index());
+        assertEquals(0f, en.gainDb(), 0.01);
+    }
 }

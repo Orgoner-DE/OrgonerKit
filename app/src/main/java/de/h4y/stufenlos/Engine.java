@@ -77,6 +77,12 @@ public final class Engine {
         if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(volRx, f, Context.RECEIVER_EXPORTED);
         else ctx.registerReceiver(volRx, f);
         am.registerAudioDeviceCallback(devCb, h);
+        // Seit "Beenden" nichts verändert? Dann genau die alte Einstellung wiederherstellen.
+        int rest = prefs.getInt("rest", -1);
+        if (rest >= 0) {
+            prefs.edit().remove("rest").apply();
+            if (rest == index() && pos > 0) { apply(); changed(); return; }
+        }
         resync();
     }
 
@@ -88,7 +94,10 @@ public final class Engine {
         h.removeCallbacks(idle);
         try { ctx.unregisterReceiver(volRx); } catch (Exception ignored) {}
         am.unregisterAudioDeviceCallback(devCb);
-        if (pos > 0 && gain < 0) setIndex(Curve.floorIndex(Curve.toDb(pos, minDb, maxDb), table));
+        if (pos > 0 && gain < 0) {
+            setIndex(Curve.floorIndex(Curve.toDb(pos, minDb, maxDb), table));
+            prefs.edit().putInt("rest", index()).apply();
+        }
         closeFx();
         gain = 0;
         save();
