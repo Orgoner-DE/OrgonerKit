@@ -12,7 +12,8 @@ def page(pw):
                     if '127.0.0.1' in p.url: return b,p
         except Exception as e: err=e
         time.sleep(1)
-    ImageGrab.grab().save('shots/fehler.png'); raise SystemExit('kein Fenster: '+str(err))
+    ImageGrab.grab().save('shots/fehler.png')
+    print(subprocess.run(['powershell','-c',"Get-Process HomeCenter | fl MainWindowTitle,Responding,Path; Get-CimInstance Win32_Process | ? Name -match 'webview2|msedge|HomeCenter' | select Name,CommandLine | fl; Get-WinEvent -LogName Application -MaxEvents 15 | ? LevelDisplayName -eq 'Error' | fl Message; Get-ItemProperty 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\EdgeUpdate\\Clients\\*' | select name,pv"],capture_output=True,text=True,errors='replace').stdout[:9000]); raise SystemExit('kein Fenster: '+str(err))
 print('setup',subprocess.run(['test\\2H4Y-HomeCenter-Setup-0.9.0.exe','/S'],timeout=120).returncode,os.listdir(D))
 cam=subprocess.Popen([sys.executable,'test/cam.py','554']); app=subprocess.Popen([X])
 ok=lambda n,c,*i: (print('OK  ' if c else 'FEHLER',n,*i,flush=True), bad.append(n) if not c else None); bad=[]
