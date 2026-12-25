@@ -1,0 +1,42 @@
+2H4Y // SYSTEM  -  2HARD4YOU // MITTELTHUERINGEN 777
+====================================================
+
+Eigene Linux-Umgebung (Ubuntu-Basis) mit Menue-Oberflaeche - startet vom Stick
+UND laeuft in Windows (WSL). Dieselben Werkzeuge an beiden Orten.
+
+START VOM STICK (jeder PC mit UEFI, Secure Boot darf an bleiben)
+  PC aus, Stick rein, einschalten, Boot-Menue (F12 / F11 / Esc / F8), Stick "UEFI" waehlen.
+  Startmenue:
+    Windows 10 Setup (vom Stick)        - erscheint als Standard, sobald Windows bereit ist
+    2H4Y System                         - Menue-Oberflaeche (Standard)
+    2H4Y System - Windows 10 automatisch laden
+    2H4Y System - ohne gespeicherte Aenderungen
+    2H4Y System - sicherer Grafikmodus  - falls das Bild schwarz bleibt
+    Vom internen Laufwerk starten / UEFI-Einstellungen
+  Alte PCs ohne UEFI: im 2H4Y System Menue "B  BIOS-Start" einmal ausfuehren.
+  Beim ersten Start richtet sich das System selbst einen Speicher fuer Aenderungen ein
+  (1-2 GB, 2H4Y\SYSTEM\persist.img) - ab dann ist es ein richtig installiertes Linux:
+  mit "apt install" nachinstallierte Programme, WLAN-Passwoerter und Einstellungen bleiben.
+
+IN WINDOWS
+  START.cmd (StickDoc) > Kategorie "2H4Y System (Linux)":
+    - In Windows installieren (WSL) -> Verknuepfung "2H4Y System" auf dem Desktop
+    - Auf den Stick spielen / aktualisieren
+    - Neustart ins 2H4Y System (startet den PC einmalig vom Stick)
+
+MENUE
+  1 Windows 10    laden (direkt von Microsoft), Stick zum Installationsstick machen, Setup starten
+  2 Boot-Doktor   Fehler 1962 / "No operating system found": UEFI-Starteintrag, Reihenfolge, aktive Partition
+  3 Virenscan     Windows-Platte nur lesend pruefen (ClamAV), Funde als Kopie auf den Stick
+  4 Daten retten  Desktop, Dokumente, Bilder ... auf den Stick
+  5 Datentraeger  Uebersicht + SMART-Gesundheit
+  6 Netzwerk      LAN / Handy-USB-Tethering automatisch, WLAN einrichten
+  7 Dateimanager  Midnight Commander (wie Norton Commander)
+  8 Berichte      alles landet in 2H4Y\REPORTS (am Handy in StickFlash lesbar)
+  9 Speicher      Persistenz: nachinstallierte Programme (apt install) und Einstellungen bleiben
+  B BIOS-Start    Stick zusaetzlich fuer alte PCs startfaehig machen
+  U Update        neue Version von GitHub
+  S Linux-Shell
+
+Die interne Festplatte wird nur nach ausdruecklicher Rueckfrage veraendert
+(Boot-Doktor-Reparaturen). Virenscan und Datenrettung lesen nur.

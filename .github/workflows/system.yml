@@ -1,0 +1,44 @@
+name: Build 2H4Y System
+on:
+  push:
+    branches: [system]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Werkzeuge
+        run: sudo apt-get update -q && sudo apt-get install -y -q debootstrap squashfs-tools zstd cpio zip kmod
+      - name: Bauen (Ubuntu 24.04 Basis)
+        run: |
+          V="2.0.${{ github.run_number }}"
+          echo "APPV=$V" >> $GITHUB_ENV
+          sudo ./build.sh "$V"
+          sudo chown -R $USER out
+          ls -la out
+      - name: Pruefen
+        run: |
+          set -e
+          cd out
+          sha256sum -c *.sha256
+          unzip -l 2H4Y-System-$APPV-boot.zip | grep -E "BOOTX64.EFI|grubx64.efi|vmlinuz|initrd.img|system.sfs|grub.cfg|system.id|winloader.id"
+          tar -tzf 2H4Y-System-$APPV-wsl.tar.gz ./usr/local/bin/2h4y ./usr/lib/2h4y/common.sh ./etc/wsl.conf
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: system-${{ env.APPV }}
+          name: 2H4Y System ${{ env.APPV }}
+          body: |
+            2H4Y // SYSTEM - eigene Linux-Umgebung (Ubuntu 24.04) mit Menue-Oberflaeche. 2HARD4YOU // MITTELTHUERINGEN 777
+            • *-boot.zip: auf die Wurzel eines FAT32-Sticks (ab 4 GB, fuer Windows 10 ab 16 GB) - oder per StickFlash / StickDoc. Startet per UEFI (Secure Boot) und nach Menue "BIOS-Start" auch auf alten PCs.
+            • *-wsl.tar.gz: dieselbe Umgebung in Windows (WSL) - Installation per StickDoc > 2H4Y System.
+            Menue: Windows 10 laden · Boot-Doktor (Fehler 1962) · Virenscan · Daten retten · Datentraeger/SMART · Netzwerk/WLAN · Dateimanager · Berichte · Speicher (Persistenz) · BIOS-Start · Update · Shell
+            Getestet in QEMU: Secure Boot, Neustart mit Persistenz, alter BIOS-PC (32 Selbsttests).
+          files: |
+            out/2H4Y-System-${{ env.APPV }}-boot.zip
+            out/2H4Y-System-${{ env.APPV }}-boot.zip.sha256
+            out/2H4Y-System-${{ env.APPV }}-wsl.tar.gz
+            out/2H4Y-System-${{ env.APPV }}-wsl.tar.gz.sha256

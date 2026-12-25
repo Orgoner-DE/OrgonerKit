@@ -1,0 +1,17 @@
+#!/bin/sh
+# 2H4Y // SYSTEM - Ausschalten: systemd springt hierher zurueck (/run/initramfs/shutdown),
+# damit der FAT32-Stick sauber ausgehaengt wird (sonst meldet Windows "Laufwerk reparieren").
+export PATH=/bin
+mkdir -p /proc /sys /dev
+mount -t proc proc /proc 2>/dev/null
+for n in 1 2 3 4; do
+  for m in $(awk '{print $2}' /proc/mounts | grep '^/oldroot' | sort -r); do umount "$m" 2>/dev/null; done
+  for l in /dev/loop*; do losetup -d "$l" 2>/dev/null; done
+  grep -q ' /oldroot' /proc/mounts || break
+done
+grep ' /oldroot' /proc/mounts | grep -q vfat && { sync; for m in $(awk '$3=="vfat"{print $2}' /proc/mounts); do mount -o remount,ro "$m" 2>/dev/null; done; }
+sync
+case "$1" in
+  reboot|kexec) reboot -f ;;
+  *) poweroff -f ;;
+esac

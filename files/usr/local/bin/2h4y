@@ -1,0 +1,82 @@
+#!/bin/bash
+# 2H4Y // SYSTEM - Oberflaeche. Laeuft beim Booten vom Stick (tty1) und in Windows (WSL).
+#   2h4y                 Menue
+#   2h4y winload [fresh] Windows 10 laden + Stick vorbereiten
+#   2h4y bootdoc [fix]   Boot-Doktor
+#   2h4y scan [quick|full] [Pfad]
+#   2h4y rescue | disks | update | version
+. /usr/lib/2h4y/common.sh
+. /usr/lib/2h4y/winload.sh
+. /usr/lib/2h4y/bootdoc.sh
+. /usr/lib/2h4y/tools.sh
+
+banner() {
+  clear
+  printf "$M  ____  _   _ _  _ __   __  ______   __ ____ _____ _____ __  __\n"
+  printf " |___ \\| | | | || |\\ \\ / / / ___\\ \\ / // ___|_   _| ____|  \\/  |\n"
+  printf "$C   __) | |_| | || |_\\ V /  \\___ \\\\\\ V / \\___ \\ | | |  _| | |\\/| |\n"
+  printf "  / __/|  _  |__   _|| |    ___) || |   ___) || | | |___| |  | |\n"
+  printf " |_____|_| |_|  |_|  |_|   |____/ |_|  |____/ |_| |_____|_|  |_|$N\n"
+  printf "$M  2HARD4YOU // MITTELTHUERINGEN 777   v$H4Y_VER   Modus: $([ $H4Y_MODE = wsl ] && echo 'Windows (WSL)' || echo 'Boot vom Stick')$N\n\n"
+}
+
+main_menu() {
+  local c info
+  while :; do
+    if [ "$H4Y_MODE" = boot ]; then
+      info="$(hostname) | $(ip -4 -o addr show scope global 2>/dev/null | awk '{print $4}' | head -1 || true) | Speicher: $([ -f $STICK/2H4Y/SYSTEM/persist.img ] && echo an || echo aus)"
+    else info="laeuft in Windows | Berichte: C:\\Users\\Public\\2H4Y\\REPORTS"; fi
+    c=$(menu "2H4Y // SYSTEM" "$info" \
+      1 "Windows 10      laden, Stick vorbereiten, Setup starten" \
+      2 "Boot-Doktor     Fehler 1962 / Windows startet nicht" \
+      3 "Virenscan       Windows-Platte pruefen (ClamAV)" \
+      4 "Daten retten    Benutzerordner auf den Stick" \
+      5 "Datentraeger    Uebersicht + Gesundheit (SMART)" \
+      6 "Netzwerk        LAN / WLAN / Handy-Tethering" \
+      7 "Dateimanager    Midnight Commander" \
+      8 "Berichte        ansehen" \
+      9 "Speicher        Aenderungen dauerhaft (Persistenz)" \
+      B "BIOS-Start      Stick auch fuer alte PCs" \
+      U "Update          2H4Y System aktualisieren" \
+      S "Linux-Shell     (zurueck mit 'exit')" \
+      Q "$([ $H4Y_MODE = wsl ] && echo 'Beenden' || echo 'Neustart / Ausschalten')") || c=Q
+    case $c in
+      1) winload_menu ;;
+      2) bootdoc_menu ;;
+      3) scan_menu ;;
+      4) clear; rescue_run; pause ;;
+      5) disks_report ;;
+      6) net_menu ;;
+      7) mc ;;
+      8) reports_menu ;;
+      9) persist_menu ;;
+      B) clear; biosboot_run; pause ;;
+      U) clear; update_run; pause ;;
+      S) clear; banner; echo "Linux-Shell. 'exit' fuehrt zurueck ins Menue. Programme: apt install <name>"; echo; H4Y_NOUI=1 bash -l ;;
+      Q) if [ "$H4Y_MODE" = wsl ]; then clear; exit 0; fi
+         c=$(menu "Beenden" "" R "Neustart" P "Ausschalten" W "Neustart direkt in Windows (einmalig)" 0 "zurueck") || continue
+         case $c in R) sync; systemctl reboot ;; P) sync; systemctl poweroff ;;
+           W) local e; e=$(efibootmgr -v 2>/dev/null | grep -i 'bootmgfw.efi' | head -1 | sed -E 's/^Boot([0-9A-Fa-f]{4}).*/\1/'); [ -n "$e" ] && efibootmgr -q -n "$e"; sync; systemctl reboot ;; esac ;;
+    esac
+  done
+}
+
+case "$1" in
+  winload) [ "$H4Y_MODE" = wsl ] && wl_wsl || wl_boot $([ "$2" = fresh ] && echo 1 || echo 0) ;;
+  bootdoc) bootdoc_run $([ "$2" = fix ] && echo 1 || echo 0) ;;
+  scan)    scan_run "${2:-quick}" "$3" ;;
+  rescue)  rescue_run ;;
+  disks)   H4Y_YES=1 disks_report ;;
+  update)  update_run ;;
+  version) echo "2H4Y System $H4Y_VER ($H4Y_MODE)" ;;
+  "")
+    banner
+    # Autostart-Wunsch aus dem Startmenue (h4y.mode=winload)
+    if grep -q 'h4y.mode=winload' /proc/cmdline 2>/dev/null && [ ! -f /run/2h4y-autostart-done ]; then
+      touch /run/2h4y-autostart-done
+      wl_boot 0 && { printf "$G\n  Neustart in 15 s - danach startet das Windows-Setup vom Stick (Taste = Menue).$N\n"; read -t 15 -n 1 k || { sync; systemctl reboot; }; }
+      pause
+    fi
+    main_menu ;;
+  *) echo "unbekannt: $1"; exit 1 ;;
+esac

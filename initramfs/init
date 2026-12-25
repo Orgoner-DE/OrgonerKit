@@ -1,0 +1,94 @@
+#!/bin/sh
+# 2H4Y // SYSTEM - Start-Initramfs
+# Sucht den Stick (FAT32 mit 2H4Y/SYSTEM/system.sfs), haengt das System-Abbild (squashfs)
+# und den Speicher fuer Aenderungen (persist.img, ext4) als Overlay ein und startet systemd.
+export PATH=/bin:/sbin
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mkdir -p /stick /lower /persist /newroot /tmp
+exec </dev/console >/dev/console 2>&1
+echo 1 > /proc/sys/kernel/printk 2>/dev/null
+M='\033[1;35m'; C='\033[1;36m'; R='\033[1;31m'; N='\033[0m'
+printf "$M\n  2H4Y // SYSTEM$N  $C startet ...$N\n"
+
+rescue() {
+  printf "$R\n  [XX] %s$N\n" "$1"
+  printf "  Notfall-Shell (busybox). 'reboot -f' startet neu.\n"
+  /bin/sh
+  reboot -f
+}
+
+CMD=$(cat /proc/cmdline)
+for m in xhci_pci ehci_pci ohci_pci uhci_hcd usb_storage uas sd_mod sdhci_pci sdhci_acpi mmc_block rtsx_pci_sdmmc vfat nls_cp437 nls_iso8859_1 nls_utf8 squashfs overlay loop ext4 virtio_blk virtio_pci; do
+  modprobe -q $m 2>/dev/null
+done
+
+find_stick() {
+  for dev in $(ls /sys/class/block); do
+    case $dev in loop*|ram*|zram*|sr*|dm-*) continue ;; esac
+    mount -t vfat -o rw,utf8,shortname=mixed,fmask=0022,dmask=0022 /dev/$dev /stick 2>/dev/null || continue
+    [ -f /stick/2H4Y/SYSTEM/system.sfs ] || [ -f /stick/2H4Y/SYSTEM/system.sfs.new ] && return 0
+    umount /stick
+  done
+  return 1
+}
+i=0
+while ! find_stick; do
+  i=$((i+1)); [ $i -eq 3 ] && printf "  warte auf den USB-Stick ...\n"
+  [ $i -gt 30 ] && rescue "Stick mit 2H4Y/SYSTEM/system.sfs nicht gefunden (FAT32?)"
+  sleep 1
+done
+S=/stick/2H4Y/SYSTEM
+
+# Update fertigstellen (neues Abbild wurde im laufenden Betrieb als .new abgelegt)
+if [ -f $S/system.sfs.new ]; then
+  printf "  Update wird eingespielt ...\n"
+  rm -f $S/system.sfs && mv $S/system.sfs.new $S/system.sfs
+  rm -f $S/persist.reset
+  [ -f $S/persist.img ] && touch $S/persist.reset   # altes Overlay passt nicht mehr zum neuen Abbild
+fi
+[ -f $S/persist.delete ] && { rm -f $S/persist.img $S/persist.delete $S/persist.reset; }
+sync
+
+L=$(losetup -f) && losetup -r $L $S/system.sfs && mount -t squashfs -o ro $L /lower || rescue "System-Abbild defekt - mit StickFlash neu aufspielen"
+
+case "$CMD" in *h4y.nopersist*) NOP=1 ;; *) NOP=0 ;; esac
+
+# Erster Start: Speicher fuer Aenderungen anlegen (macht aus dem Stick ein installiertes System).
+# Abschalten: Datei 2H4Y/SYSTEM/persist.off (Menue Speicher > entfernen legt sie an).
+if [ $NOP = 0 ] && [ ! -f $S/persist.img ] && [ ! -f $S/persist.off ]; then
+  FREE=$(df -k /stick | awk 'NR==2{print $4}')
+  MB=0; [ "$FREE" -ge 2600000 ] && MB=1024; [ "$FREE" -ge 14000000 ] && MB=2048
+  if [ $MB -gt 0 ]; then
+    printf "  richte einmalig $MB MB Speicher fuer Aenderungen ein ...\n"
+    mount --bind /stick /lower/mnt/stick 2>/dev/null
+    if chroot /lower /usr/bin/fallocate -l ${MB}M /mnt/stick/2H4Y/SYSTEM/persist.img 2>/dev/null || dd if=/dev/zero of=$S/persist.img bs=1M count=$MB 2>/dev/null; then
+      chroot /lower /usr/sbin/mkfs.ext4 -q -F -L 2h4y-persist /mnt/stick/2H4Y/SYSTEM/persist.img || rm -f $S/persist.img
+    else rm -f $S/persist.img; fi
+    umount /lower/mnt/stick 2>/dev/null
+    sync
+  fi
+fi
+if [ $NOP = 0 ] && [ -f $S/persist.img ]; then
+  P=$(losetup -f) && losetup $P $S/persist.img && mount -t ext4 -o rw,noatime $P /persist || { printf "  Speicher (persist.img) nicht lesbar - starte ohne\n"; mount -t tmpfs -o size=75% tmp /persist; }
+else
+  mount -t tmpfs -o size=75% tmp /persist
+fi
+if [ -f $S/persist.reset ]; then printf "  setze Speicher zurueck ...\n"; rm -rf /persist/upper /persist/work; rm -f $S/persist.reset; fi
+mkdir -p /persist/upper /persist/work
+mount -t overlay overlay -o lowerdir=/lower,upperdir=/persist/upper,workdir=/persist/work /newroot || rescue "Overlay fehlgeschlagen"
+
+mkdir -p /newroot/mnt/stick /newroot/mnt/persist /newroot/mnt/system /newroot/run
+# Rueckweg fuers Ausschalten: systemd fuehrt /run/initramfs/shutdown aus und der Stick wird sauber ausgehaengt
+mount -t tmpfs -o mode=0755,nosuid,nodev run /newroot/run
+mkdir -p /newroot/run/initramfs/bin /newroot/run/initramfs/oldroot
+cp /bin/busybox /newroot/run/initramfs/bin/
+for a in sh mount umount losetup awk grep sort sync reboot poweroff mkdir cat; do ln -s busybox /newroot/run/initramfs/bin/$a; done
+cp /shutdown /newroot/run/initramfs/shutdown; chmod +x /newroot/run/initramfs/shutdown
+mount --move /stick /newroot/mnt/stick
+mount --move /persist /newroot/mnt/persist
+mount --move /lower /newroot/mnt/system
+umount /proc /sys 2>/dev/null
+mount --move /dev /newroot/dev 2>/dev/null
+exec switch_root /newroot /sbin/init
