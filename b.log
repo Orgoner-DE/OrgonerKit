@@ -1,6 +1,0 @@
-src/Onvif.cs(277,83): warning CS0219: The variable `t' is assigned but its value is never used
-src/Record.cs(13,103): warning CS0414: The private field `HomeCenter.Mp4Recorder.lastTs' is assigned but its value is never used
-src/Rtsp.cs(51,50): warning CS0414: The private field `HomeCenter.RtspClient.udp' is assigned but its value is never used
-src/Rtsp.cs(52,67): warning CS0649: Field `HomeCenter.RtspClient.Back' is never assigned to, and will always have its default value `false'
-src/Rtsp.cs(54,20): warning CS0649: Field `HomeCenter.RtspClient.Lost' is never assigned to, and will always have its default value `0'
-Compilation succeeded - 5 warning(s)
