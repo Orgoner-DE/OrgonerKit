@@ -1,6 +1,6 @@
 import subprocess,time,os,glob,json,sys,urllib.request
 os.makedirs('shots',exist_ok=True); L=os.environ['LOCALAPPDATA']; D=L+r'\Programs\2H4Y HomeCenter'; X=D+r'\HomeCenter.exe'
-os.environ['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS']='--remote-debugging-port=9222'
+subprocess.run(['reg','add',r'HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments','/v','HomeCenter.exe','/d','--remote-debugging-port=9222 --autoplay-policy=no-user-gesture-required','/f'])
 from PIL import ImageGrab
 from playwright.sync_api import sync_playwright
 def page(pw):
