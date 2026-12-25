@@ -11,6 +11,7 @@ Windows-Programm (10/11, 64 Bit) für Hama- und andere WLAN-IP-Kameras plus Hama
 - 16 Sample-Pads: Ton über den Kameralautsprecher (ONVIF-Rückkanal, G.711) oder den PC, mit Boost und vorausschauendem Limiter
 - Wächter (ab Werk aus): Bewegungsmeldung mit Foto und Aufnahme, lokal gerechnet, auch im Infobereich
 - Bild auf den Fernseher: DLNA, Google Cast, TV-Browser mit Zahlencode, Bildschirm spiegeln
+- Spezial-Menü: Echtzeitfilter auf der Grafikkarte (Nacht, Nebel, Schärfe, Entrauschen, Wärmebild-Look, Kanten, Bewegung) und Regler in der Kamera (Infrarot, Bild, WDR über ONVIF)
 - Immer beste Auflösung (abschaltbar)
 - Tuya-Protokoll 3.3 und 3.4 lokal, mit lokalem Schlüssel
 - Passwörter liegen verschlüsselt (Windows DPAPI) in `%APPDATA%\2H4Y HomeCenter`
