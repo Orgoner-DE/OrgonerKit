@@ -1,90 +1,128 @@
-name: Build Paulines Welt APK
+name: Build Paulines Welt (APK + Windows-Setup)
 on:
   push:
     branches: [paulines-welt-apk]
   workflow_dispatch:
   schedule:
-    - cron: '17 * * * *'   # stündlich: neue Web-Version? -> automatisch neue APK freigeben
+    - cron: '17 * * * *'   # stündlich: neue Web-Version? -> automatisch neue APK + EXE freigeben
 permissions:
   contents: write
 concurrency:
   group: paulines-welt-apk
   cancel-in-progress: false
 jobs:
-  apk:
+  check:
     runs-on: ubuntu-latest
+    outputs:
+      ver: ${{ steps.v.outputs.ver }}
+      skip: ${{ steps.v.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
-      - name: Web-Spiel holen (orgoner-de.github.io/paulines-welt)
-        uses: actions/checkout@v4
+        with:
+          repository: Orgoner-DE/Orgoner-DE.github.io
+          sparse-checkout: paulines-welt
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(jq -r .version paulines-welt/version.json)
+          echo "ver=$VER" >> $GITHUB_OUTPUT
+          if [ "${{ github.event_name }}" != "push" ] && gh release view "paulines-welt-v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "skip=1" >> $GITHUB_OUTPUT; echo "Version $VER schon freigegeben."
+          else echo "skip=0" >> $GITHUB_OUTPUT; fi
+
+  apk:
+    needs: check
+    if: needs.check.outputs.skip != '1'
+    runs-on: ubuntu-latest
+    env:
+      WEB_VERSION: ${{ needs.check.outputs.ver }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           repository: Orgoner-DE/Orgoner-DE.github.io
           path: web
           sparse-checkout: paulines-welt
-      - name: Version bestimmen / schon gebaut?
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -e
-          VER=$(jq -r .version web/paulines-welt/version.json)
-          echo "WEB_VERSION=$VER" >> $GITHUB_ENV
-          if [ "${{ github.event_name }}" != "push" ] && gh release view "paulines-welt-v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "SKIP=1" >> $GITHUB_ENV; echo "Version $VER schon gebaut – nichts zu tun."
-          fi
       - name: Spieldateien in die App
-        if: env.SKIP != '1'
         run: |
-          set -e
-          mkdir -p app/src/main/assets
-          cp -r web/paulines-welt/. app/src/main/assets/
-          rm -f app/src/main/assets/README.md
-          ls -la app/src/main/assets app/src/main/assets/ki
+          mkdir -p app/src/main/assets && cp -r web/paulines-welt/. app/src/main/assets/ && rm -f app/src/main/assets/README.md
       - uses: actions/setup-java@v5
-        if: env.SKIP != '1'
-        with:
-          distribution: temurin
-          java-version: 17
+        with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-        if: env.SKIP != '1'
+        with: { gradle-version: 8.7 }
+      - run: gradle assembleRelease --no-daemon
+      - run: |
+          mkdir -p out && cp app/build/outputs/apk/release/app-release.apk out/PaulinesWelt.apk
+          unzip -l out/PaulinesWelt.apk | grep -E "assets/(index.html|version.json)"
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: out/PaulinesWelt.apk }
+
+  exe:
+    needs: check
+    if: needs.check.outputs.skip != '1'
+    runs-on: windows-latest
+    env:
+      WEB_VERSION: ${{ needs.check.outputs.ver }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
-          gradle-version: 8.7
-      - name: APK bauen
-        if: env.SKIP != '1'
-        run: gradle assembleRelease --no-daemon
-      - name: APK benennen + prüfen
-        if: env.SKIP != '1'
+          repository: Orgoner-DE/Orgoner-DE.github.io
+          path: webrepo
+          sparse-checkout: paulines-welt
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Windows-Setup bauen
+        shell: bash
+        working-directory: desktop
         run: |
           set -e
-          mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/PaulinesWelt.apk
-          cp out/PaulinesWelt.apk "out/PaulinesWelt-$WEB_VERSION.apk"
-          ls -la out
-          unzip -l out/PaulinesWelt.apk | grep -E "assets/(index.html|version.json|ki/pose_landmark_lite.tflite)"
-          sha256sum out/*.apk | tee out/SHA256.txt
-      - name: Versions-Release
-        if: env.SKIP != '1'
-        uses: softprops/action-gh-release@v2
+          mkdir -p web && cp -r ../webrepo/paulines-welt/. web/ && rm -f web/README.md web/sw.js
+          npm version "$WEB_VERSION" --no-git-tag-version --allow-same-version
+          npm install --no-audit --no-fund
+          npx electron-builder --win nsis --x64 --publish never
+          ls -la dist
+          cp "dist/PaulinesWelt-Setup-$WEB_VERSION.exe" ../PaulinesWelt-Setup.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: exe, path: PaulinesWelt-Setup.exe }
+
+  release:
+    needs: [check, apk, exe]
+    runs-on: ubuntu-latest
+    env:
+      WEB_VERSION: ${{ needs.check.outputs.ver }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - run: |
+          cd out && cp PaulinesWelt.apk "PaulinesWelt-$WEB_VERSION.apk" && cp PaulinesWelt-Setup.exe "PaulinesWelt-Setup-$WEB_VERSION.exe"
+          sha256sum *.apk *.exe | tee SHA256.txt
+      - uses: softprops/action-gh-release@v2
         with:
           tag_name: paulines-welt-v${{ env.WEB_VERSION }}
-          name: Paulines Welt ${{ env.WEB_VERSION }} (Android)
+          name: Paulines Welt ${{ env.WEB_VERSION }} (Android + Windows)
           body: |
             Paulines Welt – Teil 1: Tanzen und Lachen. Tanzspiel ab 8 mit Hund Marli, KI-Kamera und 10 Leveln.
-            Installieren: **PaulinesWelt.apk** aufs Tablet laden und öffnen (einmalig „Unbekannte Apps installieren“ erlauben).
-            Updates lassen sich einfach drüberinstallieren – Spielstand und eigene Lieder bleiben erhalten.
+            **Android:** PaulinesWelt.apk aufs Tablet laden und öffnen. Updates installieren sich drüber, Spielstand bleibt.
+            **Windows:** PaulinesWelt-Setup.exe starten (bei der SmartScreen-Warnung „Weitere Informationen → Trotzdem ausführen“).
+            Smart-TV: Fernseher als zweiten Bildschirm anschließen – das Spiel wechselt automatisch.
             Web-Version: https://orgoner-de.github.io/paulines-welt/
           files: |
             out/PaulinesWelt.apk
             out/PaulinesWelt-${{ env.WEB_VERSION }}.apk
+            out/PaulinesWelt-Setup.exe
+            out/PaulinesWelt-Setup-${{ env.WEB_VERSION }}.exe
             out/SHA256.txt
-      - name: Fester Download-Link (immer neueste APK)
-        if: env.SKIP != '1'
-        uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v2
         with:
           tag_name: paulines-welt-latest
-          name: Paulines Welt – neueste Android-Version
+          name: Paulines Welt – neueste Version (Android + Windows)
           body: |
-            Immer die neueste APK von Paulines Welt (aktuell ${{ env.WEB_VERSION }}).
-            Fester Link: https://github.com/Orgoner-DE/OrgonerKit/releases/download/paulines-welt-latest/PaulinesWelt.apk
+            Immer die neueste Version von Paulines Welt (aktuell ${{ env.WEB_VERSION }}).
+            Android: https://github.com/Orgoner-DE/OrgonerKit/releases/download/paulines-welt-latest/PaulinesWelt.apk
+            Windows: https://github.com/Orgoner-DE/OrgonerKit/releases/download/paulines-welt-latest/PaulinesWelt-Setup.exe
           files: |
             out/PaulinesWelt.apk
+            out/PaulinesWelt-Setup.exe
             out/SHA256.txt

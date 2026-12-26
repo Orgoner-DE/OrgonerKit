@@ -2,6 +2,19 @@ package de.h4y.paulineswelt;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Presentation;
+import android.content.Context;
+import android.hardware.display.DisplayManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.Display;
+import android.view.Gravity;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -40,6 +53,14 @@ public class MainActivity extends Activity {
     private WebView web;
     private PermissionRequest pendingPerm;
     private ValueCallback<Uri[]> fileCb;
+    private FrameLayout root;
+    private DisplayManager dm;
+    private Presentation tv;
+    private final DisplayManager.DisplayListener dl = new DisplayManager.DisplayListener() {
+        @Override public void onDisplayAdded(int id) { checkTv(); }
+        @Override public void onDisplayRemoved(int id) { checkTv(); }
+        @Override public void onDisplayChanged(int id) { }
+    };
 
     @Override
     protected void onCreate(Bundle b) {
@@ -47,7 +68,9 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         web = new WebView(this);
         web.setBackgroundColor(Color.rgb(42, 31, 94));
-        setContentView(web);
+        root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        setContentView(root);
         hideBars();
 
         WebSettings s = web.getSettings();
@@ -130,6 +153,94 @@ public class MainActivity extends Activity {
 
         if (b != null) web.restoreState(b);
         else web.loadUrl(START);
+
+        // Smart-TV: zweiter Bildschirm (HDMI/USB-C, Miracast erweitert) -> Spiel automatisch auf den Fernseher
+        dm = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+        dm.registerDisplayListener(dl, new Handler(Looper.getMainLooper()));
+        web.postDelayed(this::checkTv, 1500);
+    }
+
+    private void checkTv() {
+        Display[] ds = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION);
+        if (ds.length > 0 && tv == null) showOnTv(ds[0]);
+        else if (ds.length == 0 && tv != null) backToTablet();
+    }
+
+    private void showOnTv(Display d) {
+        try {
+            root.removeView(web);
+            tv = new Presentation(this, d);
+            tv.setContentView(web);
+            tv.setOnDismissListener(x -> { if (tv != null) backToTablet(); });
+            tv.show();
+            setContentView(remotePanel());
+            web.evaluateJavascript("window.onTvMode&&onTvMode(true)", null);
+        } catch (Exception e) {
+            tv = null;
+            ViewGroup p = (ViewGroup) web.getParent();
+            if (p != null) p.removeView(web);
+            root.removeAllViews();
+            root.addView(web);
+            setContentView(root);
+        }
+    }
+
+    private void backToTablet() {
+        Presentation p = tv;
+        tv = null;
+        ViewGroup par = (ViewGroup) web.getParent();
+        if (par != null) par.removeView(web);
+        if (p != null) try { p.dismiss(); } catch (Exception ignored) { }
+        root.removeAllViews();
+        root.addView(web);
+        setContentView(root);
+        web.evaluateJavascript("window.onTvMode&&onTvMode(false)", null);
+    }
+
+    /** Tablet als Fernbedienung: 4 Bahn-Tasten, Pause, zurück aufs Tablet */
+    private View remotePanel() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setBackgroundColor(Color.rgb(42, 31, 94));
+        col.setPadding(24, 24, 24, 24);
+        TextView t = new TextView(this);
+        t.setText("Paulines Welt läuft auf dem Fernseher \uD83D\uDCFA\nKI-Kamera bleibt am Tablet – oder hier tippen:");
+        t.setTextColor(Color.WHITE); t.setTextSize(20); t.setGravity(Gravity.CENTER);
+        col.addView(t, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout lanes = new LinearLayout(this);
+        lanes.setOrientation(LinearLayout.HORIZONTAL);
+        int[] cols = {0xFFFF4FA3, 0xFFFFC93A, 0xFF38D4FF, 0xFF6FE36A};
+        String[] keys = {"d", "f", "j", "k"};
+        for (int i = 0; i < 4; i++) {
+            Button bt = new Button(this);
+            bt.setBackgroundColor(cols[i]);
+            final String k = keys[i];
+            bt.setOnTouchListener((v, ev) -> {
+                if (ev.getAction() == android.view.MotionEvent.ACTION_DOWN)
+                    web.evaluateJavascript("dispatchEvent(new KeyboardEvent('keydown',{key:'" + k + "'}))", null);
+                return false;
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+            lp.setMargins(10, 20, 10, 20);
+            lanes.addView(bt, lp);
+        }
+        col.addView(lanes, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout row = new LinearLayout(this);
+        Button pause = new Button(this); pause.setText("Pause / Weiter");
+        pause.setOnClickListener(v -> web.evaluateJavascript("(function(){var p=document.getElementById('pause');if(p&&!p.hidden){document.getElementById('resBtn').click()}else{var b=document.getElementById('pauseBtn');if(b&&!b.hidden)b.click()}})()", null));
+        Button back = new Button(this); back.setText("Zurück aufs Tablet");
+        back.setOnClickListener(v -> backToTablet());
+        row.addView(pause, new LinearLayout.LayoutParams(0, -2, 1f));
+        row.addView(back, new LinearLayout.LayoutParams(0, -2, 1f));
+        col.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        return col;
+    }
+
+    @Override
+    protected void onDestroy() {
+        try { dm.unregisterDisplayListener(dl); } catch (Exception ignored) { }
+        if (tv != null) try { tv.dismiss(); } catch (Exception ignored) { }
+        super.onDestroy();
     }
 
     @Override
@@ -162,6 +273,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (tv != null) { backToTablet(); return; }
         // Zurück-Taste: im Spiel pausieren statt die App sofort zu schließen
         web.evaluateJavascript("(function(){var b=document.getElementById('pauseBtn');if(b&&!b.hidden){b.click();return 1}"
                 + "var o=['settings','songs','story','map'].find(function(i){var e=document.getElementById(i);return e&&!e.hidden});"
@@ -205,6 +317,12 @@ public class MainActivity extends Activity {
     /** Schnittstelle für das Spiel (window.AndroidApp) */
     public class Bridge {
         @JavascriptInterface public String version() { return appVersion(); }
+        @JavascriptInterface public void cast() {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Settings.ACTION_CAST_SETTINGS)); }
+                catch (Exception e) { try { startActivity(new Intent(Settings.ACTION_DISPLAY_SETTINGS)); } catch (Exception ignored) { } }
+            });
+        }
         @JavascriptInterface public void openUrl(String url) {
             if (url != null && url.startsWith("https://")) runOnUiThread(() -> openExternal(url));
         }

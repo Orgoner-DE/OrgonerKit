@@ -1,0 +1,30 @@
+{
+  "name": "paulines-welt",
+  "productName": "Paulines Welt",
+  "version": "0.0.0",
+  "description": "Paulines Welt – Teil 1: Tanzen und Lachen. Tanzspiel ab 8 mit Hund Marli und KI-Kamera.",
+  "author": "2HARD4YOU // Mittelthüringen 777",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": { "dist": "electron-builder --win nsis --x64 --publish never" },
+  "devDependencies": { "electron": "33.2.1", "electron-builder": "25.1.8" },
+  "build": {
+    "appId": "de.h4y.paulineswelt",
+    "productName": "Paulines Welt",
+    "copyright": "2HARD4YOU // Mittelthüringen 777",
+    "files": ["main.js", "preload.js", "icon.png", "web/**/*"],
+    "asar": true,
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "icon.png" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Paulines Welt",
+      "uninstallDisplayName": "Paulines Welt",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "PaulinesWelt-Setup-${version}.${ext}"
+    }
+  }
+}
