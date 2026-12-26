@@ -33,14 +33,17 @@ jobs:
           sudo apt-get install -y -qq android-sdk-platform-23 aapt apksigner zipalign dalvik-exchange nsis
 
       - name: Prepare signing keystore
+        id: ks
         env:
           KSB64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
         run: |
           mkdir -p keys
           if [ -n "$KSB64" ]; then
             echo "$KSB64" | base64 -d > keys/signal-noise.keystore
+            echo "has_ks=true" >> "$GITHUB_OUTPUT"
             echo "Using provided release keystore."
           else
+            echo "has_ks=false" >> "$GITHUB_OUTPUT"
             keytool -genkeypair -v -keystore keys/signal-noise.keystore -alias signalnoise \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -storepass h4y-signalnoise -keypass h4y-signalnoise \
@@ -66,7 +69,7 @@ jobs:
           makensis -V2 installer.nsi
 
       - name: Publish release
-        if: ${{ secrets.SIGNING_KEYSTORE_B64 != '' }}
+        if: ${{ steps.ks.outputs.has_ks == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
