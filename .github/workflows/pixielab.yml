@@ -16,7 +16,7 @@ jobs:
       - name: Version = 1.0.<run>
         shell: bash
         run: |
-          V="1.0.${{ github.run_number }}"
+          V="2.0.${{ github.run_number }}"
           npm version "$V" --no-git-tag-version --allow-same-version
           # In-App-Version im Spiel setzen (für die Update-Prüfung)
           sed -i "s/const VERSION = \"[0-9.]*\";/const VERSION = \"$V\";/" index.html
