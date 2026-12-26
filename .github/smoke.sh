@@ -29,6 +29,7 @@ tap "BLUETOOTH JETZT NEU STARTEN"; sleep 12; shot 05_bt_neustart
 adb shell settings get global bluetooth_on >> $OUT/steps.txt
 adb shell input swipe 500 1600 500 500 400; sleep 2; shot 06_status_unten
 adb shell input swipe 500 1600 500 500 400; sleep 2; shot 07_system_karte
+adb shell am start -n $P/.MainActivity --ei tab 0; sleep 3; shot 00_uebersicht
 adb shell am start -n $P/.MainActivity --ei tab 1; sleep 3; shot 08_protokoll
 adb shell am start -n $P/.MainActivity --ei tab 2; sleep 3; shot 09_fix
 adb shell am start -n $P/.MainActivity --ei tab 3; sleep 3; shot 10_info

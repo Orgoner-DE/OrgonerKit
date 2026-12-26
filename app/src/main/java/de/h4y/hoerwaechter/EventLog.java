@@ -135,6 +135,9 @@ public final class EventLog {
         return s;
     }
 
+    /** Ändert sich bei jedem neuen Eintrag – für flüssiges Neuzeichnen nur bei Bedarf. */
+    public static String version(Context c) { File f = file(c); return f.length() + ":" + f.lastModified(); }
+
     public static String fmtTime(long t) {
         return new SimpleDateFormat("dd.MM. HH:mm:ss", Locale.GERMANY).format(new Date(t));
     }
