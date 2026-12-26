@@ -398,8 +398,8 @@ public class NetMonActivity extends Activity {
     }
 
     private void runPortScan(String host, int[] ports, boolean banner, TextView out, ScrollView sv) {
-        if (host == null || host.isEmpty()) { toast("Ziel fehlt."); return; }
-        if (scanBusy) { toast("Scan läuft bereits."); return; }
+        if (host == null || host.isEmpty()) { Toast.makeText(this, "Ziel fehlt.", Toast.LENGTH_SHORT).show(); return; }
+        if (scanBusy) { Toast.makeText(this, "Scan läuft bereits.", Toast.LENGTH_SHORT).show(); return; }
         scanBusy = true;
         final int timeout = prefs.getInt("timeout", 600);
         out.setText("Scanne " + host + " — " + ports.length + " Ports …\n");
