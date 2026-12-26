@@ -19,7 +19,7 @@ jobs:
           gradle-version: 8.7
       - name: In-App-Version ins Spiel schreiben
         run: |
-          V="1.0.${{ github.run_number }}"
+          V="2.0.${{ github.run_number }}"
           sed -i "s/const VERSION = \"[0-9.]*\";/const VERSION = \"$V\";/" app/src/main/assets/index.html
           echo "APPV=$V" >> $GITHUB_ENV
       - name: Build

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PIXIE LAB // 777 — Lern-Simulation</title>
+<title>PIXIE LAB // 777 — Attack &amp; Defense</title>
 <style>
   :root{ --g:#00ff78; --g2:#00c864; --dim:#006e3c; --red:#ff2d5a; --amber:#ffb400; --cyan:#00d2ff; --bg:#030805; }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -12,242 +12,312 @@
   body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:999;
     background:repeating-linear-gradient(0deg,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.25) 3px);opacity:.35}
   .wrap{max-width:860px;margin:0 auto;padding:14px 14px 40px;position:relative;z-index:1}
-  h1{font-size:26px;margin:.2em 0 0;letter-spacing:2px;text-shadow:0 0 12px var(--g)}
+  h1{font-size:25px;margin:.2em 0 0;letter-spacing:2px;text-shadow:0 0 12px var(--g)}
   .sub{color:var(--dim);font-size:12px;letter-spacing:1px;margin-bottom:4px}
   .sim-banner{border:1px solid var(--amber);color:var(--amber);padding:6px 10px;border-radius:6px;
     font-size:12px;margin:10px 0;text-align:center;letter-spacing:1px}
   .card{border:1px solid var(--dim);border-radius:8px;background:#000;padding:14px;margin:12px 0}
-  .card h2{font-size:16px;margin:0 0 8px;color:var(--g);letter-spacing:1px}
+  .card.atk{border-color:var(--red)} .card.def{border-color:var(--g)}
+  .card h2{font-size:16px;margin:0 0 8px;letter-spacing:1px}
+  .atk h2{color:var(--red)} .def h2{color:var(--g)}
   p{line-height:1.5;font-size:14px}
   button{font-family:inherit;font-weight:bold;letter-spacing:1px;text-transform:uppercase;
     background:#000;color:var(--g);border:1px solid var(--g);border-radius:6px;padding:12px 16px;
-    font-size:13px;cursor:pointer;transition:.15s;margin:4px 4px 4px 0}
+    font-size:13px;cursor:pointer;transition:.15s;margin:4px 4px 4px 0;text-align:left}
   button:hover{background:var(--g);color:#000;box-shadow:0 0 14px var(--g)}
+  button.red{color:var(--red);border-color:var(--red)} button.red:hover{background:var(--red);color:#000;box-shadow:0 0 14px var(--red)}
   button.sec{color:var(--cyan);border-color:var(--cyan)} button.sec:hover{background:var(--cyan);color:#000;box-shadow:0 0 14px var(--cyan)}
   button.warn{color:var(--amber);border-color:var(--amber)} button.warn:hover{background:var(--amber);color:#000}
-  button:disabled{opacity:.35;cursor:not-allowed;box-shadow:none;background:#000;color:var(--dim);border-color:var(--dim)}
+  button:disabled{opacity:.4;cursor:not-allowed;box-shadow:none;background:#000;color:var(--dim);border-color:var(--dim)}
+  .mode-btn{display:block;width:100%;font-size:18px;padding:22px 16px;margin:10px 0;text-align:center}
+  .mode-btn small{display:block;font-size:11px;font-weight:normal;text-transform:none;letter-spacing:0;margin-top:6px;opacity:.85}
   .router{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--dim);
     border-radius:6px;padding:10px 12px;margin:6px 0;cursor:pointer;transition:.12s}
   .router:hover{border-color:var(--g);box-shadow:0 0 10px rgba(0,255,120,.25)}
+  .router.done{opacity:.45}
   .router .meta{font-size:11px;color:var(--dim)}
   .badge{font-size:10px;padding:2px 7px;border-radius:10px;border:1px solid;letter-spacing:1px;white-space:nowrap}
-  .b-red{color:var(--red);border-color:var(--red)} .b-amber{color:var(--amber);border-color:var(--amber)}
-  .b-green{color:var(--g);border-color:var(--g)}
-  .term{background:#000;border:1px solid var(--dim);border-radius:6px;padding:10px;height:190px;overflow:hidden;
+  .b-red{color:var(--red);border-color:var(--red)} .b-amber{color:var(--amber);border-color:var(--amber)} .b-green{color:var(--g);border-color:var(--g)}
+  .term{background:#000;border:1px solid var(--dim);border-radius:6px;padding:10px;min-height:150px;max-height:230px;overflow:hidden;
     font-size:12px;line-height:1.35;white-space:pre-wrap;word-break:break-all;color:var(--g2)}
   .bar{height:14px;border:1px solid var(--dim);border-radius:7px;overflow:hidden;margin:10px 0;background:#000}
   .bar > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--g2),var(--g));transition:width .2s}
-  .toggle{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--dim);
-    border-radius:6px;padding:10px 12px;margin:6px 0}
+  .bar.atk > i{background:linear-gradient(90deg,#7a0020,var(--red))}
+  .toggle{display:flex;align-items:center;justify-content:space-between;border:1px solid var(--dim);border-radius:6px;padding:10px 12px;margin:6px 0}
   .toggle small{display:block;color:var(--dim);font-size:11px;margin-top:3px}
-  .sw{min-width:92px;text-align:center}
-  .ok{color:var(--g)} .bad{color:var(--red)} .mut{color:var(--dim)}
+  .sw{min-width:96px;text-align:center}
+  .ok{color:var(--g)} .bad{color:var(--red)} .mut{color:var(--dim)} .big{font-size:20px;letter-spacing:1px}
   .hud{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--dim);margin-top:6px}
   .hud b{color:var(--g)}
-  .big{font-size:20px;letter-spacing:1px}
+  .opts button{display:block;width:100%}
   a{color:var(--cyan)}
   .foot{color:var(--dim);font-size:11px;margin-top:22px;line-height:1.5;border-top:1px solid #0a2a18;padding-top:10px}
   .flash{animation:fl 1s steps(2) infinite} @keyframes fl{50%{opacity:.25}}
+  .timer{font-size:13px;color:var(--amber)}
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>PIXIE LAB // 777</h1>
-  <div class="sub">2HARD4YOU · MITTELTHÜRINGEN · WPS-LERN-SIMULATION <span id="ver"></span></div>
-  <div class="sim-banner flash">⚠ SIMULATION — erfundene Router, keine echten Netze, kein echter Angriff. Reines Lern-Lab.</div>
+  <div class="sub">2HARD4YOU · MITTELTHÜRINGEN · ATTACK &amp; DEFENSE <span id="ver"></span></div>
+  <div class="sim-banner flash">⚠ SIMULATION — erfundene Router, keine echten Netze, kein echter Angriff, kein Exploit. Lern-Lab.</div>
 
   <div class="hud">
-    <span>Level: <b id="lvl">1 / 3</b></span>
+    <span>Modus: <b id="mode">—</b></span>
     <span>Punkte: <b id="score">0</b></span>
-    <span>Status: <b id="stat">bereit</b></span>
+    <span>Status: <b id="stat">Menü</b></span>
   </div>
 
   <div id="screen"></div>
 
   <div class="foot">
-    <b>Worum es geht:</b> WPS ist die 8-stellige PIN-Anmeldung vieler Router. Bei schwachen Zufallszahlen lässt sich
-    diese PIN rechnerisch herleiten („Pixie-Dust") — und damit kommt jemand ins WLAN, selbst wenn das Passwort stark ist.
-    Dieses Lab <b>zeigt</b> das an Fantasie-Routern und lässt dich dann das Netz absichern. Es führt <b>keinen</b> echten
-    Angriff aus und enthält keinen lauffähigen Exploit. Schutz in echt: WPS im Router abschalten, auf WPA3 stellen,
-    Standard-/Admin-Passwort ändern, Firmware aktuell halten.
+    <b>Worum es geht:</b> Im <b>Angriff</b> lernst du (an Fantasie-Routern), welche Schwäche welchen Angriff erlaubt —
+    WPS→Pixie-Dust, WEP→mitlesen, offen→mitlesen, doppelte SSID→Evil-Twin. In der <b>Verteidigung</b> machst du ein Netz
+    dicht, bevor der Angreifer durchkommt. Alles ist nachgestellt: keine echten Netze, keine echte Berechnung, kein lauffähiger Exploit.
+    <br>Schutz in echt: WPS aus · WPA3 · eigenes Admin-Passwort · Firmware aktuell · Gastnetz trennen.
     <br><br><button class="warn" id="updBtn" onclick="checkUpdate()">Update prüfen</button>
     <span id="updMsg" class="mut"></span>
   </div>
 </div>
 
 <script>
-const VERSION = "1.0.0";
-// Update-Quelle (aktiv, sobald das Spiel auf GitHub liegt): Releases mit Tag "pixielab-N"
+const VERSION = "2.0.0";
 const UPDATE_REPO = "Orgoner-DE/OrgonerKit";
 const UPDATE_TAG_PREFIX = "pixielab-";
 
 document.getElementById('ver').textContent = "v"+VERSION;
 const $ = s => document.querySelector(s);
 const screen = $('#screen');
-let state = { level:1, score:0, secured:null };
+let S = { mode:"—", score:0 };
 
-const FAKE = [
-  {ssid:"FRITZ!Box 7490", vend:"AVM", sec:"WPA2", wps:true,  bssid:"C0:25:06:AB:12:7F", dist:"~8 m",  weak:true},
-  {ssid:"TP-LINK_2F3A",   vend:"TP-Link", sec:"WPA2", wps:true, bssid:"50:C7:BF:2F:3A:10", dist:"~15 m", weak:true},
-  {ssid:"Gastnetz-Cafe",  vend:"OUI 9C:80:DF", sec:"OFFEN", wps:false, bssid:"9C:80:DF:01:44:AA", dist:"~22 m", weak:true},
-  {ssid:"home_secure",    vend:"AVM", sec:"WPA3", wps:false, bssid:"7C:FF:4D:66:90:C1", dist:"~11 m", weak:false},
-];
-
-function setHud(){ $('#lvl').textContent = state.level+" / 3"; $('#score').textContent = state.score; }
-function stat(t,c){ const e=$('#stat'); e.textContent=t; e.style.color = c||'var(--g)'; }
-
-function hex(n){ let s=""; const h="0123456789ABCDEF"; for(let i=0;i<n;i++){ s+=h[Math.floor(Math.random()*16)]; if(i%2===1&&i<n-1) s+=":"; } return s; }
+function hud(){ $('#mode').textContent=S.mode; $('#score').textContent=S.score; }
+function stat(t,c){ const e=$('#stat'); e.textContent=t; e.style.color=c||'var(--g)'; }
+function add(score){ S.score+=score; hud(); }
+function hex(n){ let s="";const h="0123456789ABCDEF";for(let i=0;i<n;i++){s+=h[Math.floor(Math.random()*16)];if(i%2===1&&i<n-1)s+=":";}return s; }
 function pin(){ return String(Math.floor(1000+Math.random()*9000))+"-"+String(Math.floor(1000+Math.random()*9000)); }
 
-/* ---------- Level 1: die Lücke sehen ---------- */
-function lvl1(){
-  state.level=1; setHud(); stat("wähle ein Netz","var(--amber)");
-  let html = `<div class="card"><h2>Level 1 — Die Lücke sehen</h2>
-    <p>Hier siehst du vier <b>erfundene</b> Router. Tippe einen mit <span class="b-red badge">WPS AN</span> an.
-    Das Lab zeigt dann als Zeitraffer, <b>warum</b> WPS mit schwachen Zufallszahlen angreifbar ist — mit Platzhalter-Daten.</p>`;
-  FAKE.forEach((r,i)=>{
-    const wpsBadge = r.wps ? `<span class="badge b-red">WPS AN</span>` : `<span class="badge b-green">WPS AUS</span>`;
-    const secBadge = r.sec==="OFFEN" ? `<span class="badge b-red">OFFEN</span>` :
-                     r.sec==="WPA3" ? `<span class="badge b-green">WPA3</span>` : `<span class="badge b-amber">${r.sec}</span>`;
-    html += `<div class="router" onclick="pick(${i})">
-      <div><div class="big">${r.ssid}</div><div class="meta">${r.vend} · ${r.bssid} · ${r.dist}</div></div>
-      <div style="text-align:right">${secBadge}<br>${wpsBadge}</div></div>`;
+/* ============ HAUPTMENÜ ============ */
+function menu(){
+  S.mode="—"; stat("Menü","var(--dim)"); hud();
+  screen.innerHTML = `<div class="card">
+    <h2>Wähle deine Seite</h2>
+    <button class="red mode-btn" onclick="attackList()">⚔ ANGRIFF
+      <small>Red Team — finde heraus, welche Schwäche welchen Angriff erlaubt (Simulation)</small></button>
+    <button class="mode-btn" onclick="defense()">🛡 VERTEIDIGUNG
+      <small>Blue Team — mach dein Netz dicht, bevor der Angreifer durchkommt</small></button>
+  </div>`;
+}
+
+/* ============ ANGRIFF ============ */
+const TARGETS = [
+  { ssid:"FRITZ!Box 7490", vend:"AVM", sec:"WPA2", wps:true, meta:"C0:25:06:AB:12:7F · ~8 m",
+    vector:"wps",
+    why:"WPS ist an. Die 8-stellige PIN lässt sich bei schwachen Zufallszahlen herleiten (Pixie-Dust) — und damit fällt das WLAN-Passwort, egal wie stark es ist." },
+  { ssid:"StadtCafe-Gratis", vend:"—", sec:"OFFEN", wps:false, meta:"offenes Netz · ~20 m",
+    vector:"open",
+    why:"Offen = keine Verschlüsselung. Wer im Funk mithört, liest den Verkehr direkt mit. Kein Knacken nötig." },
+  { ssid:"Homenet", vend:"—", sec:"WEP", wps:false, meta:"veraltet · ~13 m",
+    vector:"wep",
+    why:"WEP ist seit Jahren gebrochen. Genug mitgeschnittene Pakete, und der Schlüssel fällt in Minuten." },
+  { ssid:"FRITZ!Box 7490", vend:"AVM", sec:"OFFEN + WPA2 (doppelt!)", wps:false, meta:"zwei APs, gleicher Name",
+    vector:"evil",
+    why:"Dieselbe SSID gibt es offen UND verschlüsselt. Verbindet sich das Opfer mit der offenen Kopie (Evil-Twin), läuft sein Verkehr über den Angreifer." },
+  { ssid:"home_secure", vend:"AVM", sec:"WPA3", wps:false, meta:"WPA3 · kein WPS · ~11 m",
+    vector:"none",
+    why:"WPA3, kein WPS, eigener Name. Kein sichtbarer Angriffsweg — genau so soll ein Netz stehen." },
+];
+const VECTORS = [
+  { id:"wps",  label:"WPS-PIN herleiten (Pixie-Dust)" },
+  { id:"wep",  label:"WEP-Schlüssel knacken" },
+  { id:"open", label:"Offenen Verkehr mitlesen" },
+  { id:"evil", label:"Evil-Twin stellen" },
+  { id:"none", label:"Kein Angriff möglich / sicher" },
+];
+let atkDone = [];
+
+function attackList(){
+  S.mode="⚔ Angriff"; stat("wähle ein Ziel","var(--red)"); hud();
+  let html = `<div class="card atk"><h2>⚔ Angriff — Ziele</h2>
+    <p>Fünf <b>erfundene</b> Netze. Tippe eins an und wähle den <b>richtigen Angriffsweg</b> für seine Schwäche.</p>`;
+  TARGETS.forEach((t,i)=>{
+    const done = atkDone.includes(i);
+    const sb = t.sec.startsWith("OFFEN")&&t.vector!=="evil" ? `<span class="badge b-red">OFFEN</span>`
+             : t.sec==="WEP" ? `<span class="badge b-red">WEP</span>`
+             : t.sec==="WPA3" ? `<span class="badge b-green">WPA3</span>`
+             : t.vector==="evil" ? `<span class="badge b-red">DOPPELT</span>`
+             : `<span class="badge b-amber">WPA2</span>`;
+    const wb = t.wps?`<span class="badge b-red">WPS AN</span>`:``;
+    html += `<div class="router ${done?'done':''}" onclick="${done?'':`attackPick(${i})`}">
+      <div><div class="big">${t.ssid}</div><div class="meta">${t.vend!=="—"?t.vend+" · ":""}${t.meta}</div></div>
+      <div style="text-align:right">${sb} ${wb} ${done?'<span class="badge b-green">✓</span>':''}</div></div>`;
   });
-  html += `</div>`;
+  html += `<div style="margin-top:10px"><button onclick="menu()">‹ Menü</button></div></div>`;
   screen.innerHTML = html;
 }
 
-function pick(i){
-  const r = FAKE[i];
-  if(!r.wps){
-    screen.innerHTML = `<div class="card"><h2>${r.ssid}</h2>
-      <p class="ok">Dieses Netz hat <b>kein WPS</b>${r.sec==="WPA3"?" und nutzt WPA3":""}.
-      Pixie-Dust läuft hier ins Leere — genau so soll ein Router stehen.</p>
-      ${r.sec==="OFFEN"?`<p class="bad">Offen ist trotzdem schlecht: der Verkehr ist mitlesbar.</p>`:""}
-      <button onclick="lvl1()">Zurück</button></div>`;
+function attackPick(i){
+  const t = TARGETS[i];
+  stat("wähle den Angriffsweg","var(--red)");
+  let opts = VECTORS.map(v=>`<button class="red" onclick="attackTry(${i},'${v.id}')">${v.label}</button>`).join("");
+  screen.innerHTML = `<div class="card atk"><h2>⚔ ${t.ssid}</h2>
+    <p class="meta">${t.sec} · ${t.wps?'WPS an':'WPS aus'} · ${t.meta}</p>
+    <p>Welcher Weg passt zu diesem Netz?</p>
+    <div class="opts">${opts}</div>
+    <div style="margin-top:8px"><button onclick="attackList()">‹ zurück</button></div></div>`;
+}
+
+function attackTry(i, vec){
+  const t = TARGETS[i];
+  const right = vec===t.vector;
+  if(!right){
+    screen.innerHTML = `<div class="card atk"><h2>✗ Passt nicht</h2>
+      <p class="bad">Dieser Weg greift bei „${t.ssid}" nicht.</p>
+      <p class="mut">Schau auf die Schwäche: ${t.sec}${t.wps?' · WPS an':''}.</p>
+      <button class="red" onclick="attackPick(${i})">nochmal wählen</button>
+      <button onclick="attackList()">‹ Ziele</button></div>`;
     return;
   }
-  stat("Simulation läuft…","var(--cyan)");
-  screen.innerHTML = `<div class="card"><h2>Pixie-Dust — SIMULATION gegen ${r.ssid}</h2>
-    <div class="bar"><i id="pb"></i></div>
-    <div class="term" id="term"></div>
-    <p class="mut" id="hint">Fantasie-Daten. Es wird nichts Echtes berechnet oder gesendet.</p>
-    </div>`;
-  const term=$('#term'), pb=$('#pb');
-  const lines = [
-    "[sim] Ziel: "+r.ssid+" ("+r.bssid+")",
-    "[sim] WPS aktiv  ->  PIN = 8 Ziffern, in 2 Hälften prüfbar",
-    "[sim] lese (erfundene) Registrar-Nonce ...",
-    "E-S1 = "+hex(16),
-    "E-S2 = "+hex(16),
-    "PKE  = "+hex(20),
-    "[sim] Router nutzt SCHWACHE Zufallszahlen (ES1/ES2 vorhersagbar)",
-    "[sim] -> Hälfte 1 herleitbar ... "+String(Math.floor(1000+Math.random()*9000)),
-    "[sim] -> Hälfte 2 herleitbar ... "+String(Math.floor(1000+Math.random()*9000)),
-    "[sim] WPS-PIN (erfunden): "+pin(),
-    "[sim] => in echt fiele hier das WLAN-Passwort.",
-    "",
-    "LEHRE: Nicht das Passwort war schwach — das WPS.",
-  ];
-  let k=0;
-  const iv = setInterval(()=>{
-    term.textContent += (k?"\n":"")+lines[k];
-    term.scrollTop = term.scrollHeight;
-    pb.style.width = Math.round((k+1)/lines.length*100)+"%";
-    k++;
-    if(k>=lines.length){
-      clearInterval(iv);
-      state.score += 50; setHud(); stat("Lücke verstanden","var(--g)");
-      const b=document.createElement('div');
-      b.innerHTML = `<p class="ok">+50 Punkte. Jetzt die wichtigere Hälfte: das Netz <b>dichtmachen</b>.</p>
-        <button class="sec" onclick="lvl2()">Weiter zu Level 2 — absichern</button>
-        <button onclick="lvl1()">nochmal ansehen</button>`;
-      $('.card').appendChild(b);
+  if(t.vector==="none"){
+    if(!atkDone.includes(i)){ atkDone.push(i); add(40); }
+    finishAttack(i, `<h2>✓ Richtig erkannt</h2><p class="ok">${t.why}</p><p>+40 Punkte fürs Erkennen, dass hier nichts geht.</p>`);
+    return;
+  }
+  // simulierte „Durchführung" (Fantasie-Daten, keine echte Berechnung)
+  stat("Simulation läuft…","var(--amber)");
+  const steps = attackScript(t.vector, t);
+  screen.innerHTML = `<div class="card atk"><h2>⚔ ${labelOf(t.vector)} — SIMULATION</h2>
+    <div class="bar atk"><i id="pb"></i></div><div class="term" id="term"></div>
+    <p class="mut" id="hint">Fantasie-Daten. Es wird nichts Echtes berechnet oder gesendet.</p></div>`;
+  const term=$('#term'), pb=$('#pb'); let k=0;
+  const iv=setInterval(()=>{
+    term.textContent += (k?"\n":"")+steps[k]; term.scrollTop=term.scrollHeight;
+    pb.style.width=Math.round((k+1)/steps.length*100)+"%"; k++;
+    if(k>=steps.length){ clearInterval(iv);
+      if(!atkDone.includes(i)){ atkDone.push(i); add(50); }
+      stat("Schwäche verstanden","var(--g)");
+      finishAttack(i, `<h3 class="ok">+50 Punkte</h3><p>${t.why}</p>`);
     }
-  }, 420);
+  },420);
 }
 
-/* ---------- Level 2: die Lücke schließen ---------- */
-function lvl2(){
-  state.level=2; setHud(); stat("härte den Router","var(--amber)");
-  state.secured = { wps:true, sec:"WPA2", pw:"werk", fw:"alt" };
-  render2();
+function finishAttack(i, msg){
+  const all = atkDone.length===TARGETS.length;
+  const extra = all ? `<p class="ok big">Alle Ziele analysiert! 🏁</p>
+      <p class="mut">Merke: Jede dieser Lücken schließt man einfach — genau das übst du im Verteidigungs-Modus.</p>
+      <button onclick="defense()">🛡 Jetzt verteidigen</button>` :
+      `<button class="red" onclick="attackList()">weiter zu den Zielen</button>`;
+  const host = $('.card') || screen;
+  const d=document.createElement('div'); d.innerHTML = msg + extra + ` <button onclick="menu()">‹ Menü</button>`;
+  if($('.card')) $('.card').appendChild(d); else screen.innerHTML = `<div class="card atk">${d.innerHTML}</div>`;
 }
-function render2(){
-  const s = state.secured;
-  const row = (label,desc,good,action,txt)=>`
-    <div class="toggle"><div><b>${label}</b><small>${desc}</small></div>
+
+function labelOf(v){ const x=VECTORS.find(y=>y.id===v); return x?x.label:v; }
+function attackScript(v,t){
+  if(v==="wps") return [
+    "[sim] Ziel: "+t.ssid, "[sim] WPS aktiv -> PIN = 8 Ziffern, 2 Hälften",
+    "E-S1 = "+hex(16), "E-S2 = "+hex(16),
+    "[sim] schwache Zufallszahlen -> Hälften herleitbar",
+    "[sim] WPS-PIN (erfunden): "+pin(), "[sim] => WLAN-Passwort fällt." ];
+  if(v==="wep") return [
+    "[sim] Ziel: "+t.ssid+" (WEP)", "[sim] sammle (erfundene) IV-Pakete ...",
+    "IVs: 1200 ... 8000 ... 24000", "[sim] statistischer Angriff auf RC4-Schlüssel",
+    "[sim] WEP-Key (erfunden): "+hex(5), "[sim] => Netz offen." ];
+  if(v==="open") return [
+    "[sim] Ziel: "+t.ssid+" (offen)", "[sim] kein Schlüssel -> direkt mitlesbar",
+    "GET http://… (erfunden)", "Cookie: session=… (erfunden)", "[sim] => Klartext sichtbar." ];
+  if(v==="evil") return [
+    "[sim] echte SSID: "+t.ssid, "[sim] stelle gleichnamigen OFFENEN AP (erfunden)",
+    "[sim] Opfer verbindet sich mit der Kopie ...", "[sim] Verkehr läuft über den Angreifer",
+    "[sim] => Mitlesen ohne Passwort." ];
+  return ["[sim] kein Weg."];
+}
+
+/* ============ VERTEIDIGUNG ============ */
+let D, dTimer, dLeft;
+function defense(){
+  S.mode="🛡 Verteidigung"; hud();
+  D = { wps:true, sec:"WPA2", pw:"werk", fw:"alt", guest:"offen", ssid:"standard" };
+  dLeft = 60; clearInterval(dTimer);
+  stat("Netz härten!","var(--amber)");
+  renderDef();
+  dTimer = setInterval(()=>{ dLeft--; const e=$('#tmr'); if(e) e.textContent="Angreifer probiert: "+dLeft+"s";
+    if(dLeft<=0){ clearInterval(dTimer); defLose(); } },1000);
+}
+function secureCount(){ let n=0; if(!D.wps)n++; if(D.sec==="WPA3")n++; if(D.pw!=="werk")n++; if(D.fw!=="alt")n++; if(D.guest!=="offen")n++; if(D.ssid!=="standard")n++; return n; }
+function renderDef(){
+  const row=(label,desc,good,action,txt,blocks)=>`
+    <div class="toggle"><div><b>${label}</b><small>${desc}</small><small class="${good?'ok':'bad'}">${good?'✓ blockt: '+blocks:'offen für: '+blocks}</small></div>
     <button class="sw ${good?'':'warn'}" onclick="${action}">${txt}</button></div>`;
-  screen.innerHTML = `<div class="card"><h2>Level 2 — Die Lücke schließen</h2>
-    <p>Stell den erfundenen Router so ein, dass Pixie-Dust nicht mehr greift. Vier Hebel:</p>
-    ${row('WPS', s.wps?'aktiv — angreifbar':'deaktiviert', !s.wps, 'tog(\'wps\')', s.wps?'WPS: AN':'WPS: AUS')}
-    ${row('Verschlüsselung', 'aktuell: '+s.sec, s.sec==="WPA3", 'tog(\'sec\')', s.sec)}
-    ${row('Admin-Passwort', s.pw==="werk"?'noch Werkseinstellung':'eigenes gesetzt', s.pw!=="werk", 'tog(\'pw\')', s.pw==="werk"?'WERK':'EIGEN')}
-    ${row('Firmware', s.fw==="alt"?'veraltet':'aktuell', s.fw!=="alt", 'tog(\'fw\')', s.fw==="alt"?'ALT':'AKTUELL')}
-    <div style="margin-top:10px"><button class="sec" onclick="retry()">Angriff erneut testen</button></div>
-    <p class="mut">Grün = sicher. Ziel: WPS AUS, WPA3, eigenes Passwort, aktuelle Firmware.</p>
-    </div>`;
+  screen.innerHTML = `<div class="card def"><h2>🛡 Verteidigung — DEINNETZ</h2>
+    <p class="timer" id="tmr">Angreifer probiert: ${dLeft}s</p>
+    <p>Schließe die Lücken, bevor die Zeit abläuft. Jede Einstellung blockt einen Angriff:</p>
+    ${row('WPS', D.wps?'aktiv':'aus', !D.wps, "dtog('wps')", D.wps?'WPS: AN':'WPS: AUS', 'Pixie-Dust')}
+    ${row('Verschlüsselung','aktuell: '+D.sec, D.sec==="WPA3", "dtog('sec')", D.sec, 'WEP/WPA-Downgrade')}
+    ${row('Admin-Passwort', D.pw==="werk"?'Werkseinstellung':'eigenes', D.pw!=="werk", "dtog('pw')", D.pw==="werk"?'WERK':'EIGEN', 'Standard-Login')}
+    ${row('Firmware', D.fw==="alt"?'veraltet':'aktuell', D.fw!=="alt", "dtog('fw')", D.fw==="alt"?'ALT':'AKTUELL', 'bekannte Lücken')}
+    ${row('Gastnetz', D.guest==="offen"?'offen':'getrennt/zu', D.guest!=="offen", "dtog('guest')", D.guest==="offen"?'OFFEN':'ZU', 'Mitlesen')}
+    ${row('WLAN-Name', D.ssid==="standard"?'verrät Modell':'eigener Name', D.ssid!=="standard", "dtog('ssid')", D.ssid==="standard"?'STD':'EIGEN', 'Modell/Werkspasswort verraten')}
+    <div style="margin-top:10px"><button class="sec" onclick="defCheck()">Angriffe abwehren</button>
+      <button onclick="menu()">‹ Menü</button></div>
+    <p class="mut">Grün = dicht. Ziel: alle sechs grün, bevor die Zeit abläuft.</p></div>`;
 }
-function tog(k){
-  const s=state.secured;
-  if(k==="wps") s.wps=!s.wps;
-  if(k==="sec") s.sec = s.sec==="WPA2" ? "WPA3" : s.sec==="WPA3" ? "WPA2" : "WPA2";
-  if(k==="pw")  s.pw = s.pw==="werk" ? "eigen" : "werk";
-  if(k==="fw")  s.fw = s.fw==="alt" ? "neu" : "alt";
-  render2();
+function dtog(k){
+  if(k==="wps") D.wps=!D.wps;
+  if(k==="sec") D.sec = D.sec==="WPA3"?"WPA2":"WPA3";
+  if(k==="pw")  D.pw = D.pw==="werk"?"eigen":"werk";
+  if(k==="fw")  D.fw = D.fw==="alt"?"neu":"alt";
+  if(k==="guest") D.guest = D.guest==="offen"?"zu":"offen";
+  if(k==="ssid") D.ssid = D.ssid==="standard"?"eigen":"standard";
+  renderDef();
 }
-function retry(){
-  const s=state.secured;
-  const safe = !s.wps && s.sec==="WPA3" && s.pw!=="werk" && s.fw!=="alt";
-  if(!s.wps){
-    const done = s.sec==="WPA3" && s.pw!=="werk" && s.fw!=="alt";
-    screen.innerHTML = `<div class="card"><h2>Test</h2>
-      <div class="term">[sim] suche WPS ...\n[sim] WPS ist AUS.\n[sim] Pixie-Dust nicht anwendbar — Angriff läuft ins Leere.</div>
-      <p class="ok">WPS ist zu — der Pixie-Dust-Weg ist dicht. 💚</p>
-      ${done?`<p class="ok">Und der Rest steht auch sauber (WPA3, eigenes Passwort, Firmware aktuell).</p>
-              <button class="sec" onclick="win()">+100 — Level abschließen</button>`
-            :`<p class="warn">Fast. Für volle Punkte noch: ${[s.sec!=="WPA3"?"WPA3":null,s.pw==="werk"?"eigenes Passwort":null,s.fw==="alt"?"Firmware":null].filter(Boolean).join(", ")}.</p>
-              <button onclick="render2()">weiter einstellen</button>`}
-      </div>`;
-    if(done){ /* Punkte erst bei win() */ }
-  } else {
-    screen.innerHTML = `<div class="card"><h2>Test</h2>
-      <div class="term">[sim] suche WPS ...\n[sim] WPS ist AN.\n[sim] schwache Zufallszahlen -> PIN herleitbar ...\n[sim] (erfunden) PIN: ${pin()}\n[sim] Angriff würde durchgehen.</div>
-      <p class="bad">Solange WPS an ist, bleibt der Pixie-Dust-Weg offen — egal wie stark das Passwort ist.</p>
-      <button class="warn" onclick="render2()">WPS abschalten</button></div>`;
+function defCheck(){
+  const n=secureCount();
+  if(n===6){ clearInterval(dTimer); defWin(); }
+  else {
+    const miss=[]; if(D.wps)miss.push("WPS aus"); if(D.sec!=="WPA3")miss.push("WPA3"); if(D.pw==="werk")miss.push("eigenes Passwort");
+    if(D.fw==="alt")miss.push("Firmware"); if(D.guest==="offen")miss.push("Gastnetz zu"); if(D.ssid==="standard")miss.push("Name ändern");
+    stat("noch offen","var(--amber)");
+    const d=document.createElement('div'); d.innerHTML=`<p class="bad">Noch offen: ${miss.join(", ")}. Der Angreifer käme hier noch durch.</p>`;
+    $('.card').appendChild(d);
   }
 }
-function win(){
-  state.score += 100; state.level=3; setHud(); stat("Lab gelöst","var(--g)");
-  screen.innerHTML = `<div class="card"><h2>Level 3 — Merksatz</h2>
-    <p class="ok big">Router dicht. ${state.score} Punkte.</p>
-    <p>Das Wichtigste in einem Satz: <b>WPS abschalten</b> ist der größte Hebel — er schließt den Pixie-Dust-Weg
-    komplett, unabhängig vom Passwort. Dann WPA3, eigenes Admin-Passwort, Firmware aktuell.</p>
-    <p class="mut">So zeigst du jemandem seine Lücke ehrlich: im echten Funk-Wächter das Netz scannen, die
-    „warum angreifbar"-Bewertung vorlesen — und hier im Lab versteht er, was dahintersteckt. Ganz ohne Einbruch.</p>
-    <button onclick="restart()">Neue Runde</button></div>`;
+function defWin(){
+  const bonus = Math.max(0,dLeft)*2; add(100+bonus); stat("Angriff abgewehrt","var(--g)");
+  screen.innerHTML = `<div class="card def"><h2>🛡 Angriff abgewehrt</h2>
+    <p class="ok big">Netz dicht. +${100+bonus} Punkte (${dLeft}s übrig).</p>
+    <p>Alle Wege zu: WPS aus → kein Pixie-Dust, WPA3 → kein Downgrade, eigenes Passwort → kein Standard-Login,
+    Firmware aktuell, Gastnetz zu, Name geändert. Genau diese sechs Handgriffe machen ein echtes Netz sicher.</p>
+    <button onclick="defense()">nochmal (schneller)</button>
+    <button class="red" onclick="attackList()">⚔ Angriff</button>
+    <button onclick="menu()">‹ Menü</button></div>`;
 }
-function restart(){ state={level:1,score:state.score,secured:null}; lvl1(); }
+function defLose(){
+  stat("Zeit abgelaufen","var(--red)");
+  const n=secureCount();
+  screen.innerHTML = `<div class="card atk"><h2>✗ Zeit abgelaufen</h2>
+    <p class="bad">Der Angreifer war schneller. ${n}/6 Lücken waren zu.</p>
+    <p class="mut">Tipp: WPS zuerst — das ist der größte Hebel.</p>
+    <button class="sec" onclick="defense()">nochmal</button>
+    <button onclick="menu()">‹ Menü</button></div>`;
+}
 
-/* ---------- Update-Funktion (deine Vorgabe) ---------- */
+/* ============ Update ============ */
 async function checkUpdate(){
   const msg=$('#updMsg'); msg.textContent=" … prüfe";
   if(window.H4Y && typeof H4Y.update==="function"){ try{ H4Y.update(); msg.textContent=" … Update-Prüfung im System"; return; }catch(e){} }
   try{
-    const r = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases?per_page=40`,{headers:{'Accept':'application/vnd.github+json'}});
+    const r=await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases?per_page=40`,{headers:{'Accept':'application/vnd.github+json'}});
     if(!r.ok) throw new Error("HTTP "+r.status);
-    const rel = await r.json();
-    let best=null;
-    for(const x of rel){ if(x.draft) continue; const t=x.tag_name||""; if(!t.startsWith(UPDATE_TAG_PREFIX)) continue;
-      const n=parseInt(t.slice(UPDATE_TAG_PREFIX.length)); if(isNaN(n)) continue;
-      if(!best||n>best.n) best={n, url:x.html_url}; }
-    const cur = parseInt(VERSION.split('.').pop());
-    if(best && best.n>cur){ msg.innerHTML = ` neue Version! <a href="${best.url}" target="_blank" rel="noopener">herunterladen</a>`; }
-    else { msg.textContent = " aktuell ("+VERSION+")"; }
-  }catch(e){ msg.textContent = " offline oder noch nicht auf GitHub ("+VERSION+")"; }
+    const rel=await r.json(); let best=null;
+    for(const x of rel){ if(x.draft)continue; const t=x.tag_name||""; if(!t.startsWith(UPDATE_TAG_PREFIX))continue;
+      const n=parseInt(t.slice(UPDATE_TAG_PREFIX.length)); if(isNaN(n))continue; if(!best||n>best.n)best={n,url:x.html_url}; }
+    const cur=parseInt(VERSION.split('.')[2]||"0");
+    if(best && best.n>cur){ msg.innerHTML=` neue Version! <a href="${best.url}" target="_blank" rel="noopener">herunterladen</a>`; }
+    else msg.textContent=" aktuell ("+VERSION+")";
+  }catch(e){ msg.textContent=" offline oder noch nicht auf GitHub ("+VERSION+")"; }
 }
 
-lvl1(); setHud();
+menu(); hud();
 </script>
 </body>
 </html>
