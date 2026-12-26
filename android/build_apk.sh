@@ -19,6 +19,7 @@ echo ">> tools: aapt=$AAPT dx=$DX"
 [ -f "$PLAT" ] || { echo "android.jar missing"; exit 1; }
 
 # refresh web asset
+mkdir -p assets
 cp -f ../web/index.html assets/index.html
 
 rm -rf build; mkdir -p build/gen build/obj build/dex ../out

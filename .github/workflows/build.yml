@@ -66,6 +66,7 @@ jobs:
           makensis -V2 installer.nsi
 
       - name: Publish release
+        if: ${{ secrets.SIGNING_KEYSTORE_B64 != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
