@@ -34,6 +34,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class NetMonActivity extends Activity {
 
@@ -106,7 +111,7 @@ public class NetMonActivity extends Activity {
         root.addView(status);
 
         LinearLayout nav = new LinearLayout(this);
-        String[] tabs = {"Übersicht", "Geräte", "Daten", "Optionen"};
+        String[] tabs = {"Übersicht", "Geräte", "Daten", "Optionen", "Scanner"};
         for (int i = 0; i < tabs.length; i++) { final int idx = i; Button t = btn(tabs[i], GREEN); t.setOnClickListener(v -> show(idx)); nav.addView(t); }
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         nlp.setMargins(0, dp(8), 0, dp(2)); nav.setLayoutParams(nlp); root.addView(nav);
@@ -136,7 +141,7 @@ public class NetMonActivity extends Activity {
 
     private void show(int idx) {
         section = idx; content.removeAllViews();
-        switch (idx) { case 0: overview(); break; case 1: devicesView(); break; case 2: dataView(); break; default: options(); }
+        switch (idx) { case 0: overview(); break; case 1: devicesView(); break; case 2: dataView(); break; case 4: scannerView(); break; default: options(); }
     }
 
     // ---------- Live-Schleife ----------
@@ -328,6 +333,102 @@ public class NetMonActivity extends Activity {
         return String.format(Locale.GERMANY, "%.1f %s", v, u[i]);
     }
     private static String rate(double bps) { return fmt((long) bps) + "/s"; }
+
+    // ---------- Scanner (Port-Scan) ----------
+    private boolean scanBusy = false;
+
+    private EditText numField(String hint, String val) {
+        EditText e = new EditText(this);
+        e.setHint(hint); e.setText(val); e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        e.setTextColor(GREEN); e.setHintTextColor(DIM); e.setTypeface(Typeface.MONOSPACE); e.setTextSize(13);
+        e.setBackground(box(DIM)); e.setPadding(dp(8), dp(8), dp(8), dp(8));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMargins(dp(3), dp(3), dp(3), dp(3)); e.setLayoutParams(lp);
+        return e;
+    }
+    private int pint(EditText e, int def) { try { return Integer.parseInt(e.getText().toString().trim()); } catch (Exception x) { return def; } }
+
+    private void scannerView() {
+        content.addView(head("Port-Scanner"));
+        TextView hintTv = new TextView(this);
+        hintTv.setTypeface(Typeface.MONOSPACE); hintTv.setTextColor(DIM); hintTv.setTextSize(11);
+        hintTv.setText("Ziel im eigenen Netz / mit Erlaubnis. Dienste + Banner werden erkannt.");
+        content.addView(hintTv);
+
+        Net.Info ni = Net.info(this);
+        final EditText host = new EditText(this);
+        host.setText((ni.gateway != null && !ni.gateway.equals("—")) ? ni.gateway : (ni.base != null ? ni.base + "1" : ""));
+        host.setHint("Ziel-IP"); host.setSingleLine(true);
+        host.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        host.setTextColor(GREEN); host.setHintTextColor(DIM); host.setTypeface(Typeface.MONOSPACE); host.setTextSize(14);
+        host.setBackground(box(DIM)); host.setPadding(dp(10), dp(8), dp(10), dp(8));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.setMargins(dp(3), dp(6), dp(3), dp(4)); host.setLayoutParams(hlp);
+        content.addView(host);
+
+        final CheckBox banner = new CheckBox(this);
+        banner.setText("Banner lesen (Dienst-Kennung)"); banner.setChecked(true);
+        banner.setTextColor(GREEN); banner.setTypeface(Typeface.MONOSPACE); banner.setTextSize(12);
+        banner.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
+        content.addView(banner);
+
+        final TextView out = new TextView(this);
+        out.setTypeface(Typeface.MONOSPACE); out.setTextColor(GREEN); out.setTextSize(11); out.setTextIsSelectable(true);
+        out.setPadding(dp(8), dp(8), dp(8), dp(8));
+        final ScrollView sv = new ScrollView(this); sv.setBackground(box(DIM)); sv.addView(out);
+        LinearLayout.LayoutParams svlp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(300));
+        svlp.setMargins(dp(3), dp(6), dp(3), 0); sv.setLayoutParams(svlp);
+
+        LinearLayout r1 = new LinearLayout(this);
+        Button b20 = btn("Top 20", GREEN), b100 = btn("Top 100", GREEN), b1k = btn("1–1024", GREEN);
+        r1.addView(b20); r1.addView(b100); r1.addView(b1k); content.addView(r1);
+
+        LinearLayout r2 = new LinearLayout(this);
+        final EditText from = numField("von", "1"), to = numField("bis", "1024");
+        Button bc = btn("Bereich", GREEN);
+        r2.addView(from); r2.addView(to); r2.addView(bc); content.addView(r2);
+
+        content.addView(sv);
+
+        b20.setOnClickListener(v -> runPortScan(host.getText().toString().trim(), Net.TOP20, banner.isChecked(), out, sv));
+        b100.setOnClickListener(v -> runPortScan(host.getText().toString().trim(), Net.TOP100, banner.isChecked(), out, sv));
+        b1k.setOnClickListener(v -> runPortScan(host.getText().toString().trim(), Net.range(1, 1024), banner.isChecked(), out, sv));
+        bc.setOnClickListener(v -> runPortScan(host.getText().toString().trim(), Net.range(pint(from, 1), pint(to, 1024)), banner.isChecked(), out, sv));
+    }
+
+    private void runPortScan(String host, int[] ports, boolean banner, TextView out, ScrollView sv) {
+        if (host == null || host.isEmpty()) { toast("Ziel fehlt."); return; }
+        if (scanBusy) { toast("Scan läuft bereits."); return; }
+        scanBusy = true;
+        final int timeout = prefs.getInt("timeout", 600);
+        out.setText("Scanne " + host + " — " + ports.length + " Ports …\n");
+        final String tgt = host;
+        new Thread(() -> {
+            boolean up = Net.reachable(tgt, 1000);
+            ui.post(() -> out.append(up ? "Host erreichbar.\n\n" : "Host antwortet nicht auf Ping — scanne trotzdem.\n\n"));
+            ExecutorService pool = Executors.newFixedThreadPool(48);
+            final CountDownLatch latch = new CountDownLatch(ports.length);
+            final AtomicInteger openN = new AtomicInteger(0);
+            for (int p : ports) {
+                final int port = p;
+                pool.execute(() -> {
+                    try {
+                        String b = Net.grab(tgt, port, timeout);
+                        if (b != null) {
+                            openN.incrementAndGet();
+                            final String line = "  OFFEN  " + port + "  " + Net.portName(port) + (b.isEmpty() ? "" : "  — " + b) + "\n";
+                            ui.post(() -> { out.append(line); sv.post(() -> sv.fullScroll(View.FOCUS_DOWN)); });
+                        }
+                    } finally { latch.countDown(); }
+                });
+            }
+            try { latch.await(5, TimeUnit.MINUTES); } catch (InterruptedException ignored) {}
+            pool.shutdownNow();
+            ui.post(() -> out.append("\nFertig. " + openN.get() + " offene Ports von " + ports.length + " geprüft.\n"));
+            scanBusy = false;
+        }, "portscan").start();
+    }
 
     // ---------- Optionen ----------
     private void options() {

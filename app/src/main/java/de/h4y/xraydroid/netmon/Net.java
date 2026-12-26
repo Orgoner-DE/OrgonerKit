@@ -123,6 +123,36 @@ public final class Net {
         } catch (Throwable t) { return null; }
     }
 
+    public static final int[] TOP20 = {21,22,23,25,53,80,110,139,143,443,445,993,995,1723,3306,3389,5900,8080,8443,62078};
+    public static final int[] TOP100 = {7,20,21,22,23,25,53,80,110,111,135,139,143,161,443,445,465,514,515,548,554,587,631,993,995,1025,1080,1433,1521,1723,1883,2049,2082,2083,2086,2087,2095,2096,3000,3306,3389,3478,3689,4444,4567,5000,5060,5222,5353,5432,5555,5601,5900,5985,6379,6667,7070,7547,8000,8008,8009,8080,8081,8088,8123,8291,8443,8883,8888,9000,9090,9100,9200,9443,10000,11211,27017,32400,49152,51820,62078};
+
+    public static int[] range(int a, int b) {
+        if (a < 1) a = 1; if (b > 65535) b = 65535; if (b < a) { int t = a; a = b; b = t; }
+        if (b - a > 5000) b = a + 5000;
+        int[] r = new int[b - a + 1];
+        for (int i = 0; i < r.length; i++) r[i] = a + i;
+        return r;
+    }
+
+    /** Offenen Port samt (passivem) Banner prüfen. Rückgabe: null = zu, sonst Banner-Text ("" = offen ohne Banner). */
+    public static String grab(String ip, int port, int timeout) {
+        try (java.net.Socket s = new java.net.Socket()) {
+            s.connect(new java.net.InetSocketAddress(ip, port), timeout);
+            s.setSoTimeout(500);
+            byte[] b = new byte[96];
+            int n = -1;
+            try { n = s.getInputStream().read(b); } catch (Exception ignored) {}
+            return n > 0 ? clean(new String(b, 0, n, java.nio.charset.StandardCharsets.ISO_8859_1)) : "";
+        } catch (Exception e) { return null; }
+    }
+
+    static String clean(String s) {
+        if (s == null) return "";
+        StringBuilder o = new StringBuilder();
+        for (char c : s.toCharArray()) { if (c >= 0x20 && c <= 0x7e) o.append(c); else o.append(' '); if (o.length() >= 60) break; }
+        return o.toString().trim();
+    }
+
     public static List<Integer> portScan(String ip, int[] ports, int timeout) {
         List<Integer> open = new ArrayList<>();
         for (int p : ports) {
