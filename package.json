@@ -1,0 +1,21 @@
+{
+  "name": "netmon-win",
+  "productName": "2H4Y NETMON",
+  "version": "1.0.0",
+  "description": "Netzwerkmonitor fürs eigene Netz — 2HARD4YOU",
+  "main": "main.js",
+  "author": "2HARD4YOU // Mittelthüringen 777",
+  "license": "MIT",
+  "devDependencies": { "electron": "^31.7.6", "electron-builder": "^24.13.3" },
+  "build": {
+    "appId": "de.h4y.netmon.win",
+    "productName": "2H4Y NETMON",
+    "files": ["main.js", "index.html", "build/icon.ico"],
+    "directories": { "output": "dist" },
+    "win": { "target": ["nsis"], "icon": "build/icon.ico" },
+    "nsis": {
+      "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true,
+      "artifactName": "2H4Y-NETMON-Setup-${version}.${ext}"
+    }
+  }
+}

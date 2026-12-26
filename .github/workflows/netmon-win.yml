@@ -1,0 +1,33 @@
+name: Build 2H4Y NETMON (Windows)
+on:
+  push:
+    branches: [netmon-win]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Version 1.0.<run>
+        shell: bash
+        run: |
+          V="1.0.${{ github.run_number }}"
+          npm version "$V" --no-git-tag-version --allow-same-version
+          sed -i "s/const VERSION = \"[0-9.]*\"/const VERSION = \"$V\"/" index.html
+          echo "APPV=$V" >> $GITHUB_ENV
+      - run: npm install
+      - run: npx electron-builder --win nsis --publish never
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: netmonwin-${{ github.run_number }}
+          name: 2H4Y NETMON Windows ${{ env.APPV }}
+          body: |
+            2H4Y NETMON — Netzwerkmonitor für Windows (2HARD4YOU). Sauberer NSIS-Installer.
+            Übersicht, Geräte-Scan mit Eigenschaften/Ports, Datenverbrauch, Optionen, Update-Funktion.
+            Echter Netzwerkzugriff (Ping/ARP/Ports). Nur eigenes Netz, kein Angriff.
+          files: dist/*.exe
