@@ -35,11 +35,13 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>2H4Y // NETMON</h1>
-  <div class="sub">NETZWERKMONITOR · WINDOWS · <span id="ver"></span></div>
+  <h1>2H4Y // SECNET</h1>
+  <div class="sub">NETZWERK · WLAN · WEB-SCAN · WINDOWS · <span id="ver"></span></div>
   <div class="nav">
     <button onclick="show(0)">Übersicht</button>
     <button onclick="show(1)">Geräte</button>
+    <button onclick="show(4)">WLAN</button>
+    <button onclick="show(5)">Web-Scan</button>
     <button onclick="show(2)">Daten</button>
     <button onclick="show(3)">Optionen</button>
   </div>
@@ -55,9 +57,12 @@
 const os = require('os');
 const net = require('net');
 const dns = require('dns');
-const { exec } = require('child_process');
+const path = require('path');
+const fs = require('fs');
+const { exec, spawn } = require('child_process');
+const { shell } = require('electron');
 const VERSION = "1.0.0";
-const UPDATE_REPO = "Orgoner-DE/OrgonerKit", UPDATE_TAG = "netmonwin-";
+const UPDATE_REPO = "Orgoner-DE/OrgonerKit", UPDATE_TAG = "secnetwin-";
 document.getElementById('ver').textContent = "v"+VERSION;
 const $ = s => document.querySelector(s);
 const screen = $('#screen');
@@ -115,7 +120,7 @@ function fmt(b){ let v=b,u=['B','KB','MB','GB','TB'],i=0; while(v>=1024&&i<u.len
 
 /* ---------- Übersicht ---------- */
 function show(i){ section=i; if(liveTimer){clearInterval(liveTimer);liveTimer=null;}
-  if(i===0)overview(); else if(i===1)devices(); else if(i===2)data(); else options(); }
+  if(i===0)overview(); else if(i===1)devices(); else if(i===4)wlan(); else if(i===5)webscan(); else if(i===2)data(); else options(); }
 
 async function overview(){
   const li=localIpv4();
@@ -230,6 +235,84 @@ async function checkUpdate(){
     else msg.textContent=' aktuell ('+VERSION+')';
   }catch(e){ msg.textContent=' offline ('+VERSION+')'; }
 }
+
+/* ---------- WLAN in Reichweite (netsh) ---------- */
+function wlanRate(auth){
+  const a=(auth||'').toLowerCase();
+  if(!a || a.includes('open') || a.includes('offen')) return ['ROT','var(--red)','offen – mitlesbar'];
+  if(a.includes('wep')) return ['ROT','var(--red)','WEP – gebrochen'];
+  if(a.includes('wpa3')) return ['GRÜN','var(--g)','WPA3'];
+  if(a.includes('wpa2')) return ['GELB','var(--am)','WPA2'];
+  if(a.includes('wpa')) return ['GELB','var(--am)','WPA – veraltet'];
+  return ['GELB','var(--am)',auth];
+}
+async function wlan(){
+  screen.innerHTML=`<h2>WLAN in Reichweite</h2>
+    <div id="winfo" class="mut" style="font-size:12px">Scan läuft … (netsh)</div>
+    <div style="margin:8px 0"><button onclick="wlan()">Neu scannen</button></div>
+    <div id="wlist"></div>`;
+  const s=await sh('chcp 65001>nul & netsh wlan show networks mode=bssid', 15000);
+  const nets=[]; let cur=null;
+  s.split(/\r?\n/).forEach(line=>{
+    const l=line.trim();
+    let m;
+    if(/^SSID\s+\d+\s*:/.test(l)){ cur={ssid:(l.split(':').slice(1).join(':')).trim()||'(versteckt)', auth:'', cipher:'', sig:0, bssids:0}; nets.push(cur); }
+    else if(cur && /Auth/i.test(l)){ cur.auth=(l.split(':').slice(1).join(':')).trim(); }
+    else if(cur && /(Verschl|Cipher|Encrypt)/i.test(l)){ cur.cipher=(l.split(':').slice(1).join(':')).trim(); }
+    else if(cur && /^BSSID\s+\d+\s*:/i.test(l)){ cur.bssids++; }
+    else if(cur && /Signal/i.test(l)){ const r=l.match(/(\d+)\s*%/); if(r){ const v=+r[1]; if(v>cur.sig)cur.sig=v; } }
+  });
+  const info=$('#winfo'), list=$('#wlist');
+  if(!nets.length){ info.textContent='Keine Netze gefunden (WLAN aus? Standortdienst/Adapter prüfen).'; return; }
+  nets.sort((a,b)=>b.sig-a.sig);
+  info.textContent=nets.length+' Netze in Reichweite. (WPS ist über Windows nicht auslesbar.)';
+  list.innerHTML='';
+  nets.forEach(n=>{ const [amp,col,txt]=wlanRate(n.auth);
+    const d=document.createElement('div'); d.className='dev';
+    d.innerHTML=`<div><div class="ip">${n.ssid}</div><div class="meta">${txt}${n.cipher?' · '+n.cipher:''}${n.bssids>1?' · '+n.bssids+' APs':''}</div></div>
+      <div style="text-align:right;font-weight:bold;color:${col}">${amp}<br><span class="meta">${n.sig}%</span></div>`;
+    list.appendChild(d); });
+}
+
+/* ---------- xray Web-Scan (mitgeliefertes Windows-Binary) ---------- */
+let xrayProc=null;
+function xrayExe(){ return path.join(process.resourcesPath, 'xray', 'xray.exe'); }
+function workDir(){ const d=path.join(os.homedir(), '.2h4y-secnet'); try{ fs.mkdirSync(d,{recursive:true}); }catch(e){} return d; }
+async function webscan(){
+  screen.innerHTML=`<h2>xray Web-Scan</h2>
+    <div class="opt"><label>Ziel-URL</label>
+      <input id="wsurl" placeholder="http://ziel.local" style="width:100%;background:#000;color:var(--g);border:1px solid var(--dim);border-radius:6px;padding:8px;font-family:inherit"></div>
+    <div class="opt"><label><input type="checkbox" id="wsauth"> Ich bin berechtigt, dieses Ziel zu testen</label>
+      <small>Nur gegen Systeme, für die du eine Erlaubnis hast (§ 202 StGB).</small></div>
+    <div style="margin:8px 0"><button onclick="runXray()">Scan starten</button> <button class="am" onclick="stopXray()">Stop</button> <span id="wsrep"></span></div>
+    <div id="wslog" style="background:#000;border:1px solid var(--dim);border-radius:6px;padding:10px;height:300px;overflow:auto;font-size:12px;white-space:pre-wrap;color:var(--g2)"></div>`;
+}
+function wlog(t){ const e=$('#wslog'); if(e){ e.textContent+=t; e.scrollTop=e.scrollHeight; } }
+function runXray(){
+  if(xrayProc){ wlog('\n[!] Läuft bereits.\n'); return; }
+  const url=($('#wsurl').value||'').trim();
+  if(!$('#wsauth').checked){ wlog('[!] Bitte zuerst die Testerlaubnis bestätigen.\n'); return; }
+  if(!url){ wlog('[!] Ziel-URL fehlt.\n'); return; }
+  const exe=xrayExe();
+  if(!fs.existsSync(exe)){ wlog('[!] xray-Binary nicht gefunden: '+exe+'\n'); return; }
+  const u = /^https?:\/\//.test(url)?url:('http://'+url);
+  const out = path.join(workDir(), 'xray-report-'+Date.now()+'.html');
+  $('#wslog').textContent='';
+  wlog('$ xray webscan --url '+u+'\n\n');
+  try{
+    xrayProc = spawn(exe, ['webscan','--url',u,'--html-output',out], { cwd: workDir() });
+  }catch(e){ wlog('[!] Start fehlgeschlagen: '+e.message+'\n'); xrayProc=null; return; }
+  xrayProc.stdout.on('data', d=>wlog(d.toString()));
+  xrayProc.stderr.on('data', d=>wlog(d.toString()));
+  xrayProc.on('close', code=>{
+    wlog('\n[=] xray beendet (Code '+code+')\n');
+    xrayProc=null;
+    if(fs.existsSync(out)){ wlog('[+] Bericht: '+out+'\n'); const r=$('#wsrep'); if(r) r.innerHTML=' <a href="#" onclick="openReport(\''+out.replace(/\\/g,'\\\\')+'\');return false">Bericht öffnen</a>'; }
+    else wlog('[i] Kein Bericht erzeugt (keine Funde oder Abbruch).\n');
+  });
+}
+function stopXray(){ if(xrayProc){ try{ xrayProc.kill(); }catch(e){} wlog('\n[*] gestoppt.\n'); } }
+function openReport(p){ try{ shell.openPath(p); }catch(e){ wlog('[!] '+e.message+'\n'); } }
 
 show(0);
 </script>

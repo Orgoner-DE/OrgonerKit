@@ -1,14 +1,14 @@
-# 2H4Y NETMON — Windows
+# 2H4Y SECNET — Windows
 
-Netzwerkmonitor fürs eigene Netz als Windows-Programm (Electron, echter Netzwerkzugriff über Node).
-2HARD4YOU · Mittelthüringen 777. Rein passiv, kein Login, kein Angriff.
+Sicherheits-Tool fürs eigene Netz (Electron). 2HARD4YOU · Mittelthüringen 777.
+Vereint Netzwerkmonitor + WLAN-Scan + xray-Web-Scan. Rein defensiv, nur eigenes Netz / Ziele mit Erlaubnis.
 
-## Funktionen
-- **Übersicht:** Schnittstelle, eigene IP/MAC/Subnetz, Gateway, DNS, Internet-Test (Latenz), öffentliche IP.
-- **Geräte:** Ping-Sweep des Subnetzes + ARP, pro Gerät IP/MAC/Hersteller/Name/Latenz/Rolle, Klick → Eigenschaften mit Portscan. Neue Geräte werden markiert.
-- **Daten:** RX/TX und Live-Rate des aktiven Adapters.
-- **Optionen:** Namen auflösen, Hinweis bei neuem Gerät, Timeout, parallele Pings (Tempo). Gespeichert.
-- **Update-Funktion** + Auto-Build.
+## Module
+- **Übersicht / Geräte / Daten / Optionen:** Netzwerkmonitor (Ping-Sweep, ARP, Ports, Gateway/DNS, Durchsatz).
+- **WLAN:** Netze in Reichweite via netsh, mit Verschlüsselungs-Ampel und Signal (WPS ist über Windows nicht auslesbar).
+- **Web-Scan:** xray (mitgeliefertes windows_amd64-Binary) gegen eine URL, HTML-Bericht; Testerlaubnis-Haken Pflicht.
+- **Update-Funktion** + Auto-Build (NSIS-Installer).
 
 ## Build
-Jeder Push auf `netmon-win` baut den NSIS-Installer und veröffentlicht ihn als Release `netmonwin-<N>`.
+Push auf `secnet-win` → GitHub Actions lädt das xray-windows-Binary, baut den Installer und
+veröffentlicht ihn als Release `secnetwin-<N>`.

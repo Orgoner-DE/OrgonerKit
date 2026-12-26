@@ -1,0 +1,47 @@
+name: Build 2H4Y SECNET (Windows)
+on:
+  push:
+    branches: [secnet-win]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: xray windows_amd64 holen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/chaitin/xray/releases?per_page=60" -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; "User-Agent" = "secnet" }
+          $tag = ($rel | Where-Object { -not $_.draft -and -not $_.prerelease -and $_.tag_name -match '^[0-9]' } | Sort-Object published_at -Descending | Select-Object -First 1).tag_name
+          $asset = (($rel | Where-Object { $_.tag_name -eq $tag }).assets | Where-Object { $_.name -match 'windows_amd64' } | Select-Object -First 1)
+          Write-Host "xray $tag -> $($asset.name)"
+          New-Item -ItemType Directory -Force -Path build/xray, build/xray_raw | Out-Null
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile xray.zip
+          Expand-Archive -Path xray.zip -DestinationPath build/xray_raw -Force
+          $exe = Get-ChildItem -Path build/xray_raw -Recurse -Filter *.exe | Select-Object -First 1
+          Copy-Item $exe.FullName build/xray/xray.exe -Force
+          "XRAY_TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Version 1.0.<run>
+        shell: bash
+        run: |
+          V="1.0.${{ github.run_number }}"
+          npm version "$V" --no-git-tag-version --allow-same-version
+          sed -i "s/const VERSION = \"[0-9.]*\"/const VERSION = \"$V\"/" index.html
+          echo "APPV=$V" >> $GITHUB_ENV
+      - run: npm install
+      - run: npx electron-builder --win nsis --publish never
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: secnetwin-${{ github.run_number }}
+          name: 2H4Y SECNET Windows ${{ env.APPV }} (xray ${{ env.XRAY_TAG }})
+          body: |
+            2H4Y SECNET für Windows (2HARD4YOU). Netzwerkmonitor + WLAN-Scan (netsh) + xray-Web-Scan (mitgeliefertes windows_amd64-Binary).
+            Sauberer NSIS-Installer. Nur eigenes Netz / Ziele mit Erlaubnis. Update-Funktion eingebaut.
+          files: dist/*.exe
