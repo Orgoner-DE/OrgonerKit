@@ -34,6 +34,10 @@ MENUE
   7 Dateimanager  Midnight Commander (wie Norton Commander)
   8 Berichte      alles landet in 2H4Y\REPORTS (am Handy in StickFlash lesbar)
   9 Speicher      Persistenz: nachinstallierte Programme (apt install) und Einstellungen bleiben
+  F Stick-Start   PC immer zuerst vom Stick starten (einmal pro PC): legt einen festen
+                  UEFI-Starteintrag "2H4Y Stick" an erste Stelle. Steckt der Stick, startet
+                  das 2H4Y-Startmenue - fehlt er, startet Windows wie gewohnt. "AUS" macht es rueckgaengig.
+                  Startet trotzdem Windows: im BIOS-Setup "Fast Boot" aus, "USB Boot" an.
   B BIOS-Start    Stick zusaetzlich fuer alte PCs startfaehig machen
   U Update        neue Version von GitHub
   S Linux-Shell

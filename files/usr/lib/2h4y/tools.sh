@@ -163,6 +163,81 @@ biosboot_run() {
   ok "Fertig: Der Stick startet jetzt auch auf PCs ohne UEFI (alte Rechner / Legacy-Modus)."
 }
 
+# ------------------------------------------------------------------ Stick-Start erzwingen
+# Legt einen festen UEFI-Starteintrag "2H4Y Stick" an und setzt ihn an die erste Stelle.
+# Steckt der Stick, startet der PC von ihm - fehlt er, ueberspringt die Firmware den Eintrag (Windows startet).
+FS_LABEL="2H4Y Stick"
+force_entries() { efibootmgr 2>/dev/null | grep -F "$FS_LABEL" | sed -nE 's/^Boot([0-9A-Fa-f]{4}).*/\1/p'; }
+force_order()   { efibootmgr 2>/dev/null | awk -F': ' '/^BootOrder/{print $2}'; }
+
+force_status() {
+  [ -d /sys/firmware/efi ] || { echo "BIOS-Modus: Reihenfolge nur im BIOS-Setup einstellbar"; return 1; }
+  local e o; e=$(force_entries | head -1); o=$(force_order)
+  if [ -n "$e" ] && [ "${o%%,*}" = "$e" ]; then echo "AN - Boot$e steht an erster Stelle ($o)"; return 0; fi
+  [ -n "$e" ] && { echo "Eintrag Boot$e vorhanden, aber nicht an erster Stelle ($o)"; return 2; }
+  echo "AUS - Reihenfolge: $o"; return 1
+}
+
+force_on() {
+  need_boot || return 1
+  if [ ! -d /sys/firmware/efi ]; then
+    bad "Dieser PC laeuft im alten BIOS-Modus. Dort bestimmt nur das BIOS-Setup die Reihenfolge:"
+    say "beim Einschalten F2 / Entf / F10 druecken > Boot > USB (oder 'Removable') an die erste Stelle > speichern."
+    return 1
+  fi
+  local d part pn old new rest
+  d=$(stick_disk); part=$(findmnt -no SOURCE $STICK)
+  [ -z "$d" ] || [ "/dev/$d" = "$part" ] && { bad "Stick-Partition nicht ermittelbar (Stick ohne Partitionstabelle? mit 2H4Y USB Format neu formatieren)"; return 1; }
+  pn=$(cat /sys/class/block/${part#/dev/}/partition 2>/dev/null)
+  [ -f $STICK/EFI/BOOT/BOOTX64.EFI ] || { bad "Startdatei EFI/BOOT/BOOTX64.EFI fehlt auf dem Stick"; return 1; }
+  ask "Diesen PC dauerhaft zuerst vom Stick starten?\n\n- Stick steckt: der PC startet das 2H4Y-Startmenue.\n- Stick fehlt: der PC startet ganz normal Windows.\n\nEs wird nur ein Starteintrag in der Firmware dieses PCs gesetzt, keine Festplatte veraendert. Rueckgaengig: hier 'aus'." "Stick-Start erzwingen" || return 1
+  old=$(force_order)
+  mkdir -p $REPORTS; echo "$(date '+%F %T') $(hostname) vorher: $old" >> $REPORTS/Bootreihenfolge.log
+  # Stick mit leerer MBR-Kennung bekommt eine eigene (damit die Firmware ihn eindeutig wiederfindet)
+  if sfdisk --disk-id /dev/$d 2>/dev/null | grep -qx '0x00000000'; then
+    sfdisk -q --disk-id /dev/$d "0x$(od -An -N4 -tx4 /dev/urandom | tr -d ' ')" >/dev/null 2>&1 && say "Stick-Kennung gesetzt: $(sfdisk --disk-id /dev/$d 2>/dev/null)"
+  fi
+  for e in $(force_entries); do efibootmgr -q -b "$e" -B; done
+  efibootmgr -q --create --disk /dev/$d --part "${pn:-1}" --label "$FS_LABEL" --loader '\EFI\BOOT\BOOTX64.EFI' || { bad "Firmware nimmt keinen neuen Starteintrag an"; return 1; }
+  new=$(force_entries | head -1)
+  rest=$(force_order | tr ',' '\n' | grep -vix "$new" | paste -sd, -)
+  efibootmgr -q -o "$new${rest:+,$rest}" || { bad "Reihenfolge nicht aenderbar"; return 1; }
+  efibootmgr 2>/dev/null | grep -q '^BootNext' && efibootmgr -q -N
+  if force_status >/dev/null; then
+    ok "Stick-Start erzwungen: Boot$new ('$FS_LABEL') steht an erster Stelle."
+    say "Startet der PC trotzdem Windows: im BIOS-Setup 'Fast Boot' aus- und 'USB Boot' einschalten."
+    echo "$(date '+%F %T') $(hostname) nachher: $(force_order)" >> $REPORTS/Bootreihenfolge.log
+    return 0
+  fi
+  bad "Die Firmware hat die Reihenfolge nicht uebernommen ($(force_order)). Dann im BIOS-Setup USB an die erste Stelle setzen."
+  return 1
+}
+
+force_off() {
+  need_boot || return 1
+  [ -d /sys/firmware/efi ] || { say "BIOS-Modus: im BIOS-Setup die Festplatte wieder an die erste Stelle setzen."; return 1; }
+  local n=0
+  for e in $(force_entries); do efibootmgr -q -b "$e" -B && n=$((n+1)); done
+  [ $n -gt 0 ] && ok "Stick-Start aufgehoben ($n Eintrag entfernt) - der PC startet wieder normal." || say "Es war kein 2H4Y-Starteintrag gesetzt."
+  echo "$(date '+%F %T') $(hostname) aufgehoben: $(force_order)" >> $REPORTS/Bootreihenfolge.log
+}
+
+force_menu() {
+  local c
+  while :; do
+    c=$(menu "Stick-Start erzwingen" "Status: $(force_status)" \
+      1 "AN    - diesen PC immer zuerst vom Stick starten" \
+      2 "AUS   - wieder normal starten" \
+      3 "Einmalig: naechster Start vom Stick (ohne Dauer-Einstellung)") || return
+    case $c in
+      1) clear; force_on; pause ;;
+      2) clear; force_off; pause ;;
+      3) local e; e=$(force_entries | head -1)
+         if [ -n "$e" ]; then efibootmgr -q -n "$e" && msg "Beim naechsten Start einmalig vom Stick (Boot$e)."; else msg "Erst 'AN' waehlen - dann gibt es einen Eintrag fuer den Stick."; fi ;;
+    esac
+  done
+}
+
 # ------------------------------------------------------------------ Update
 update_run() {
   say "suche neueste Version auf GitHub ..."

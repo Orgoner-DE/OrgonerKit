@@ -36,6 +36,7 @@ main_menu() {
       7 "Dateimanager    Midnight Commander" \
       8 "Berichte        ansehen" \
       9 "Speicher        Aenderungen dauerhaft (Persistenz)" \
+      F "Stick-Start     PC immer zuerst vom Stick starten" \
       B "BIOS-Start      Stick auch fuer alte PCs" \
       U "Update          2H4Y System aktualisieren" \
       S "Linux-Shell     (zurueck mit 'exit')" \
@@ -50,6 +51,7 @@ main_menu() {
       7) mc ;;
       8) reports_menu ;;
       9) persist_menu ;;
+      F) if [ "$H4Y_MODE" = wsl ]; then msg "In Windows: StickDoc > 2H4Y System > 'Stick-Start erzwingen'."; else force_menu; fi ;;
       B) clear; biosboot_run; pause ;;
       U) clear; update_run; pause ;;
       S) clear; banner; echo "Linux-Shell. 'exit' fuehrt zurueck ins Menue. Programme: apt install <name>"; echo; H4Y_NOUI=1 bash -l ;;
@@ -68,6 +70,7 @@ case "$1" in
   rescue)  rescue_run ;;
   disks)   H4Y_YES=1 disks_report ;;
   update)  update_run ;;
+  force)   case "$2" in on) force_on ;; off) force_off ;; *) force_status ;; esac ;;
   version) echo "2H4Y System $H4Y_VER ($H4Y_MODE)" ;;
   "")
     banner

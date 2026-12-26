@@ -78,20 +78,31 @@ if [ "$PH" = 1 ]; then
   chk "Overlay auf persist.img" 'findmnt -no SOURCE /mnt/persist | grep -q loop'
   echo "2H4Y war hier" > /root/merker.txt
 
+  echo "--- Stick-Start erzwingen"
+  force_on
+  chk "Eintrag '2H4Y Stick' an erster Stelle" 'force_status'
+  chk "Eintrag zeigt auf den Stick" 'efibootmgr -v | grep -F "2H4Y Stick" | grep -qi "EFI.BOOT.BOOTX64.EFI"'
+
   echo "--- BIOS-Start einrichten"
   out=$(biosboot_run 2>&1); echo "$out" | tail -3
   chk "BIOS-Lader auf Stick" '[ -f /mnt/stick/2H4Y/BIOS/grub/i386-pc/core.img ] && [ -f /mnt/stick/2H4Y/BIOS/grub/grub.cfg ]'
   echo 2 > $T/phase
+elif [ "$PH" = fo ]; then
+  force_on; chk "erzwungen" force_status; echo done > $T/phase
 elif [ "$PH" = 2 ]; then
   echo "--- Phase 2 (UEFI-Neustart): Persistenz"
   chk "Overlay auf persist.img" 'findmnt -no SOURCE /mnt/persist | grep -q loop'
   chk "Datei hat Neustart ueberlebt" 'grep -q "2H4Y war hier" /root/merker.txt'
+  chk "Firmware hat ueber '2H4Y Stick' gestartet" '[ "$(efibootmgr | awk "/^BootCurrent/{print \$2}")" = "$(force_entries | head -1)" ]'
+  force_off
+  chk "Stick-Start aufgehoben" '[ -z "$(force_entries)" ]'
   echo bios > $T/phase
 else
   echo "--- Phase 3: Start auf altem BIOS-PC (SeaBIOS)"
   chk "BIOS-Modus" '[ ! -d /sys/firmware/efi ]'
   chk "Stick eingehaengt" 'mountpoint -q /mnt/stick'
   chk "Persistenz auch im BIOS-Modus" 'grep -q "2H4Y war hier" /root/merker.txt'
+  chk "Stick-Start im BIOS-Modus: sauberer Hinweis" '! force_on'
   echo done > $T/phase
 fi
 echo "===== ERGEBNIS Phase $PH: $pass ok, $fail Fehler ====="
