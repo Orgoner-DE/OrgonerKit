@@ -57,7 +57,7 @@ public final class Tuner {
         int n = perm ? bt.snapshot().size() : 0;
         out.add(n > 0
                 ? new Item(OK, n + " Hörgerät(e) zugeordnet", "Werden überwacht und automatisch wiederverbunden.", FIX_NONE)
-                : new Item(INFO, "Noch kein Hörgerät zugeordnet", "Verbundene Hörgeräte werden automatisch erkannt – sonst im STATUS „Gerät zuordnen“.", FIX_NONE));
+                : new Item(INFO, "Noch kein Hörgerät zugeordnet", "Verbundene Hörgeräte werden automatisch erkannt – sonst in der Übersicht „Hörgerät hinzufügen“.", FIX_NONE));
 
         // 3) Akku
         boolean free = Actions.selfBatteryFree(a);

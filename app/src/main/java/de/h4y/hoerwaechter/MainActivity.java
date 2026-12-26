@@ -169,7 +169,7 @@ public class MainActivity extends Activity {
         TextView st = Ui.text(this, sb, 13, Ui.TEXT, false);
         st.setPadding(0, Ui.dp(this, 6), 0, 0);
         c.addView(st);
-        if (lastTune != null) {
+        if (lastTune != null && tab != 3) {
             for (Tuner.Item i : lastTune) {
                 if (i.state == Tuner.OK) continue;
                 int col = i.state == Tuner.WARN ? Ui.WARN : Ui.DIM;
@@ -1002,7 +1002,7 @@ public class MainActivity extends Activity {
     private void renderFix() {
         int pf = Prefs.platform(this);
         LinearLayout head = Ui.card(this, Ui.MAGENTA);
-        title(head, "FIX-CHECKLISTE", Ui.MAGENTA);
+        title(head, "FEHLERBEHEBUNG", Ui.MAGENTA);
         dim(head, "Von schnell zu gründlich. Erst zur nächsten Stufe, wenn die vorige nicht geholfen hat. Steuer-App: " + Actions.P_NAME[pf]);
         if (pf == 2) para(head, "⚠ KINDwings: unter Android gibt es grundsätzlich kein Audio-Streaming – das ist kein Fehler.");
         fullButton(head, "HAKEN ZURÜCKSETZEN", Ui.DIM, v -> { Prefs.resetChecklist(this); render(false); });
@@ -1015,7 +1015,7 @@ public class MainActivity extends Activity {
             CheckBox cb = new CheckBox(this);
             cb.setText("Schritt " + s[0] + " · " + s[1].charAt(0) + s[1].substring(1).toLowerCase(Locale.GERMANY));
             cb.setTextColor(done ? Ui.OK : Ui.CYAN);
-            cb.setTypeface(android.graphics.Typeface.MONOSPACE, android.graphics.Typeface.BOLD);
+            cb.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
             cb.setChecked(done);
             cb.setOnCheckedChangeListener((b, v) -> { Prefs.setChecked(this, key, v); render(false); });
             c.addView(cb);
