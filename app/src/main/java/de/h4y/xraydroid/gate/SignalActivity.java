@@ -179,7 +179,7 @@ public class SignalActivity extends Activity {
                 p.setStyle(Paint.Style.FILL); p.setColor(col); c.drawCircle(bx, by, dp(6), p);
                 // Peak-Ring
                 float pr = R * (1f - pct(peak) / 100f);
-                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(1.5f)); p.setColor(CYAN); c.drawCircle(cx, cy, Math.max(dp(3), pr), p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(dp(2)); p.setColor(CYAN); c.drawCircle(cx, cy, Math.max(dp(3), pr), p);
                 // Mittelpunkt + %
                 p.setStyle(Paint.Style.FILL); p.setColor(Color.WHITE); c.drawCircle(cx, cy, dp(3), p);
                 p.setColor(col); p.setTextAlign(Paint.Align.CENTER); p.setTextSize(sp(26)); p.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
