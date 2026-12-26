@@ -15,7 +15,8 @@ Kategorien im Menue
                                 Autoskript autounattend.xml), Rueckkehr von Windows 11 ohne Neuinstallation
                                 (innerhalb der Frist), Frist verlaengern, Win10-Teile wieder entfernen
   4 2H4Y System (Linux)          dieselbe Linux-Umgebung wie beim Booten vom Stick - in Windows als WSL
-                                installieren, starten, entfernen; auf den Stick spielen; Neustart ins Boot-System
+                                installieren, starten, entfernen; auf den Stick spielen; Neustart ins Boot-System;
+                                Stick-Start erzwingen (PC startet immer zuerst vom Stick) / aufheben
   5 Security - Microsoft        Defender-Status, Signaturen, Schnell-/Komplettscan, Stick scannen,
                                 Microsoft Defender OFFLINE-Scan (Neustart, scannt VOR dem Windows-Start),
                                 Microsoft Safety Scanner (laedt msert.exe von Microsoft, prueft die Signatur),

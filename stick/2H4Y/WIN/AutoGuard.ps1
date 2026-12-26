@@ -66,7 +66,9 @@ try {
     if ($cfg.AutoBootOrderCheck -and $env:firmware_type -eq 'UEFI' -and (Due 'boot' (New-TimeSpan -Hours 12))) {
         $txt = (& bcdedit.exe /enum '{fwbootmgr}' /v 2>&1 | Out-String)
         if ($txt -match 'displayorder\s+(\{[0-9a-fA-F-]+\})') {
-            if ($Matches[1].ToLower() -eq '{9dea862c-5cdd-4e70-acc1-f32b344d4795}') { Log 'Boot: Windows Boot Manager an erster Stelle' }
+            $first = $Matches[1].ToLower()
+            if ($first -eq '{9dea862c-5cdd-4e70-acc1-f32b344d4795}') { Log 'Boot: Windows Boot Manager an erster Stelle' }
+            elseif ((& bcdedit.exe /enum $first 2>&1 | Out-String) -match 'description\s+.*2H4Y') { Log 'Boot: Stick-Start erzwungen (2H4Y) - ohne Stick startet Windows' }
             else { Log 'WARNUNG: Windows Boot Manager NICHT an erster Stelle (Fehler 1962 moeglich) - StickDoc > Start & Boot > Bootreihenfolge' }
         }
         Mark 'boot'

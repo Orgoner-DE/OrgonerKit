@@ -254,6 +254,21 @@ function Get-FirmwareOrder {
     return ,$guids
 }
 
+function Get-FwEntries {
+    $txt = Get-NativeOutput 'bcdedit.exe' @('/enum', 'firmware')
+    $out = @(); $cur = $null
+    foreach ($l in ($txt -split "`r?`n")) {
+        if ($l -match '^\S+\s+(\{[0-9a-fA-F-]+\})\s*$') { $cur = $Matches[1] }
+        elseif ($cur -and $l -match '^description\s+(.+)$') { $out += [pscustomobject]@{ Id = $cur.ToLower(); Desc = $Matches[1].Trim() }; $cur = $null }
+    }
+    return ,$out
+}
+
+function Get-FwDesc([string]$Id) {
+    $e = (Get-FwEntries) | Where-Object { $_.Id -eq $Id.ToLower() } | Select-Object -First 1
+    if ($e) { return $e.Desc } else { return '' }
+}
+
 Register-Action 'B1' 'B' 'Startkonfiguration (BCD) auf den Stick sichern' 'info' {
     $f = Join-Path $script:ReportDir ("BCD-{0}-{1}.bak" -f $env:COMPUTERNAME, (Get-Date -Format 'yyyyMMdd-HHmmss'))
     $rc = Invoke-Native 'bcdedit.exe' @('/export', $f)
@@ -268,6 +283,8 @@ Register-Action 'B2' 'B' 'Bootreihenfolge pruefen (Fehler 1962)' 'repair' {
         Add-Result 'B' 'Bootreihenfolge' 'FAIL' 'Windows Boot Manager fehlt in der Firmware-Liste (typisch fuer Fehler 1962)'
     } elseif ($order[0] -eq $script:BootMgrGuid) {
         Add-Result 'B' 'Bootreihenfolge' 'OK' 'Windows Boot Manager steht an erster Stelle'; return
+    } elseif ((Get-FwDesc $order[0]) -match '2H4Y') {
+        Add-Result 'B' 'Bootreihenfolge' 'OK' ("Stick-Start erzwungen ('{0}' zuerst, Windows Boot Manager an Stelle {1}) - ohne Stick startet Windows" -f (Get-FwDesc $order[0]), ([array]::IndexOf($order,$script:BootMgrGuid)+1)); return
     } else {
         Add-Result 'B' 'Bootreihenfolge' 'WARN' "Windows Boot Manager steht an Stelle $([array]::IndexOf($order,$script:BootMgrGuid)+1)"
     }
@@ -521,6 +538,13 @@ Register-Action 'D3' 'D' 'Autostart entfernen' 'repair' {
 }
 
 # ---------------------------------------------------------------- E Update
+function Get-RemoteText([string]$Url) {
+    # GitHub liefert .sha256 als application/octet-stream -> Content ist dann ein Byte-Array
+    $c = (Invoke-WebRequest -Uri $Url -UseBasicParsing -ErrorAction Stop).Content
+    if ($c -is [byte[]]) { return [Text.Encoding]::UTF8.GetString($c) }
+    return [string]$c
+}
+
 function Get-LatestRelease {
     $h = @{ 'User-Agent' = '2H4Y-StickDoc'; 'Accept' = 'application/vnd.github+json' }
     $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$($script:UpdateRepo)/releases?per_page=50" -Headers $h -TimeoutSec 8 -ErrorAction Stop
@@ -557,7 +581,7 @@ Register-Action 'E1' 'E' 'Nach Updates suchen und installieren' 'repair' {
     try {
         $zip = Join-Path $tmp $zipA.name
         Invoke-WebRequest -Uri $zipA.browser_download_url -OutFile $zip -UseBasicParsing -ErrorAction Stop
-        $want = ((Invoke-WebRequest -Uri $shaA.browser_download_url -UseBasicParsing -ErrorAction Stop).Content -as [string]).Trim().Split(' ')[0].ToLower()
+        $want = (Get-RemoteText $shaA.browser_download_url).Trim().Split(' ')[0].ToLower()
         $have = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower()
         if ($want -ne $have) { Add-Result 'E' 'Update' 'FAIL' 'Pruefsumme falsch - abgebrochen, nichts geaendert'; return }
         Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $tmp 'x') -Force
@@ -950,7 +974,7 @@ function Get-H4yWslPackage {
         Move-Item -LiteralPath "$file.part" -Destination $file -Force
     }
     if ($sha) {
-        $want = ((Invoke-WebRequest -Uri $sha.browser_download_url -UseBasicParsing).Content -as [string]).Trim().Split(' ')[0].ToLower()
+        $want = (Get-RemoteText $sha.browser_download_url).Trim().Split(' ')[0].ToLower()
         if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower() -ne $want) { Remove-Item -LiteralPath $file -Force; throw 'Pruefsumme falsch - Download verworfen' }
     }
     return $file
@@ -1059,7 +1083,7 @@ Register-Action 'L6' 'L' '2H4Y System auf den Stick spielen / aktualisieren (Boo
         Invoke-WebRequest -Uri $rel.File.browser_download_url -OutFile $zip -UseBasicParsing -ErrorAction Stop
         $ProgressPreference = $pp
         if ($rel.Sha) {
-            $want = ((Invoke-WebRequest -Uri $rel.Sha.browser_download_url -UseBasicParsing).Content -as [string]).Trim().Split(' ')[0].ToLower()
+            $want = (Get-RemoteText $rel.Sha.browser_download_url).Trim().Split(' ')[0].ToLower()
             if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower() -ne $want) { Add-Result 'L' 'Download' 'FAIL' 'Pruefsumme falsch - nichts veraendert'; return }
             Add-Result 'L' 'Download' 'OK' 'SHA-256 geprueft'
         }
@@ -1093,6 +1117,47 @@ Register-Action 'L6' 'L' '2H4Y System auf den Stick spielen / aktualisieren (Boo
     finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
 }
 
+function Find-StickFwEntry {
+    # 1. eigener Eintrag "2H4Y Stick" (vom 2H4Y System angelegt), 2. Modellname des Sticks, 3. USB-Stichworte (ohne Netzwerk-Boot)
+    $entries = Get-FwEntries
+    $own = $entries | Where-Object { $_.Desc -match '2H4Y' } | Select-Object -First 1
+    if ($own) { return $own }
+    $model = ''
+    try { $model = ((Get-StickInfo).Disk.FriendlyName -split '\s+')[0] } catch {}
+    $cand = $entries | Where-Object { $_.Desc -notmatch 'Windows Boot Manager|PXE|IPv4|IPv6|Network|Netzwerk|LAN|Shell|Setup|Diagnos' }
+    if ($model.Length -ge 3) { $m = $cand | Where-Object { $_.Desc -match [regex]::Escape($model) } | Select-Object -First 1; if ($m) { return $m } }
+    return ($cand | Where-Object { $_.Desc -match 'USB|Removable|Wechsel|Flash|Stick|UEFI:\s' } | Select-Object -First 1)
+}
+
+Register-Action 'L7' 'L' 'Stick-Start erzwingen: PC immer zuerst vom Stick starten' 'repair' {
+    if ($env:firmware_type -ne 'UEFI') {
+        Add-Result 'L' 'Stick-Start' 'INFO' 'BIOS/Legacy-PC: Reihenfolge nur im BIOS-Setup (F2/Entf) - USB an die erste Stelle'; return
+    }
+    $e = Find-StickFwEntry
+    if (-not $e) {
+        Add-Result 'L' 'Stick-Start' 'INFO' 'Die Firmware hat (noch) keinen festen Eintrag fuer den Stick. Einmal vom Stick starten ("Neustart ins Boot-System") und dort im Menue F > AN waehlen - das legt den Eintrag an.'
+        return
+    }
+    Write-Warn ("Ab jetzt startet dieser PC zuerst '{0}'. Steckt der Stick nicht, startet Windows wie gewohnt." -f $e.Desc)
+    if (-not (Confirm-Step 'Stick-Start dauerhaft erzwingen?')) { return }
+    $before = (Get-FirmwareOrder) -join ','
+    $rc = Invoke-Native 'bcdedit.exe' @('/set', '{fwbootmgr}', 'displayorder', $e.Id, '/addfirst')
+    $order = Get-FirmwareOrder
+    if ($rc -eq 0 -and $order.Count -gt 0 -and $order[0] -eq $e.Id) {
+        Add-Content -LiteralPath (Join-Path $script:ReportDir 'Bootreihenfolge.log') -Value ("{0} {1} vorher: {2}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $env:COMPUTERNAME, $before) -ErrorAction SilentlyContinue
+        Add-Result 'L' 'Stick-Start' 'OK' ("erzwungen: '{0}' steht an erster Stelle. Startet trotzdem Windows: im BIOS-Setup 'Fast Boot' aus, 'USB Boot' an." -f $e.Desc)
+        if ($e.Desc -notmatch '2H4Y') { Add-Result 'L' 'Hinweis' 'INFO' 'Das ist ein Eintrag der Firmware - manche PCs loeschen ihn ohne Stick. Dauerhafter: im 2H4Y System Menue F > AN.' }
+    } else { Add-Result 'L' 'Stick-Start' 'FAIL' "Firmware hat die Reihenfolge nicht uebernommen (Exitcode $rc) - dann im BIOS-Setup USB nach oben" }
+}
+
+Register-Action 'L8' 'L' 'Stick-Start aufheben (wieder normal starten)' 'repair' {
+    if ($env:firmware_type -ne 'UEFI') { Add-Result 'L' 'Stick-Start' 'INFO' 'BIOS/Legacy-PC: Reihenfolge im BIOS-Setup zuruecksetzen'; return }
+    $rc = Invoke-Native 'bcdedit.exe' @('/set', '{fwbootmgr}', 'displayorder', '{bootmgr}', '/addfirst')
+    $order = Get-FirmwareOrder
+    if ($rc -eq 0 -and $order.Count -gt 0 -and $order[0] -eq $script:BootMgrGuid) { Add-Result 'L' 'Stick-Start' 'OK' 'aufgehoben - Windows Boot Manager wieder an erster Stelle' }
+    else { Add-Result 'L' 'Stick-Start' 'FAIL' "nicht moeglich (Exitcode $rc)" }
+}
+
 Register-Action 'L4' 'L' 'Neustart ins Boot-System vom Stick' 'reboot' {
     if (-not (Test-Path -LiteralPath (Join-Path $script:StickRoot '2H4Y\SYSTEM\system.sfs'))) {
         Add-Result 'L' 'Neustart' 'INFO' 'Auf diesem Stick ist noch kein 2H4Y System - erst "auf den Stick spielen"'; return
@@ -1100,16 +1165,7 @@ Register-Action 'L4' 'L' 'Neustart ins Boot-System vom Stick' 'reboot' {
     # Firmware-Eintrag des Sticks suchen: zuerst nach dem Modellnamen, sonst nach USB-Stichworten (ohne Netzwerk-Boot)
     $model = ''
     try { $model = ((Get-StickInfo).Disk.FriendlyName -split '\s+')[0] } catch {}
-    $txt = Get-NativeOutput 'bcdedit.exe' @('/enum', 'firmware')
-    $entries = @(); $cur = $null
-    foreach ($l in ($txt -split "`r?`n")) {
-        if ($l -match '^\S+\s+(\{[0-9a-fA-F-]+\})\s*$') { $cur = $Matches[1] }
-        elseif ($cur -and $l -match '^description\s+(.+)$') { $entries += [pscustomobject]@{ Id = $cur; Desc = $Matches[1].Trim() }; $cur = $null }
-    }
-    $cand = $entries | Where-Object { $_.Desc -notmatch 'Windows Boot Manager|PXE|IPv4|IPv6|Network|Netzwerk|LAN|Shell|Setup|Diagnos' }
-    $usb = $null
-    if ($model.Length -ge 3) { $usb = $cand | Where-Object { $_.Desc -match [regex]::Escape($model) } | Select-Object -First 1 }
-    if (-not $usb) { $usb = $cand | Where-Object { $_.Desc -match 'USB|Removable|Wechsel|Flash|Stick|UEFI:\s' } | Select-Object -First 1 }
+    $usb = Find-StickFwEntry
     if ($usb) {
         $rc = Invoke-Native 'bcdedit.exe' @('/set', '{fwbootmgr}', 'bootsequence', $usb.Id)
         if ($rc -eq 0) {
