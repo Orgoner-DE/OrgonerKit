@@ -32,14 +32,23 @@ jobs:
           npm version "$V" --no-git-tag-version --allow-same-version
           sed -i "s/const VERSION = \"[0-9.]*\"/const VERSION = \"$V\"/" index.html
           echo "APPV=$V" >> $GITHUB_ENV
+      - name: Build-Abhängigkeiten (deb)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fakeroot dpkg >/dev/null
       - run: npm install
-      - run: npx electron-builder --linux AppImage --publish never
+      - run: npx electron-builder --linux AppImage deb --publish never
+      - run: ls -la dist
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: secnetlinux-${{ github.run_number }}
           name: 2H4Y SECNET Linux ${{ env.APPV }} (xray ${{ env.XRAY_TAG }})
           body: |
-            2H4Y SECNET für Linux (AppImage). Netzwerk + Port-Scanner + WLAN (nmcli) + xray-Web-Scan (linux_amd64 gebündelt).
-            Ausführbar machen (chmod +x) und starten. Nur eigenes Netz / Ziele mit Erlaubnis.
-          files: dist/*.AppImage
+            2H4Y SECNET für Linux. Netzwerk + Port-Scanner + WLAN (nmcli) + xray-Web-Scan (linux_amd64 gebündelt).
+            INSTALLATION:
+            • Debian/Ubuntu/Mint: .deb herunterladen, Doppelklick (Software-Center) ODER: sudo apt install ./2H4Y-SECNET-*.deb
+            • Andere Distros: AppImage + install.sh in denselben Ordner, dann: chmod +x install.sh && ./install.sh  (legt Menüeintrag + Icon an)
+            Nur eigenes Netz / Ziele mit Erlaubnis.
+          files: |
+            dist/*.AppImage
+            dist/*.deb
+            install.sh

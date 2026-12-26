@@ -13,6 +13,15 @@
     "files": ["main.js", "index.html", "build/icon.png"],
     "extraResources": [ { "from": "build/xray", "to": "xray" } ],
     "directories": { "output": "dist" },
-    "linux": { "target": ["AppImage"], "icon": "build/icon.png", "category": "Network", "artifactName": "2H4Y-SECNET-${version}.${ext}" }
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "icon": "build/icon.png",
+      "category": "Network",
+      "maintainer": "2HARD4YOU <orgoner@users.noreply.github.com>",
+      "synopsis": "Netzwerk-Sicherheits-Tool",
+      "desktop": { "Name": "2H4Y SECNET", "Categories": "Network;System;Security;" },
+      "artifactName": "2H4Y-SECNET-${version}.${ext}"
+    },
+    "deb": { "depends": ["libgtk-3-0", "libnotify4", "libnss3", "libxss1", "libxtst6", "xdg-utils", "libatspi2.0-0", "libsecret-1-0"] }
   }
 }

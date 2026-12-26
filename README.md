@@ -11,7 +11,7 @@ Netzwerk-Sicherheits-Tool (Electron). 2HARD4YOU · Mittelthüringen 777. Rein de
 - **Daten:** RX/TX + Live-Rate aus /proc/net/dev. **Update-Funktion** + Auto-Build.
 
 ## Start
-AppImage herunterladen, `chmod +x *.AppImage`, starten. Für WLAN-Scan wird NetworkManager (nmcli) genutzt.
+**Debian/Ubuntu/Mint:** `.deb` per Doppelklick (Software-Center) oder `sudo apt install ./2H4Y-SECNET-*.deb`. **Andere Distros:** AppImage + `install.sh` in einen Ordner, dann `chmod +x install.sh && ./install.sh` (Menüeintrag + Icon). Für WLAN-Scan wird NetworkManager (nmcli) genutzt.
 
 ## Build
 Push auf `secnet-linux` → GitHub Actions lädt das xray-linux-Binary, baut die AppImage, Release `secnetlinux-<N>`.
