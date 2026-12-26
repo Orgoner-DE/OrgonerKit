@@ -1,0 +1,13 @@
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  User 0 active services:
+  * ServiceRecord{6a0eec6 u0 de.h4y.hoerwaechter/.WatchService}
+    intent={cmp=de.h4y.hoerwaechter/.WatchService}
+    packageName=de.h4y.hoerwaechter
+    processName=de.h4y.hoerwaechter
+    baseDir=/data/app/de.h4y.hoerwaechter-IMRN09ek72ttgOO69kl0-g==/base.apk
+    dataDir=/data/user/0/de.h4y.hoerwaechter
+    app=ProcessRecord{1434a85 4245:de.h4y.hoerwaechter/u0a146}
+    isForeground=true foregroundId=7 foregroundNoti=Notification(channel=hw_run pri=0 contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0x00000000 vis=PRIVATE)
+    createTime=-20s633ms startingBgTimeout=--
+    lastActivity=-11s241ms restartTime=-20s632ms createdFromFg=true
+    startRequested=true delayedStop=false stopIfKilled=false callStart=true lastStartId=2
