@@ -11,10 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Version = 1.1.<run>
+      - name: Version = 1.2.<run>
         shell: pwsh
         run: |
-          $v = "1.1.${{ github.run_number }}"
+          $v = "1.2.${{ github.run_number }}"
           Set-Content -Path stick/2H4Y/WIN/VERSION -Value $v -NoNewline -Encoding ascii
           "APPV=$v" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
@@ -42,7 +42,7 @@ jobs:
         shell: powershell
         run: |
           $s = "stick/2H4Y/WIN/StickDoc.ps1"
-          foreach ($id in 'A1','A8','A9','B7','W1','C9','C10','D2') {
+          foreach ($id in 'A1','A8','A9','B7','W1','L1','C9','C10','D2') {
             powershell -NoProfile -ExecutionPolicy Bypass -File $s -Run $id -NoPause
             if ($LASTEXITCODE) { throw "$id fehlgeschlagen" }
           }
@@ -100,6 +100,30 @@ jobs:
           if ((Get-Content S:\EFI\BOOT\BOOTX64.EFI -Raw) -ne 'bootdoktor') { throw 'Boot-Doktor nicht wiederhergestellt' }
           if (-not (Test-Path S:\2H4Y\WIN\StickDoc.ps1)) { throw 'StickDoc weg' }
           'WIN10-TEST OK'
+          # --- Teil B: 2H4Y System auf den Stick (echtes Release), dann Windows 10 dazu, dann wieder weg
+          $ErrorActionPreference = 'Continue'
+          powershell -NoProfile -ExecutionPolicy Bypass -File S:\2H4Y\WIN\StickDoc.ps1 -Run L6 -Yes -NoPause
+          $ErrorActionPreference = 'Stop'
+          foreach ($f in 'S:\2H4Y\SYSTEM\system.sfs','S:\2H4Y\BOOT\vmlinuz','S:\2H4Y\BOOT\initrd.img','S:\2H4Y\BOOT\system.id','S:\EFI\ubuntu\grub.cfg','S:\EFI\BOOT\grubx64.efi','S:\2H4Y\WIN\StickDoc.ps1') { if (-not (Test-Path $f)) { throw "fehlt nach L6: $f" } }
+          $shim = (Get-FileHash S:\EFI\BOOT\BOOTX64.EFI).Hash
+          if ((Get-Item S:\EFI\BOOT\BOOTX64.EFI).Length -lt 100000) { throw 'BOOTX64.EFI ist nicht der 2H4Y-Lader' }
+          if (-not (Get-ChildItem S:\2H4Y -Directory -Filter 'BOOT-BACKUP-*')) { throw 'alter Bootloader nicht gesichert' }
+          'L6 OK'
+          $ErrorActionPreference = 'Continue'
+          powershell -NoProfile -ExecutionPolicy Bypass -File S:\2H4Y\WIN\StickDoc.ps1 -Run W3 -Iso D:\fakeiso -Edition Pro -Yes -NoPause
+          $ErrorActionPreference = 'Stop'
+          if ((Get-FileHash S:\EFI\BOOT\BOOTX64.EFI).Hash -ne $shim) { throw 'W3 hat den 2H4Y-Lader ueberschrieben' }
+          if ((Get-Content S:\EFI\2H4Y\winsetup.efi -Raw).Trim() -ne 'x') { throw 'Windows-Setup nicht eingehaengt' }
+          foreach ($f in 'S:\2H4Y\WINLOAD\ready','S:\autounattend.xml','S:\sources\install.wim') { if (-not (Test-Path $f)) { throw "fehlt nach W3: $f" } }
+          'W3 mit 2H4Y-Startmenue OK'
+          $ErrorActionPreference = 'Continue'
+          powershell -NoProfile -ExecutionPolicy Bypass -File S:\2H4Y\WIN\StickDoc.ps1 -Run W6 -Yes -NoPause
+          $ErrorActionPreference = 'Stop'
+          if (Test-Path S:\sources) { throw 'sources nicht entfernt' }
+          if (Test-Path S:\EFI\2H4Y) { throw 'winsetup nicht entfernt' }
+          if ((Get-FileHash S:\EFI\BOOT\BOOTX64.EFI).Hash -ne $shim) { throw 'W6 hat den 2H4Y-Lader entfernt' }
+          if (-not (Test-Path S:\2H4Y\SYSTEM\system.sfs)) { throw 'W6 hat das System entfernt' }
+          '2H4Y-SYSTEM-TEST OK'
 
       - name: Paket bauen
         shell: pwsh

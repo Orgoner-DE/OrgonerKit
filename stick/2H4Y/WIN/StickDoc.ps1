@@ -6,10 +6,11 @@
     1  Allgemeine Fehlerbehebung
     2  Start & Boot (Fehler 1962, Bootreihenfolge, Wiederherstellung)
     3  Windows 10 (bootfaehiger Installationsstick mit Autoskript, Rueckkehr von Windows 11)
-    4  Security - Microsoft (Defender, Offline-Scan vor dem Windows-Start, Safety Scanner)
-    5  Autostart (laeuft von allein: bei jedem Windows-Start und/oder beim Einstecken)
-    6  Update
-    7  Komplett-Check (alles Ungefaehrliche automatisch, mit Bericht)
+    4  2H4Y System (eigene Linux-Umgebung: in Windows als WSL und beim Booten vom Stick)
+    5  Security - Microsoft (Defender, Offline-Scan vor dem Windows-Start, Safety Scanner)
+    6  Autostart (laeuft von allein: bei jedem Windows-Start und/oder beim Einstecken)
+    7  Update
+    8  Komplett-Check (alles Ungefaehrliche automatisch, mit Bericht)
 
   Aufruf:  START.cmd  (Doppelklick)   oder   StickDoc.ps1 [-Run <Id|Check>] [-NoPause] [-SelfTest]
 #>
@@ -142,6 +143,7 @@ $script:Categories = [ordered]@{
     'A' = 'Allgemeine Fehlerbehebung'
     'B' = 'Start & Boot (Fehler 1962)'
     'W' = 'Windows 10 (Installationsstick / zurueck von 11)'
+    'L' = '2H4Y System (Linux - auch beim Booten)'
     'C' = 'Security - Microsoft'
     'D' = 'Autostart (laeuft von allein)'
     'E' = 'Update'
@@ -788,8 +790,16 @@ Register-Action 'W3' 'W' 'Stick zum Windows-10-Installationsstick machen (bootfa
         if (-not (Confirm-Step "Windows-10-$Edition-Installation auf den Stick schreiben? StickDoc und Berichte bleiben drauf")) { return }
 
         $root = $script:StickRoot
+        # 2H4Y System / WinLoader auf dem Stick: deren Startmenue bleibt, Windows-Setup wird eingehaengt
+        $own = Test-Path -LiteralPath (Join-Path $root '2H4Y\BOOT\winloader.id')
+        $shimBak = $null
+        if ($own) {
+            $shimBak = Join-Path $env:TEMP ('h4yshim-' + [guid]::NewGuid().ToString('N'))
+            Copy-Item -LiteralPath (Join-Path $root 'EFI\BOOT\BOOTX64.EFI') -Destination $shimBak -Force
+            Add-Result 'W' '2H4Y-Startmenue' 'INFO' 'bleibt - Windows-Setup wird dort eingehaengt'
+        }
         # vorhandenen Boot-Doktor / alten Bootloader sichern
-        if (Test-Path -LiteralPath (Join-Path $root 'EFI')) {
+        elseif (Test-Path -LiteralPath (Join-Path $root 'EFI')) {
             $bk = Join-Path $root ('2H4Y\BOOT-BACKUP-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
             New-Item -ItemType Directory -Force -Path $bk | Out-Null
             foreach ($it in 'EFI', 'boot', 'syslinux', 'bootmgr', 'bootmgr.efi') {
@@ -802,7 +812,15 @@ Register-Action 'W3' 'W' 'Stick zum Windows-10-Installationsstick machen (bootfa
         $rs = $src.TrimEnd('\'); if ($rs -match '^[A-Za-z]:$') { $rs += '\.' }
         $rd = $root.TrimEnd('\'); if ($rd -match '^[A-Za-z]:$') { $rd += '\.' }
         & robocopy.exe $rs $rd /E /XF install.wim install.esd autorun.inf /R:1 /W:1 /NFL /NDL /NJH /NP | Out-Null
-        if ($LASTEXITCODE -ge 8) { Add-Result 'W' 'Kopieren' 'FAIL' "robocopy Fehler $LASTEXITCODE"; return }
+        $rcCopy = $LASTEXITCODE
+        if ($own) {
+            New-Item -ItemType Directory -Force -Path (Join-Path $root 'EFI\2H4Y') | Out-Null
+            $winEfi = Join-Path $src 'efi\boot\bootx64.efi'
+            if (Test-Path -LiteralPath $winEfi) { Copy-Item -LiteralPath $winEfi -Destination (Join-Path $root 'EFI\2H4Y\winsetup.efi') -Force }
+            Copy-Item -LiteralPath $shimBak -Destination (Join-Path $root 'EFI\BOOT\BOOTX64.EFI') -Force
+            Remove-Item -LiteralPath $shimBak -Force -ErrorAction SilentlyContinue
+        }
+        if ($rcCopy -ge 8) { Add-Result 'W' 'Kopieren' 'FAIL' "robocopy Fehler $rcCopy"; return }
         Get-ChildItem -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\2H4Y\\' -and ($_.Attributes -band [IO.FileAttributes]::ReadOnly) } | ForEach-Object { $_.Attributes = $_.Attributes -bxor [IO.FileAttributes]::ReadOnly }
 
         Write-Info "bereite Windows 10 $Edition vor (Export, bei Bedarf in 3,8-GB-Teile fuer FAT32) ..."
@@ -821,7 +839,7 @@ Register-Action 'W3' 'W' 'Stick zum Windows-10-Installationsstick machen (bootfa
 
         # BIOS/Legacy-Start zusaetzlich zu UEFI
         $bs = Join-Path $src 'boot\bootsect.exe'
-        if ((Test-Path -LiteralPath $bs) -and $s.Disk.BusType -eq 'USB') {
+        if ((Test-Path -LiteralPath $bs) -and $s.Disk.BusType -eq 'USB' -and -not $own) {
             $rc = Invoke-Native $bs @('/nt60', "$($s.Letter):", '/force', '/mbr')
             if ($s.Disk.PartitionStyle -eq 'MBR' -and $s.Partition) { Set-Partition -DriveLetter $s.Letter -IsActive $true -ErrorAction SilentlyContinue }
             Add-Result 'W' 'Startbereich (BIOS)' $(if ($rc -eq 0) {'OK'} else {'WARN'}) $(if ($rc -eq 0) {'BIOS- und UEFI-Start'} else {"bootsect Exitcode $rc - UEFI-Start geht trotzdem"})
@@ -829,6 +847,7 @@ Register-Action 'W3' 'W' 'Stick zum Windows-10-Installationsstick machen (bootfa
 
         Write-Autounattend (Join-Path $root 'autounattend.xml') $Edition
         Write-PostInstall (Join-Path $root '2H4Y\WIN10')
+        if ($own) { New-Item -ItemType Directory -Force -Path (Join-Path $root '2H4Y\WINLOAD') | Out-Null; Set-Content -LiteralPath (Join-Path $root '2H4Y\WINLOAD\ready') -Value 'von StickDoc' -Encoding ASCII }
         [xml](Get-Content -LiteralPath (Join-Path $root 'autounattend.xml') -Raw) | Out-Null
         Add-Result 'W' 'Autoskript' 'OK' 'autounattend.xml: Deutsch, Lizenzvertrag, Edition, Datenschutz und Online-Konto werden automatisch erledigt; nach dem ersten Anmelden laeuft der StickDoc-Check'
         @{ Edition = $Edition; Built = (Get-Date).ToString('o'); Iso = (Split-Path $iso -Leaf) } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root '2H4Y\WIN10\stick.json') -Encoding UTF8
@@ -867,6 +886,12 @@ Register-Action 'W6' 'W' 'Windows-10-Teile vom Stick entfernen (Boot-Doktor zuru
     $root = $script:StickRoot
     if (-not (Test-Path -LiteralPath (Join-Path $root 'sources\boot.wim')) -and -not (Test-Path -LiteralPath (Join-Path $root 'autounattend.xml'))) { Add-Result 'W' 'Entfernen' 'INFO' 'keine Windows-10-Installation auf dem Stick'; return }
     if (-not (Confirm-Step 'Windows-10-Installationsdateien vom Stick loeschen?')) { return }
+    if (Test-Path -LiteralPath (Join-Path $root '2H4Y\BOOT\winloader.id')) {
+        foreach ($it in $script:Win10Items) { if ($it -ne 'efi') { Remove-Item -LiteralPath (Join-Path $root $it) -Recurse -Force -ErrorAction SilentlyContinue } }
+        foreach ($it in 'EFI\Microsoft', 'EFI\2H4Y', '2H4Y\WIN10', '2H4Y\WINLOAD\ready') { Remove-Item -LiteralPath (Join-Path $root $it) -Recurse -Force -ErrorAction SilentlyContinue }
+        Add-Result 'W' 'Entfernen' 'OK' 'Windows 10 entfernt - das 2H4Y-Startmenue bleibt'
+        return
+    }
     foreach ($it in $script:Win10Items) { Remove-Item -LiteralPath (Join-Path $root $it) -Recurse -Force -ErrorAction SilentlyContinue }
     Remove-Item -LiteralPath (Join-Path $root '2H4Y\WIN10') -Recurse -Force -ErrorAction SilentlyContinue
     $bk = Get-ChildItem -LiteralPath (Join-Path $root '2H4Y') -Directory -Filter 'BOOT-BACKUP-*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
@@ -875,6 +900,239 @@ Register-Action 'W6' 'W' 'Windows-10-Teile vom Stick entfernen (Boot-Doktor zuru
         Remove-Item -LiteralPath $bk.FullName -Recurse -Force -ErrorAction SilentlyContinue
         Add-Result 'W' 'Entfernen' 'OK' 'Windows 10 entfernt, vorheriger Bootloader (Boot-Doktor) wiederhergestellt'
     } else { Add-Result 'W' 'Entfernen' 'OK' 'Windows 10 entfernt' }
+}
+
+# ---------------------------------------------------------------- L 2H4Y System (Linux)
+# Dieselbe Linux-Umgebung wie beim Booten vom Stick - in Windows als WSL-Distribution "2H4Y".
+
+$script:WslName = '2H4Y'
+$script:WslDir  = Join-Path $env:ProgramData '2H4Y\Linux'
+$script:WslLnk  = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) '2H4Y System.lnk'
+
+function Test-WslPresent {
+    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { return $false }
+    $env:WSL_UTF8 = '1'
+    & wsl.exe --status *> $null
+    return ($LASTEXITCODE -eq 0)
+}
+
+function Get-WslDistros {
+    $env:WSL_UTF8 = '1'
+    $raw = & wsl.exe -l -q 2>$null
+    return @($raw | ForEach-Object { ($_ -replace "`0", '').Trim() } | Where-Object { $_ })
+}
+
+function Test-H4yInstalled { return (Test-WslPresent) -and ((Get-WslDistros) -contains $script:WslName) }
+
+function Get-H4yWslPackage {
+    # 1. vom Stick, 2. von GitHub (Release system-*)
+    $local = Get-ChildItem -LiteralPath (Join-Path $script:StickRoot '2H4Y\SYSTEM') -Filter '2H4Y-System-*-wsl.tar.gz' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+    if ($local) { return $local.FullName }
+    $h = @{ 'User-Agent' = '2H4Y-StickDoc' }
+    $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$($script:UpdateRepo)/releases?per_page=50" -Headers $h -TimeoutSec 15 -ErrorAction Stop
+    $best = $null
+    foreach ($r in $rels) {
+        if ($r.draft -or -not $r.tag_name.StartsWith('system-')) { continue }
+        try { $v = [version]$r.tag_name.Substring(7) } catch { continue }
+        if (-not $best -or $v -gt $best.V) { $best = [pscustomobject]@{ V = $v; R = $r } }
+    }
+    if (-not $best) { throw 'kein 2H4Y System auf GitHub gefunden' }
+    $tar = $best.R.assets | Where-Object { $_.name -like '*-wsl.tar.gz' } | Select-Object -First 1
+    $sha = $best.R.assets | Where-Object { $_.name -eq "$($tar.name).sha256" } | Select-Object -First 1
+    if (-not $tar) { throw 'WSL-Paket fehlt im Release' }
+    $dl = Join-Path $script:WslDir 'download'; New-Item -ItemType Directory -Force -Path $dl | Out-Null
+    $file = Join-Path $dl $tar.name
+    if (-not (Test-Path -LiteralPath $file)) {
+        Write-Info "lade $($tar.name) ($([math]::Round($tar.size/1MB)) MB) ..."
+        $pp = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest -Uri $tar.browser_download_url -OutFile "$file.part" -UseBasicParsing -ErrorAction Stop
+        $ProgressPreference = $pp
+        Move-Item -LiteralPath "$file.part" -Destination $file -Force
+    }
+    if ($sha) {
+        $want = ((Invoke-WebRequest -Uri $sha.browser_download_url -UseBasicParsing).Content -as [string]).Trim().Split(' ')[0].ToLower()
+        if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLower() -ne $want) { Remove-Item -LiteralPath $file -Force; throw 'Pruefsumme falsch - Download verworfen' }
+    }
+    return $file
+}
+
+function New-H4yShortcut {
+    try {
+        $ico = Join-Path $script:WslDir 'stickdoc.ico'
+        Copy-Item -LiteralPath (Join-Path $script:Here 'stickdoc.ico') -Destination $ico -Force -ErrorAction SilentlyContinue
+        $sh = New-Object -ComObject WScript.Shell
+        $l = $sh.CreateShortcut($script:WslLnk)
+        $l.TargetPath = "$env:windir\System32\wsl.exe"
+        $l.Arguments = "-d $($script:WslName) -u root -- /usr/local/bin/2h4y"
+        $l.Description = '2H4Y System (Linux) - 2HARD4YOU // MITTELTHUERINGEN 777'
+        if (Test-Path -LiteralPath $ico) { $l.IconLocation = $ico }
+        $l.Save()
+        return $true
+    } catch { return $false }
+}
+
+Register-Action 'L1' 'L' 'Status: Linux-Subsystem und 2H4Y System' 'info' {
+    if (-not (Get-Command wsl.exe -ErrorAction SilentlyContinue)) { Add-Result 'L' 'WSL' 'INFO' 'nicht vorhanden - Aktion "In Windows installieren" richtet es ein'; return }
+    if (Test-WslPresent) { Add-Result 'L' 'WSL' 'OK' 'Linux-Subsystem vorhanden' } else { Add-Result 'L' 'WSL' 'INFO' 'Linux-Subsystem noch nicht eingerichtet' ; return }
+    if (Test-H4yInstalled) {
+        $env:WSL_UTF8 = '1'
+        $v = (& wsl.exe -d $script:WslName -u root -- cat /usr/lib/2h4y/VERSION 2>$null | Select-Object -First 1)
+        Add-Result 'L' '2H4Y System' 'OK' ("installiert (v{0}) - Verknuepfung '2H4Y System' auf dem Desktop" -f $v)
+    } else { Add-Result 'L' '2H4Y System' 'INFO' 'nicht installiert' }
+    $stickSys = Test-Path -LiteralPath (Join-Path $script:StickRoot '2H4Y\SYSTEM\system.sfs')
+    Add-Result 'L' 'Boot-System auf dem Stick' $(if ($stickSys) {'OK'} else {'INFO'}) $(if ($stickSys) {'vorhanden - startet beim Booten vom Stick'} else {'nicht drauf - mit der Handy-App StickFlash aufspielen'})
+} -InCheck
+
+Register-Action 'L2' 'L' '2H4Y System in Windows installieren / aktualisieren' 'repair' {
+    if (-not (Test-WslPresent)) {
+        Write-Warn 'Das Linux-Subsystem (WSL) von Microsoft fehlt noch. Es wird jetzt eingerichtet (Internet noetig).'
+        if (-not (Confirm-Step 'WSL jetzt installieren? Danach ist ein Neustart noetig.')) { return }
+        $rc = Invoke-Native 'wsl.exe' @('--install', '--no-distribution')
+        if ($rc -ne 0) { $rc = Invoke-Native 'dism.exe' @('/online', '/enable-feature', '/featurename:Microsoft-Windows-Subsystem-Linux', '/all', '/norestart'); [void](Invoke-Native 'dism.exe' @('/online', '/enable-feature', '/featurename:VirtualMachinePlatform', '/all', '/norestart')) }
+        Add-Result 'L' 'WSL' 'INFO' 'eingerichtet - PC neu starten, dann diese Aktion nochmal ausfuehren'
+        return
+    }
+    try { $pkg = Get-H4yWslPackage } catch { Add-Result 'L' '2H4Y System' 'FAIL' $_.Exception.Message; return }
+    Add-Result 'L' 'Paket' 'OK' (Split-Path $pkg -Leaf)
+    if (Test-H4yInstalled) {
+        Write-Warn 'Update ersetzt die Linux-Umgebung. Eigene Dateien in Linux (/root) gehen dabei verloren; Berichte liegen in C:\Users\Public\2H4Y.'
+        if (-not (Confirm-Step '2H4Y System ersetzen?')) { return }
+        [void](Invoke-Native 'wsl.exe' @('--unregister', $script:WslName))
+    }
+    $disk = Join-Path $script:WslDir 'disk'
+    New-Item -ItemType Directory -Force -Path $disk | Out-Null
+    $rc = Invoke-Native 'wsl.exe' @('--import', $script:WslName, $disk, $pkg, '--version', '2')
+    if ($rc -ne 0) {
+        Write-Warn 'WSL 2 nicht moeglich (Virtualisierung aus?) - versuche WSL 1'
+        $rc = Invoke-Native 'wsl.exe' @('--import', $script:WslName, $disk, $pkg, '--version', '1')
+    }
+    if ($rc -ne 0) { Add-Result 'L' '2H4Y System' 'FAIL' "Import fehlgeschlagen (Exitcode $rc) - Virtualisierung im BIOS einschalten (Intel VT-x / AMD SVM)"; return }
+    $lnk = New-H4yShortcut
+    Add-Result 'L' '2H4Y System' 'OK' ("installiert" + $(if ($lnk) { " - Verknuepfung '2H4Y System' auf dem Desktop" } else { '' }))
+}
+
+Register-Action 'L3' 'L' '2H4Y System starten (in Windows)' 'info' {
+    if (-not (Test-H4yInstalled)) {
+        Add-Result 'L' '2H4Y System' 'INFO' 'noch nicht installiert'
+        if (-not $script:Unattended -and (Confirm-Step 'Jetzt installieren?')) { & ($script:Actions | Where-Object Id -eq 'L2').Do }
+        if (-not (Test-H4yInstalled)) { return }
+    }
+    Start-Process -FilePath 'wsl.exe' -ArgumentList @('-d', $script:WslName, '-u', 'root', '--', '/usr/local/bin/2h4y')
+    Add-Result 'L' '2H4Y System' 'OK' 'gestartet (eigenes Fenster)'
+}
+
+function Get-H4yRelease([string]$Suffix) {
+    $h = @{ 'User-Agent' = '2H4Y-StickDoc' }
+    $rels = Invoke-RestMethod -Uri "https://api.github.com/repos/$($script:UpdateRepo)/releases?per_page=50" -Headers $h -TimeoutSec 15 -ErrorAction Stop
+    $best = $null
+    foreach ($r in $rels) {
+        if ($r.draft -or -not $r.tag_name.StartsWith('system-')) { continue }
+        try { $v = [version]$r.tag_name.Substring(7) } catch { continue }
+        if (-not $best -or $v -gt $best.V) { $best = [pscustomobject]@{ V = $v; R = $r } }
+    }
+    if (-not $best) { throw 'kein 2H4Y System auf GitHub gefunden' }
+    $f = $best.R.assets | Where-Object { $_.name -like "*$Suffix" } | Select-Object -First 1
+    $c = $best.R.assets | Where-Object { $_.name -eq "$($f.name).sha256" } | Select-Object -First 1
+    if (-not $f) { throw "Datei *$Suffix fehlt im Release" }
+    return [pscustomobject]@{ Version = $best.V.ToString(); File = $f; Sha = $c }
+}
+
+Register-Action 'L6' 'L' '2H4Y System auf den Stick spielen / aktualisieren (Boot)' 'repair' {
+    $s = Get-StickInfo
+    if (-not $s.Volume) { Add-Result 'L' 'Stick' 'FAIL' 'Stick-Laufwerk nicht gefunden'; return }
+    $usbOk = ($s.Disk -and ($s.Disk.BusType -eq 'USB')) -or $env:STICKDOC_TEST -eq '1'
+    if (-not $usbOk) { Add-Result 'L' 'Stick' 'FAIL' 'StickDoc laeuft nicht von einem USB-Stick - abgebrochen'; return }
+    if ($s.Volume.FileSystem -ne 'FAT32') { Add-Result 'L' 'Stick' 'FAIL' "Dateisystem $($s.Volume.FileSystem) - der PC startet nur von FAT32. Mit 2H4Y USB Format formatieren."; return }
+    try { $rel = Get-H4yRelease '-boot.zip' } catch { Add-Result 'L' 'GitHub' 'FAIL' $_.Exception.Message; return }
+    $root = $script:StickRoot
+    $have = (Get-Content -LiteralPath (Join-Path $root '2H4Y\BOOT\system.version') -ErrorAction SilentlyContinue | Select-Object -First 1)
+    Add-Result 'L' 'Version' 'INFO' ("GitHub: v{0}   Stick: {1}" -f $rel.Version, $(if ($have) { "v$have" } else { 'noch nicht drauf' }))
+    $need = $rel.File.size + 1100MB
+    if ($s.Volume.SizeRemaining -lt $need) { Add-Result 'L' 'Stick' 'FAIL' ("zu wenig Platz: {0:N1} GB frei, ca. {1:N1} GB noetig" -f ($s.Volume.SizeRemaining / 1GB), ($need / 1GB)); return }
+    if (-not (Confirm-Step ("2H4Y System v{0} ({1:N0} MB) auf den Stick spielen? StickDoc, Berichte und Windows-Dateien bleiben." -f $rel.Version, ($rel.File.size / 1MB)))) { return }
+    $tmp = Join-Path $env:TEMP ('h4ysys-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+        $zip = Join-Path $tmp $rel.File.name
+        Write-Info ("lade {0} ..." -f $rel.File.name)
+        $pp = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest -Uri $rel.File.browser_download_url -OutFile $zip -UseBasicParsing -ErrorAction Stop
+        $ProgressPreference = $pp
+        if ($rel.Sha) {
+            $want = ((Invoke-WebRequest -Uri $rel.Sha.browser_download_url -UseBasicParsing).Content -as [string]).Trim().Split(' ')[0].ToLower()
+            if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower() -ne $want) { Add-Result 'L' 'Download' 'FAIL' 'Pruefsumme falsch - nichts veraendert'; return }
+            Add-Result 'L' 'Download' 'OK' 'SHA-256 geprueft'
+        }
+        $x = Join-Path $tmp 'x'
+        Expand-Archive -LiteralPath $zip -DestinationPath $x -Force
+        $own = Test-Path -LiteralPath (Join-Path $root '2H4Y\BOOT\winloader.id')
+        $winOnStick = (Test-Path -LiteralPath (Join-Path $root 'autounattend.xml')) -and (Test-Path -LiteralPath (Join-Path $root 'sources'))
+        if (-not $own -and (Test-Path -LiteralPath (Join-Path $root 'EFI\BOOT'))) {
+            if ($winOnStick -and (Test-Path -LiteralPath (Join-Path $root 'EFI\BOOT\BOOTX64.EFI'))) {
+                New-Item -ItemType Directory -Force -Path (Join-Path $root 'EFI\2H4Y'), (Join-Path $root '2H4Y\WINLOAD') | Out-Null
+                Copy-Item -LiteralPath (Join-Path $root 'EFI\BOOT\BOOTX64.EFI') -Destination (Join-Path $root 'EFI\2H4Y\winsetup.efi') -Force
+                Set-Content -LiteralPath (Join-Path $root '2H4Y\WINLOAD\ready') -Value 'von StickDoc' -Encoding ASCII
+                Add-Result 'L' 'Windows-Setup' 'OK' 'bleibt startbar - das 2H4Y-Startmenue startet es automatisch'
+            } else {
+                $bk = Join-Path $root ('2H4Y\BOOT-BACKUP-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+                New-Item -ItemType Directory -Force -Path $bk | Out-Null
+                Move-Item -LiteralPath (Join-Path $root 'EFI') -Destination $bk -Force
+                Add-Result 'L' 'Alter Bootloader' 'INFO' "gesichert nach $bk"
+            }
+        }
+        if (Test-Path -LiteralPath (Join-Path $root '2H4Y\WINLOAD\winload.conf')) { Remove-Item -LiteralPath (Join-Path $x '2H4Y\WINLOAD\winload.conf') -Force -ErrorAction SilentlyContinue }
+        Write-Info 'schreibe auf den Stick ...'
+        & robocopy.exe $x ($root.TrimEnd('\') + '\.') /E /R:1 /W:1 /NFL /NDL /NJH /NP | Out-Null
+        if ($LASTEXITCODE -ge 8) { Add-Result 'L' 'Kopieren' 'FAIL' "robocopy Fehler $LASTEXITCODE"; return }
+        if ($have -and $have -ne $rel.Version -and (Test-Path -LiteralPath (Join-Path $root '2H4Y\SYSTEM\persist.img'))) {
+            Set-Content -LiteralPath (Join-Path $root '2H4Y\SYSTEM\persist.reset') -Value "Update von $have auf $($rel.Version)" -Encoding ASCII
+            Add-Result 'L' 'Gespeicherte Aenderungen' 'INFO' 'werden beim naechsten Start zurueckgesetzt (passen nicht zur neuen Version)'
+        }
+        Add-Result 'L' '2H4Y System' 'OK' ("v{0} auf dem Stick - PC vom Stick starten (F12/F11/Esc/F8) oder Aktion 'Neustart ins Boot-System'" -f $rel.Version)
+    } catch { Add-Result 'L' '2H4Y System' 'FAIL' $_.Exception.Message }
+    finally { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+Register-Action 'L4' 'L' 'Neustart ins Boot-System vom Stick' 'reboot' {
+    if (-not (Test-Path -LiteralPath (Join-Path $script:StickRoot '2H4Y\SYSTEM\system.sfs'))) {
+        Add-Result 'L' 'Neustart' 'INFO' 'Auf diesem Stick ist noch kein 2H4Y System - erst "auf den Stick spielen"'; return
+    }
+    # Firmware-Eintrag des Sticks suchen: zuerst nach dem Modellnamen, sonst nach USB-Stichworten (ohne Netzwerk-Boot)
+    $model = ''
+    try { $model = ((Get-StickInfo).Disk.FriendlyName -split '\s+')[0] } catch {}
+    $txt = Get-NativeOutput 'bcdedit.exe' @('/enum', 'firmware')
+    $entries = @(); $cur = $null
+    foreach ($l in ($txt -split "`r?`n")) {
+        if ($l -match '^\S+\s+(\{[0-9a-fA-F-]+\})\s*$') { $cur = $Matches[1] }
+        elseif ($cur -and $l -match '^description\s+(.+)$') { $entries += [pscustomobject]@{ Id = $cur; Desc = $Matches[1].Trim() }; $cur = $null }
+    }
+    $cand = $entries | Where-Object { $_.Desc -notmatch 'Windows Boot Manager|PXE|IPv4|IPv6|Network|Netzwerk|LAN|Shell|Setup|Diagnos' }
+    $usb = $null
+    if ($model.Length -ge 3) { $usb = $cand | Where-Object { $_.Desc -match [regex]::Escape($model) } | Select-Object -First 1 }
+    if (-not $usb) { $usb = $cand | Where-Object { $_.Desc -match 'USB|Removable|Wechsel|Flash|Stick|UEFI:\s' } | Select-Object -First 1 }
+    if ($usb) {
+        $rc = Invoke-Native 'bcdedit.exe' @('/set', '{fwbootmgr}', 'bootsequence', $usb.Id)
+        if ($rc -eq 0) {
+            Add-Result 'L' 'Neustart' 'OK' ("einmalig von '{0}' - Stick steckenlassen; danach startet wieder Windows" -f $usb.Desc)
+            Save-Report | Out-Null
+            [void](Invoke-Native 'shutdown.exe' @('/r', '/t', '10'))
+            return
+        }
+    }
+    Write-Warn 'Kein Starteintrag fuer den Stick in der Firmware gefunden. Windows startet gleich in die erweiterten Startoptionen:'
+    Write-Warn '"Ein Geraet verwenden" > den USB-Stick waehlen. Alternativ beim Einschalten F12/F11/Esc/F8 druecken.'
+    Save-Report | Out-Null
+    [void](Invoke-Native 'shutdown.exe' @('/r', '/o', '/t', '15'))
+    Add-Result 'L' 'Neustart' 'INFO' 'in die erweiterten Startoptionen'
+}
+
+Register-Action 'L5' 'L' '2H4Y System aus Windows entfernen' 'repair' {
+    if (-not (Test-H4yInstalled)) { Add-Result 'L' '2H4Y System' 'INFO' 'nicht installiert'; return }
+    if (-not (Confirm-Step 'Linux-Umgebung 2H4Y aus Windows entfernen? (Der Stick bleibt unveraendert)')) { return }
+    [void](Invoke-Native 'wsl.exe' @('--unregister', $script:WslName))
+    Remove-Item -LiteralPath $script:WslLnk -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $script:WslDir -Recurse -Force -ErrorAction SilentlyContinue
+    Add-Result 'L' '2H4Y System' 'OK' 'entfernt'
 }
 
 # ================================================================== BERICHT
@@ -905,7 +1163,7 @@ function Invoke-Action($a) {
     Write-Line ''
     Write-Line ("  >>> [{0}] {1}" -f $a.Id, $a.Title) Magenta
     if (-not $script:Unattended -and $a.Kind -eq 'reboot' -and -not (Confirm-Step 'Das startet den PC neu bzw. aendert den naechsten Start. Weiter?')) { return }
-    if (-not $script:Unattended -and $a.Kind -eq 'repair' -and $a.Cat -notin 'D','E','W' -and -not (Confirm-Step 'Ausfuehren?')) { return }
+    if (-not $script:Unattended -and $a.Kind -eq 'repair' -and $a.Cat -notin 'D','E','W','L' -and -not (Confirm-Step 'Ausfuehren?')) { return }
     try { & $a.Do } catch { Add-Result $a.Cat $a.Title 'FAIL' $_.Exception.Message }
 }
 
@@ -948,7 +1206,7 @@ function Show-Main {
     if ((Read-Config).UpdateCheckOnStart) { $script:UpdateHint = Test-UpdateQuiet }
     while ($true) {
         Show-Banner
-        if ($script:UpdateHint) { Write-Line "  >>> NEUE VERSION v$($script:UpdateHint) verfuegbar - Menue 6 <<<" Yellow; Write-Line '' }
+        if ($script:UpdateHint) { Write-Line "  >>> NEUE VERSION v$($script:UpdateHint) verfuegbar - Menue 7 <<<" Yellow; Write-Line '' }
         $keys = @($script:Categories.Keys)
         for ($i = 0; $i -lt $keys.Count; $i++) { Write-Line ("   [{0}] {1}" -f ($i + 1), $script:Categories[$keys[$i]]) White }
         $nCheck = $keys.Count + 1; $nRep = $keys.Count + 2

@@ -2,6 +2,7 @@
 =====================================================
 
 START.cmd           Doppelklick -> Menue (fragt nach Administratorrechten)
+2H4Y-SYSTEM.cmd     Doppelklick -> 2H4Y System (eigene Linux-Umgebung) in Windows starten/installieren
 KOMPLETT-CHECK.cmd  Doppelklick -> alles Ungefaehrliche automatisch pruefen, Bericht oeffnet sich
 
 Kategorien im Menue
@@ -13,13 +14,15 @@ Kategorien im Menue
                                 Microsoft holen, Stick zum Win10-Installationsstick machen (UEFI + BIOS,
                                 Autoskript autounattend.xml), Rueckkehr von Windows 11 ohne Neuinstallation
                                 (innerhalb der Frist), Frist verlaengern, Win10-Teile wieder entfernen
-  4 Security - Microsoft        Defender-Status, Signaturen, Schnell-/Komplettscan, Stick scannen,
+  4 2H4Y System (Linux)          dieselbe Linux-Umgebung wie beim Booten vom Stick - in Windows als WSL
+                                installieren, starten, entfernen; auf den Stick spielen; Neustart ins Boot-System
+  5 Security - Microsoft        Defender-Status, Signaturen, Schnell-/Komplettscan, Stick scannen,
                                 Microsoft Defender OFFLINE-Scan (Neustart, scannt VOR dem Windows-Start),
                                 Microsoft Safety Scanner (laedt msert.exe von Microsoft, prueft die Signatur),
                                 Bedrohungsverlauf, Autostart-Eintraege, Firewall/SmartScreen
-  5 Autostart                   richtet eine geplante Aufgabe ein, die VON ALLEIN laeuft:
+  6 Autostart                   richtet eine geplante Aufgabe ein, die VON ALLEIN laeuft:
                                 bei jedem Windows-Start und/oder beim Einstecken eines Sticks
-  6 Update                      neue Version von GitHub holen (Einstellungen bleiben)
+  7 Update                      neue Version von GitHub holen (Einstellungen bleiben)
 
 Warum nicht autorun.inf?
   Windows startet seit Windows 7 nichts mehr automatisch von USB-Sticks (Schutz gegen Viren).
