@@ -1,0 +1,25 @@
+#include <winver.h>
+1 ICON "icon.ico"
+1 VERSIONINFO
+FILEVERSION 8,0,0,0
+PRODUCTVERSION 8,0,0,0
+FILEOS 0x40004
+FILETYPE 0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040704b0"
+    BEGIN
+      VALUE "CompanyName", "2HARD4YOU // Mittelthueringen 777"
+      VALUE "FileDescription", "2H4Y RC TANDEM"
+      VALUE "FileVersion", "8.0.0"
+      VALUE "ProductName", "2H4Y RC TANDEM"
+      VALUE "ProductVersion", "8.0.0"
+      VALUE "OriginalFilename", "TandemLauncher.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x407, 1200
+  END
+END

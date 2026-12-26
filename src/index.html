@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07070c">
+<title>2H4Y RC TANDEM</title>
+<style>
+:root{
+  --mag:#ff2bd6; --cya:#00f0ff; --lime:#b6ff3a; --amber:#ffb01f;
+  --bg:#07070c; --bg2:#0d0d16; --panel:rgba(14,14,26,.82); --line:rgba(0,240,255,.25);
+  --txt:#e9f6ff; --dim:#8da2b5; --ok:#3affa0; --bad:#ff4b6b;
+  --f:'Chakra Petch','Rajdhani','Segoe UI',system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--f);overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;touch-action:none}
+canvas{display:block}
+#gl{position:fixed;inset:0;z-index:0}
+.hidden{display:none!important}
+.mono{font-variant-numeric:tabular-nums}
+button{font-family:var(--f);color:var(--txt);cursor:pointer;border:none;background:none}
+h1,h2,h3{font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+
+/* ===== branding / frame ===== */
+.corner{position:fixed;width:26px;height:26px;border:2px solid var(--cya);z-index:40;pointer-events:none;opacity:.55}
+.corner.tl{top:8px;left:8px;border-right:0;border-bottom:0}
+.corner.tr{top:8px;right:8px;border-left:0;border-bottom:0}
+.corner.bl{bottom:8px;left:8px;border-right:0;border-top:0}
+.corner.br{bottom:8px;right:8px;border-left:0;border-top:0}
+
+/* ===== overlay screens ===== */
+.screen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;
+  background:radial-gradient(120% 90% at 50% -10%,rgba(255,43,214,.12),transparent 55%),
+             radial-gradient(120% 90% at 50% 110%,rgba(0,240,255,.10),transparent 55%),
+             linear-gradient(180deg,#07070c,#0b0b14);
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.scanlines:before{content:"";position:fixed;inset:0;z-index:50;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.14) 0 1px,transparent 1px 3px);mix-blend-mode:multiply;opacity:.5}
+
+.brandbar{display:flex;align-items:center;gap:12px;padding:16px 20px}
+.logo{font-size:clamp(20px,4.6vw,34px);font-weight:700;line-height:.9}
+.logo b{color:var(--mag);text-shadow:0 0 18px rgba(255,43,214,.55)}
+.logo i{color:var(--cya);font-style:normal;text-shadow:0 0 18px rgba(0,240,255,.5)}
+.sub{font-size:11px;letter-spacing:.32em;color:var(--dim)}
+.ver{margin-left:auto;font-size:11px;letter-spacing:.2em;color:var(--dim);text-align:right}
+.ver b{color:var(--lime)}
+
+.menuwrap{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:10px 18px 24px;min-height:0;overflow:auto}
+.title3d{font-size:clamp(34px,9vw,84px);line-height:.86;text-align:center;letter-spacing:.02em}
+.title3d .l1{color:#fff;text-shadow:0 2px 0 #3a0030,0 0 30px rgba(255,43,214,.45)}
+.title3d .l2{color:var(--cya);text-shadow:0 2px 0 #003038,0 0 30px rgba(0,240,255,.4)}
+.tagline{font-size:12px;letter-spacing:.3em;color:var(--dim);margin-top:4px}
+
+.menu{display:grid;grid-template-columns:repeat(2,minmax(150px,230px));gap:12px;width:100%;max-width:520px;margin-top:10px}
+.menu.col1{grid-template-columns:1fr;max-width:360px}
+.mbtn{position:relative;padding:16px 16px;border:1px solid var(--line);background:var(--panel);
+  border-radius:12px;text-align:left;transition:.14s;overflow:hidden}
+.mbtn:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--mag);box-shadow:0 0 12px var(--mag)}
+.mbtn .k{font-size:15px;font-weight:700;letter-spacing:.05em;display:block}
+.mbtn .d{font-size:11px;color:var(--dim);margin-top:3px;letter-spacing:.04em}
+.mbtn:hover,.mbtn.sel{border-color:var(--cya);background:rgba(0,240,255,.08);transform:translateY(-2px)}
+.mbtn:active{transform:translateY(0)}
+.mbtn.primary:before{background:var(--cya);box-shadow:0 0 12px var(--cya)}
+.mbtn.big .k{font-size:19px}
+
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%;max-width:520px}
+.ghost{padding:11px 18px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.02);font-size:13px;letter-spacing:.08em}
+.ghost:hover{border-color:var(--mag);color:#fff}
+.ghost.on{border-color:var(--lime);color:var(--lime)}
+
+/* ===== panels (garage/settings) ===== */
+.panelscreen{position:fixed;inset:0;z-index:35;display:flex;flex-direction:column;background:linear-gradient(180deg,#07070c,#0b0b14)}
+.ptop{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.ptop h2{font-size:18px}
+.ptabs{display:flex;gap:6px;flex-wrap:wrap;padding:10px 18px;border-bottom:1px solid rgba(0,240,255,.12)}
+.ptab{padding:8px 14px;border:1px solid var(--line);border-radius:8px;font-size:12px;letter-spacing:.08em;color:var(--dim)}
+.ptab.on{color:var(--bg);background:var(--cya);border-color:var(--cya);font-weight:700}
+.pbody{flex:1;overflow:auto;padding:16px 18px 24px}
+.pfoot{display:flex;gap:10px;padding:12px 18px;border-top:1px solid var(--line);flex-wrap:wrap}
+
+.card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px;margin-bottom:12px}
+.card h3{font-size:13px;color:var(--cya);letter-spacing:.14em;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:10px;padding:10px;background:rgba(255,255,255,.02);cursor:pointer;transition:.12s}
+.tile.on{border-color:var(--mag);background:rgba(255,43,214,.1)}
+.tile .t{font-size:13px;font-weight:700}
+.tile .s{font-size:10px;color:var(--dim);margin-top:2px}
+
+.set{display:flex;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.set:last-child{border-bottom:0}
+.set .lab{flex:1}.set .lab b{font-size:13px;display:block}.set .lab small{color:var(--dim);font-size:10px}
+.set .val{font-size:13px;color:var(--lime);min-width:52px;text-align:right}
+input[type=range]{-webkit-appearance:none;width:150px;height:4px;border-radius:3px;background:#1e2330;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--cya);box-shadow:0 0 8px var(--cya);cursor:pointer}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{padding:7px 12px;font-size:12px;color:var(--dim);background:transparent}
+.seg button.on{background:var(--mag);color:#fff}
+.sw{width:46px;height:26px;border-radius:14px;background:#1e2330;position:relative;transition:.15s;flex:0 0 auto}
+.sw:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#55606f;transition:.15s}
+.sw.on{background:rgba(0,240,255,.3)}.sw.on:after{left:23px;background:var(--cya);box-shadow:0 0 8px var(--cya)}
+
+/* ===== HUD ===== */
+#hud{position:fixed;inset:0;z-index:20;pointer-events:none;display:none}
+#hud.on{display:block}
+.hud-tl{position:absolute;top:calc(10px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
+.hud-tr{position:absolute;top:calc(10px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));text-align:right}
+.score{font-size:30px;font-weight:700;color:var(--lime);line-height:1;text-shadow:0 0 12px rgba(182,255,58,.5)}
+.score small{font-size:11px;color:var(--dim);display:block;letter-spacing:.2em}
+.combo{font-size:15px;color:var(--amber);margin-top:4px}
+.chase{display:inline-block;margin-top:6px;padding:3px 10px;border:1px solid var(--line);border-radius:20px;font-size:11px;letter-spacing:.18em;color:var(--cya)}
+.spd{font-size:34px;font-weight:700;line-height:1}
+.spd small{font-size:12px;color:var(--dim)}
+.anglebar{width:140px;height:6px;border-radius:4px;background:#161b26;margin-top:8px;overflow:hidden;position:relative}
+.anglebar i{position:absolute;top:0;bottom:0;left:50%;width:2px;background:var(--mag);transform:translateX(-50%)}
+.anglebar u{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,var(--cya),var(--lime));opacity:.8}
+.gyrochip{margin-top:6px;font-size:11px;color:var(--dim)}
+
+.hud-bl{position:absolute;left:calc(12px + env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));pointer-events:auto}
+.hud-br{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));pointer-events:auto;display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+
+/* touch controls */
+.pad{position:absolute;bottom:calc(20px + env(safe-area-inset-bottom));width:140px;height:140px;border-radius:50%;border:1px solid var(--line);
+  background:radial-gradient(circle,rgba(0,240,255,.06),transparent 70%);pointer-events:auto;touch-action:none}
+.pad.left{left:calc(18px + env(safe-area-inset-left))}
+.pad.right{right:calc(18px + env(safe-area-inset-right))}
+.pad .nub{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:rgba(0,240,255,.2);border:1px solid var(--cya)}
+.pad .cap{position:absolute;left:0;right:0;top:-18px;text-align:center;font-size:10px;letter-spacing:.2em;color:var(--dim)}
+.hbtn{width:70px;height:70px;border-radius:50%;border:2px solid var(--mag);background:rgba(255,43,214,.14);
+  color:#fff;font-size:11px;letter-spacing:.14em;font-weight:700;pointer-events:auto;touch-action:none}
+.hbtn.sm{width:52px;height:52px;font-size:10px;border-color:var(--line)}
+.hbtn:active{background:rgba(255,43,214,.4)}
+.icbtn{width:40px;height:40px;border-radius:9px;border:1px solid var(--line);background:var(--panel);font-size:17px;pointer-events:auto}
+
+.msg{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;z-index:22;pointer-events:none}
+.msg .big{font-size:clamp(26px,7vw,54px);font-weight:700;color:#fff;text-shadow:0 0 24px var(--mag)}
+.msg .small{font-size:14px;color:var(--cya);letter-spacing:.2em;margin-top:4px}
+
+.toast{position:fixed;left:50%;bottom:16%;transform:translateX(-50%);z-index:60;background:var(--panel);
+  border:1px solid var(--cya);border-radius:10px;padding:10px 16px;font-size:13px;letter-spacing:.06em;
+  box-shadow:0 10px 30px rgba(0,0,0,.5);opacity:0;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+
+/* boot */
+#boot{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:#07070c}
+#boot .title3d{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.6}}
+.bar{width:min(70vw,300px);height:5px;border-radius:3px;background:#161b26;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--mag),var(--cya));transition:.2s}
+#boot .st{font-size:11px;letter-spacing:.2em;color:var(--dim)}
+
+/* wheel calibration visual */
+.wheelviz{display:flex;gap:16px;flex-wrap:wrap;align-items:center;justify-content:center;padding:10px 0}
+.axgroup{min-width:160px}
+.axrow{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:11px;color:var(--dim)}
+.axrow .n{width:64px}
+.axbar{flex:1;height:8px;border-radius:4px;background:#161b26;position:relative;overflow:hidden}
+.axbar i{position:absolute;top:0;bottom:0;left:50%;width:3px;background:var(--cya);transform:translateX(-50%)}
+.steerwheel{width:120px;height:120px;border-radius:50%;border:8px solid var(--cya);position:relative;box-shadow:0 0 20px rgba(0,240,255,.3)}
+.steerwheel:before{content:"";position:absolute;left:50%;top:8px;width:4px;height:46px;background:var(--mag);transform:translateX(-50%);transform-origin:bottom}
+.steerwheel .hub{position:absolute;inset:38px;border-radius:50%;background:#0d0d16;border:2px solid var(--line)}
+.bind{font-size:11px;color:var(--lime)}
+small.hint{display:block;color:var(--dim);font-size:10px;margin-top:4px;letter-spacing:.04em}
+a{color:var(--cya)}
+.kbd{display:inline-block;border:1px solid var(--line);border-radius:5px;padding:1px 7px;font-size:11px;color:var(--cya);background:rgba(0,240,255,.06);margin:0 1px}
+.tableK{width:100%;font-size:12px;border-collapse:collapse}
+.tableK td{padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.06)}
+.tableK td:first-child{color:var(--dim)}
+.pill{display:inline-block;padding:2px 9px;border-radius:12px;font-size:10px;letter-spacing:.14em;border:1px solid var(--line);color:var(--cya)}
+</style>
+</head>
+<body class="scanlines">
+<canvas id="gl"></canvas>
+
+<!-- corners -->
+<div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+<!-- BOOT -->
+<div id="boot">
+  <div class="title3d"><span class="l1">2H4Y</span><br><span class="l2">RC TANDEM</span></div>
+  <div class="bar"><i id="bootbar"></i></div>
+  <div class="st" id="bootst">LADE ENGINE…</div>
+</div>
+
+<!-- MAIN MENU -->
+<div id="menu" class="screen hidden">
+  <div class="brandbar">
+    <div>
+      <div class="logo"><b>2HARD4YOU</b> <i>//</i> <span style="color:var(--cya)">RC TANDEM</span></div>
+      <div class="sub">MITTELTHÜRINGEN 777</div>
+    </div>
+    <div class="ver">BUILD<br><b id="verlabel">v0.0.0</b></div>
+  </div>
+  <div class="menuwrap">
+    <div class="title3d"><span class="l1">TANDEM</span> <span class="l2">DRIFT</span></div>
+    <div class="tagline">1:10 RWD · PACEJKA · GYRO · LENKRAD-READY</div>
+    <div class="menu" id="mainmenu">
+      <button class="mbtn primary big" data-act="play"><span class="k">▶ FAHREN</span><span class="d">Freefahrt & Training</span></button>
+      <button class="mbtn big" data-act="tandem"><span class="k">⚔ TANDEM vs KI</span><span class="d">Lead & Chase Battles</span></button>
+      <button class="mbtn" data-act="career"><span class="k">🏆 PRO-SERIE</span><span class="d">Karriere-Ladder</span></button>
+      <button class="mbtn" data-act="garage"><span class="k">🔧 WERKSTATT</span><span class="d">Auto bauen & tunen</span></button>
+      <button class="mbtn" data-act="settings"><span class="k">⚙ EINSTELLUNGEN</span><span class="d">Grafik · Audio · Lenkrad</span></button>
+      <button class="mbtn" data-act="controls"><span class="k">🎮 STEUERUNG</span><span class="d">Lenkrad kalibrieren</span></button>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="ghost" data-act="update">⟳ NACH UPDATE SUCHEN</button>
+      <button class="ghost" data-act="help">? HILFE</button>
+    </div>
+    <div class="tagline" id="inputstatus" style="margin-top:10px">EINGABE: Tastatur</div>
+  </div>
+</div>
+
+<!-- TRACK/MODE SELECT -->
+<div id="select" class="panelscreen hidden">
+  <div class="ptop"><button class="ghost" data-act="back">‹ ZURÜCK</button><h2 id="seltitle">STRECKE WÄHLEN</h2></div>
+  <div class="pbody">
+    <div class="card"><h3>STRECKE</h3><div class="grid" id="trackgrid"></div></div>
+    <div class="card" id="modecard"><h3>MODUS</h3><div class="grid" id="modegrid"></div></div>
+  </div>
+  <div class="pfoot"><button class="mbtn primary" style="flex:1;max-width:260px" data-act="start"><span class="k">▶ START</span></button></div>
+</div>
+
+<!-- GARAGE -->
+<div id="garage" class="panelscreen hidden">
+  <div class="ptop"><button class="ghost" data-act="back">‹ ZURÜCK</button><h2>WERKSTATT</h2>
+    <div class="ver" style="margin-left:auto">CREDITS <b id="creditlabel" class="mono">0</b></div></div>
+  <div class="ptabs" id="garagetabs"></div>
+  <div class="pbody" id="garagebody"></div>
+  <div class="pfoot"><button class="ghost" data-act="preset-save">PRESET SPEICHERN</button><button class="ghost" data-act="preset-load">PRESET LADEN</button></div>
+</div>
+
+<!-- SETTINGS -->
+<div id="settings" class="panelscreen hidden">
+  <div class="ptop"><button class="ghost" data-act="back">‹ ZURÜCK</button><h2>EINSTELLUNGEN</h2></div>
+  <div class="ptabs" id="settabs"></div>
+  <div class="pbody" id="setbody"></div>
+  <div class="pfoot"><button class="ghost" data-act="reset-settings">AUF STANDARD</button></div>
+</div>
+
+<!-- CONTROLS / WHEEL -->
+<div id="controls" class="panelscreen hidden">
+  <div class="ptop"><button class="ghost" data-act="back">‹ ZURÜCK</button><h2>STEUERUNG & LENKRAD</h2></div>
+  <div class="pbody" id="ctrlbody"></div>
+</div>
+
+<!-- HELP -->
+<div id="help" class="panelscreen hidden">
+  <div class="ptop"><button class="ghost" data-act="back">‹ ZURÜCK</button><h2>HILFE</h2></div>
+  <div class="pbody" id="helpbody"></div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-tl">
+    <div class="score mono"><span id="hscore">0</span><small>PUNKTE</small></div>
+    <div class="combo mono" id="hcombo"></div>
+    <div class="chase hidden" id="hchase">CHASE</div>
+  </div>
+  <div class="hud-tr">
+    <div class="spd mono"><span id="hspd">0</span> <small>km/h</small></div>
+    <div class="anglebar"><u id="hangle"></u><i></i></div>
+    <div class="gyrochip">GYRO <span id="hgyro" class="mono">70</span>%</div>
+  </div>
+  <!-- touch -->
+  <div class="pad left" id="padL"><div class="cap">LENKEN</div><div class="nub" id="nubL"></div></div>
+  <div class="pad right" id="padR"><div class="cap">GAS / BREMSE</div><div class="nub" id="nubR"></div></div>
+  <button class="hbtn" id="btnHB" style="position:absolute;bottom:calc(30px + env(safe-area-inset-bottom));left:calc(176px + env(safe-area-inset-left))">HAND<br>BREMSE</button>
+  <div class="hud-br">
+    <button class="icbtn" id="btnCam">🎥</button>
+    <button class="icbtn" id="btnPause">⏸</button>
+  </div>
+  <div class="msg hidden" id="hmsg"><div class="big" id="hmsgbig"></div><div class="small" id="hmsgsmall"></div></div>
+</div>
+
+<!-- PAUSE -->
+<div id="pause" class="screen hidden" style="z-index:36">
+  <div class="brandbar"><div class="logo"><b>PAUSE</b></div><div class="ver" id="pauseinfo"></div></div>
+  <div class="menuwrap">
+    <div class="menu col1" style="max-width:340px">
+      <button class="mbtn primary" data-act="resume"><span class="k">▶ WEITER</span></button>
+      <button class="mbtn" data-act="restart"><span class="k">↻ NEUSTART</span></button>
+      <button class="mbtn" data-act="to-garage"><span class="k">🔧 WERKSTATT</span></button>
+      <button class="mbtn" data-act="to-settings"><span class="k">⚙ EINSTELLUNGEN</span></button>
+      <button class="mbtn" data-act="to-menu"><span class="k">⌂ HAUPTMENÜ</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULT -->
+<div id="result" class="screen hidden" style="z-index:36">
+  <div class="menuwrap">
+    <div class="title3d"><span class="l2" id="resTitle">ERGEBNIS</span></div>
+    <div class="card" style="width:100%;max-width:420px"><div id="resBody"></div></div>
+    <div class="row">
+      <button class="mbtn primary" data-act="restart" style="flex:1"><span class="k">↻ NOCHMAL</span></button>
+      <button class="mbtn" data-act="to-menu" style="flex:1"><span class="k">⌂ MENÜ</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="./three.min.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
