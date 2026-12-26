@@ -1,0 +1,45 @@
+name: Build 2H4Y SECNET (Linux)
+on:
+  push:
+    branches: [secnet-linux]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: xray linux_amd64 holen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/chaitin/xray/releases?per_page=60" > rel.json
+          TAG=$(jq -r '[.[] | select(.draft==false and .prerelease==false and (.tag_name|test("^[0-9]")))] | sort_by(.published_at) | reverse | .[0].tag_name' rel.json)
+          URL=$(jq -r --arg t "$TAG" '.[] | select(.tag_name==$t) | .assets[] | select(.name|test("linux_amd64")) | .browser_download_url' rel.json | head -1)
+          echo "xray $TAG -> $URL"; test -n "$URL"
+          mkdir -p build/xray /tmp/xr && cd /tmp/xr
+          curl -fsSL -o x.zip "$URL" && unzip -o x.zip
+          BIN=$(find . -type f -name 'xray*' ! -name '*.zip' | head -1)
+          chmod +x "$BIN"; cp "$BIN" "$GITHUB_WORKSPACE/build/xray/xray"
+          echo "XRAY_TAG=$TAG" >> $GITHUB_ENV
+      - name: Version 1.0.<run>
+        run: |
+          V="1.0.${{ github.run_number }}"
+          npm version "$V" --no-git-tag-version --allow-same-version
+          sed -i "s/const VERSION = \"[0-9.]*\"/const VERSION = \"$V\"/" index.html
+          echo "APPV=$V" >> $GITHUB_ENV
+      - run: npm install
+      - run: npx electron-builder --linux AppImage --publish never
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: secnetlinux-${{ github.run_number }}
+          name: 2H4Y SECNET Linux ${{ env.APPV }} (xray ${{ env.XRAY_TAG }})
+          body: |
+            2H4Y SECNET für Linux (AppImage). Netzwerk + Port-Scanner + WLAN (nmcli) + xray-Web-Scan (linux_amd64 gebündelt).
+            Ausführbar machen (chmod +x) und starten. Nur eigenes Netz / Ziele mit Erlaubnis.
+          files: dist/*.AppImage

@@ -2,17 +2,17 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<title>2H4Y NETMON</title>
+<title>2H4Y SECNET</title>
 <style>
   :root{ --g:#00ff78; --g2:#00c864; --dim:#006e3c; --red:#ff2d5a; --amber:#ffb400; --cyan:#00d2ff; --bg:#030805; }
   *{box-sizing:border-box} html,body{margin:0;height:100%}
-  body{background:var(--bg);color:var(--g);font-family:Consolas,"Courier New",monospace;overflow-x:hidden}
+  body{background:var(--bg);color:var(--g);font-family:"DejaVu Sans Mono",Consolas,"Courier New",monospace;overflow-x:hidden}
   body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:999;background:repeating-linear-gradient(0deg,rgba(0,0,0,0) 0,rgba(0,0,0,0) 2px,rgba(0,0,0,.22) 3px);opacity:.3}
-  .wrap{max-width:960px;margin:0 auto;padding:16px 18px 40px;position:relative;z-index:1}
+  .wrap{max-width:980px;margin:0 auto;padding:16px 18px 40px;position:relative;z-index:1}
   h1{font-size:26px;margin:0;letter-spacing:2px;text-shadow:0 0 12px var(--g)}
   .sub{color:var(--dim);font-size:12px;letter-spacing:1px}
-  .nav{display:flex;gap:6px;margin:14px 0 8px}
-  .nav button{flex:1}
+  .nav{display:flex;gap:6px;margin:14px 0 8px;flex-wrap:wrap}
+  .nav button{flex:1;min-width:92px}
   button{font-family:inherit;font-weight:bold;letter-spacing:1px;text-transform:uppercase;background:#000;color:var(--g);border:1px solid var(--g);border-radius:6px;padding:11px 14px;font-size:12px;cursor:pointer;transition:.12s;margin:3px 3px 3px 0}
   button:hover{background:var(--g);color:#000;box-shadow:0 0 12px var(--g)}
   button.cy{color:var(--cyan);border-color:var(--cyan)} button.cy:hover{background:var(--cyan);color:#000}
@@ -25,8 +25,10 @@
   .opt{border:1px solid var(--dim);border-radius:6px;padding:10px 12px;margin:4px 0}
   .opt label{font-size:13px} .opt small{display:block;color:var(--dim);font-size:11px;margin-top:3px}
   input[type=range]{width:100%;accent-color:var(--g)} input[type=checkbox]{accent-color:var(--g);transform:scale(1.2);margin-right:8px}
+  input[type=text],input[type=number],select{background:#000;color:var(--g);border:1px solid var(--dim);border-radius:6px;padding:8px;font-family:inherit;font-size:13px}
   .ok{color:var(--g)} .bad{color:var(--red)} .mut{color:var(--dim)} .cy{color:var(--cyan)} .am{color:var(--amber)}
   h2{font-size:15px;color:var(--g);letter-spacing:1px;margin:12px 0 6px}
+  .term{background:#000;border:1px solid var(--dim);border-radius:6px;padding:10px;height:300px;overflow:auto;font-size:12px;white-space:pre-wrap;color:var(--g2)}
   .foot{color:var(--dim);font-size:11px;margin-top:20px;border-top:1px solid #0a2a18;padding-top:10px;line-height:1.5}
   a{color:var(--cyan)}
   #overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;align-items:center;justify-content:center;z-index:50}
@@ -36,10 +38,11 @@
 <body>
 <div class="wrap">
   <h1>2H4Y // SECNET</h1>
-  <div class="sub">NETZWERK · WLAN · WEB-SCAN · WINDOWS · <span id="ver"></span></div>
+  <div class="sub">NETZWERK · SCANNER · WLAN · WEB-SCAN · <span id="plat"></span> · <span id="ver"></span></div>
   <div class="nav">
     <button onclick="show(0)">Übersicht</button>
     <button onclick="show(1)">Geräte</button>
+    <button onclick="show(6)">Scanner</button>
     <button onclick="show(4)">WLAN</button>
     <button onclick="show(5)">Web-Scan</button>
     <button onclick="show(2)">Daten</button>
@@ -47,7 +50,7 @@
   </div>
   <div id="screen"></div>
   <div class="foot">
-    Rein passiv und nur im eigenen Netz — kein Login, kein Angriff. Latenz wird über Ping gemessen.
+    Rein defensiv, nur im eigenen Netz bzw. gegen Ziele mit Erlaubnis. Latenz via Ping, Ports via TCP-Connect.
     <br><button class="am" onclick="checkUpdate()">Update prüfen</button> <span id="updMsg" class="mut"></span>
   </div>
 </div>
@@ -57,71 +60,74 @@
 const os = require('os');
 const net = require('net');
 const dns = require('dns');
-const path = require('path');
 const fs = require('fs');
+const path = require('path');
+const https = require('https');
 const { exec, spawn } = require('child_process');
 const { shell } = require('electron');
+
+const PLAT = process.platform;
+const WIN = PLAT === 'win32';
 const VERSION = "1.0.0";
-const UPDATE_REPO = "Orgoner-DE/OrgonerKit", UPDATE_TAG = "secnetwin-";
-document.getElementById('ver').textContent = "v"+VERSION;
+const UPDATE_REPO = "Orgoner-DE/OrgonerKit", UPDATE_TAG = "secnetlinux-";
+document.getElementById('ver').textContent = "v" + VERSION;
+document.getElementById('plat').textContent = WIN ? "WINDOWS" : PLAT === 'darwin' ? "MACOS" : "LINUX";
 const $ = s => document.querySelector(s);
 const screen = $('#screen');
-const PORTS = [21,22,23,53,80,139,443,445,554,631,1883,3389,5000,8080,8443,9100];
-const opt = {
-  timeout: +(localStorage.getItem('timeout')||600),
-  conc: +(localStorage.getItem('conc')||64),
-  names: localStorage.getItem('names')==='1',
-  alert: localStorage.getItem('alert')!=='0'
-};
-let known = JSON.parse(localStorage.getItem('known')||'[]');
-let section = 0, liveTimer=null;
 
-/* ---------- Helfer ---------- */
-function sh(cmd, timeout=8000){ return new Promise(res=>{ exec(cmd,{timeout,windowsHide:true,maxBuffer:1<<20},(e,so)=>res((so||"")+"")); }); }
+const SERVICES = {21:"FTP",22:"SSH",23:"Telnet",25:"SMTP",53:"DNS",80:"HTTP",110:"POP3",111:"RPC",135:"MSRPC",139:"NetBIOS",143:"IMAP",443:"HTTPS",445:"SMB",465:"SMTPS",554:"RTSP",587:"SMTP",631:"IPP/Drucker",993:"IMAPS",995:"POP3S",1080:"SOCKS",1433:"MSSQL",1723:"PPTP",1883:"MQTT",3306:"MySQL",3389:"RDP",5000:"UPnP",5060:"SIP",5432:"PostgreSQL",5900:"VNC",6379:"Redis",7547:"TR-069",8080:"HTTP-Alt",8443:"HTTPS-Alt",8883:"MQTTS",9100:"Drucker",27017:"MongoDB",62078:"iPhone"};
+const TOP20 = [21,22,23,25,53,80,110,139,143,443,445,993,995,1723,3306,3389,5900,8080,8443,62078];
+const TOP100 = [7,20,21,22,23,25,53,80,110,111,135,139,143,161,443,445,465,514,515,548,554,587,631,993,995,1025,1080,1433,1521,1723,1883,2049,2082,2083,2086,2087,2095,2096,3000,3306,3389,3478,3689,4444,4567,5000,5060,5222,5353,5432,5555,5601,5900,5985,6379,6667,7070,7547,8000,8008,8009,8080,8081,8088,8123,8291,8443,8883,8888,9000,9090,9100,9200,9443,10000,11211,27017,32400,49152,51820,62078];
+
+/* ---------- plattformübergreifende Helfer ---------- */
+function sh(cmd, timeout=8000){ return new Promise(res=>{ exec(cmd,{timeout,windowsHide:true,maxBuffer:1<<20},(e,so,se)=>res(((so||"")+(se||""))+"")); }); }
 function localIpv4(){
   const ifs=os.networkInterfaces();
   for(const name in ifs){ for(const a of ifs[name]){ if(a.family==='IPv4'&&!a.internal){ return {ip:a.address, mask:a.netmask, mac:(a.mac||'').toUpperCase(), name}; } } }
   return null;
 }
 function base24(ip){ return ip.slice(0, ip.lastIndexOf('.')+1); }
-function pingHost(ip){ return new Promise(res=>{
-  exec(`ping -n 1 -w ${opt.timeout} ${ip}`,{timeout:opt.timeout+1500,windowsHide:true},(e,so)=>{
-    const s=(so||"")+""; const up=/TTL=/i.test(s);
-    let lat=-1; const m=s.match(/(?:time|Zeit)[=<]\s*(\d+)\s*ms/i)||s.match(/[=<]\s*(\d+)\s*ms/i); if(m)lat=+m[1];
+function pingHost(ip, timeout=600){ return new Promise(res=>{
+  const cmd = WIN ? `ping -n 1 -w ${timeout} ${ip}` : `ping -c 1 -W ${Math.max(1,Math.round(timeout/1000))} ${ip}`;
+  exec(cmd,{timeout:timeout+1500,windowsHide:true},(e,so)=>{
+    const s=(so||"")+""; const up=/ttl[=\s]/i.test(s);
+    let lat=-1; const m=s.match(/(?:time|Zeit)[=<]\s*([\d.]+)\s*ms/i); if(m)lat=Math.round(parseFloat(m[1]));
     res({ip,up,lat});
   });
 });}
-async function pool(items, worker, conc){
-  const out=[]; let i=0;
-  const runners=Array.from({length:Math.min(conc,items.length)},async()=>{ while(i<items.length){ const idx=i++; out[idx]=await worker(items[idx]); } });
-  await Promise.all(runners); return out;
-}
 async function arpMap(){
-  const s=await sh('arp -a'); const m={};
-  s.split('\n').forEach(l=>{ const r=l.match(/(\d+\.\d+\.\d+\.\d+)\s+([0-9a-fA-F]{2}(?:[-:][0-9a-fA-F]{2}){5})/); if(r) m[r[1]]=r[2].replace(/-/g,':').toUpperCase(); });
+  const m={};
+  if(!WIN){
+    try{ const t=fs.readFileSync('/proc/net/arp','utf8'); t.split('\n').slice(1).forEach(l=>{ const f=l.trim().split(/\s+/); if(f.length>=4 && /..:..:..:..:..:../.test(f[3]) && f[3]!=='00:00:00:00:00:00') m[f[0]]=f[3].toUpperCase(); }); }catch(e){}
+    if(Object.keys(m).length) return m;
+    const s=await sh('ip neigh'); s.split('\n').forEach(l=>{ const r=l.match(/(\d+\.\d+\.\d+\.\d+).*?([0-9a-f]{2}(?::[0-9a-f]{2}){5})/i); if(r)m[r[1]]=r[2].toUpperCase(); });
+    return m;
+  }
+  const s=await sh('arp -a'); s.split('\n').forEach(l=>{ const r=l.match(/(\d+\.\d+\.\d+\.\d+)\s+([0-9a-fA-F]{2}(?:[-:][0-9a-fA-F]{2}){5})/); if(r)m[r[1]]=r[2].replace(/-/g,':').toUpperCase(); });
   return m;
 }
-function vendor(mac){
-  if(!mac||mac.length<8) return "";
-  if((parseInt(mac.slice(0,2),16)&0x02)!==0) return "zufällige MAC";
-  const p=mac.slice(0,8).toUpperCase();
-  const T={ "C0:25:06":"AVM (FRITZ!Box)","38:10:D5":"AVM (FRITZ!Box)","7C:FF:4D":"AVM (FRITZ!Box)","E0:28:6D":"AVM (FRITZ!Box)","00:04:0E":"AVM",
-    "50:C7:BF":"TP-Link","98:DA:C4":"TP-Link","14:CC:20":"TP-Link","EC:08:6B":"TP-Link","D8:0D:17":"TP-Link",
-    "00:1A:2B":"Sagemcom/Telekom","80:37:73":"Sagemcom/Telekom","9C:80:DF":"Netgear","14:D6:4D":"D-Link",
-    "48:3B:38":"Huawei","64:09:80":"Xiaomi","DC:A6:32":"Raspberry Pi","B8:27:EB":"Raspberry Pi","00:17:88":"Philips Hue",
-    "FC:FB:FB":"Apple","D0:03:4B":"Apple","AC:63:BE":"Amazon","50:02:91":"Espressif (IoT)" };
-  return T[p]||("OUI "+p);
+async function gateway(li){
+  if(WIN){ const g=(await sh(`powershell -NoProfile -Command "(Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1 -ExpandProperty NextHop)"`)).trim().split('\n')[0]; if(/\d+\.\d+\.\d+\.\d+/.test(g)) return g.trim(); }
+  else { const s=await sh("ip route 2>/dev/null | grep -m1 default"); const r=s.match(/default via (\d+\.\d+\.\d+\.\d+)/); if(r) return r[1]; }
+  return li?base24(li.ip)+'1':'—';
 }
-function portName(p){ return ({21:"FTP",22:"SSH",23:"Telnet",53:"DNS",80:"HTTP",139:"NetBIOS",443:"HTTPS",445:"SMB",554:"RTSP",631:"Drucker",1883:"MQTT",3389:"RDP",5000:"UPnP",8080:"HTTP-Alt",8443:"HTTPS-Alt",9100:"Drucker"})[p]||"Port"; }
-function portScan(ip){ return pool(PORTS, p=>new Promise(res=>{ const s=new net.Socket(); let done=false;
-  s.setTimeout(opt.timeout); s.once('connect',()=>{done=true;s.destroy();res(p);}); s.once('timeout',()=>{s.destroy();res(null);}); s.once('error',()=>{res(null);});
-  s.connect(p,ip); }), 16).then(a=>a.filter(x=>x)); }
+async function dnsServer(){
+  if(WIN){ const d=(await sh(`powershell -NoProfile -Command "(Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object {$_.ServerAddresses} | Select-Object -First 1 -ExpandProperty ServerAddresses)"`)).trim().split('\n')[0]; return (d||'—').trim(); }
+  try{ const t=fs.readFileSync('/etc/resolv.conf','utf8'); const r=t.match(/nameserver\s+(\d+\.\d+\.\d+\.\d+)/); if(r) return r[1]; }catch(e){}
+  return '—';
+}
+function publicIp(){ return new Promise(res=>{ const req=https.get('https://api.ipify.org',r=>{ let d=''; r.on('data',c=>d+=c); r.on('end',()=>res(d.trim()||null)); }); req.on('error',()=>res(null)); req.setTimeout(5000,()=>{req.destroy();res(null);}); }); }
+async function pool(items, worker, conc){ const out=[]; let i=0; const run=Array.from({length:Math.min(conc,items.length||1)},async()=>{ while(i<items.length){ const idx=i++; out[idx]=await worker(items[idx]); } }); await Promise.all(run); return out; }
 function fmt(b){ let v=b,u=['B','KB','MB','GB','TB'],i=0; while(v>=1024&&i<u.length-1){v/=1024;i++;} return v.toFixed(1)+' '+u[i]; }
+function svc(p){ return SERVICES[p]||"?"; }
+function clean(s){ return (s||'').replace(/[^\x20-\x7e]/g,' ').trim().slice(0,60); }
+
+/* ---------- Navigation ---------- */
+let section=0, liveTimer=null;
+function show(i){ section=i; if(liveTimer){clearInterval(liveTimer);liveTimer=null;}
+  if(i===0)overview(); else if(i===1)devices(); else if(i===6)scanner(); else if(i===4)wlan(); else if(i===5)webscan(); else if(i===2)data(); else options(); }
 
 /* ---------- Übersicht ---------- */
-function show(i){ section=i; if(liveTimer){clearInterval(liveTimer);liveTimer=null;}
-  if(i===0)overview(); else if(i===1)devices(); else if(i===4)wlan(); else if(i===5)webscan(); else if(i===2)data(); else options(); }
-
 async function overview(){
   const li=localIpv4();
   screen.innerHTML=`<h2>Mein Netz</h2>
@@ -135,22 +141,20 @@ async function overview(){
     <div class="kv"><span class="k">Öffentliche IP</span><span class="v cy" id="pub">—</span></div>
     <div style="margin-top:8px"><button onclick="overview()">Aktualisieren</button>
       <button class="cy" onclick="getPublic()">Öffentliche IP holen</button></div>`;
-  const gwTxt=await sh(`powershell -NoProfile -Command "(Get-NetRoute -DestinationPrefix '0.0.0.0/0' | Sort-Object RouteMetric | Select-Object -First 1 -ExpandProperty NextHop)"`);
-  let gw=(gwTxt.trim().split('\n')[0]||'').trim(); if(!/\d+\.\d+\.\d+\.\d+/.test(gw)&&li) gw=base24(li.ip)+'1';
-  if($('#gw')) $('#gw').textContent=gw||'—'; window._gw=gw;
-  sh(`powershell -NoProfile -Command "(Get-DnsClientServerAddress -AddressFamily IPv4 | Where-Object {$_.ServerAddresses} | Select-Object -First 1 -ExpandProperty ServerAddresses)"`).then(d=>{ if($('#dns')) $('#dns').textContent=(d.trim().split('\n')[0]||'—').trim(); });
-  if(gw){ const g=await pingHost(gw); const w=await pingHost('1.1.1.1');
+  const gw=await gateway(li); window._gw=gw; if($('#gw')) $('#gw').textContent=gw||'—';
+  dnsServer().then(d=>{ if($('#dns')) $('#dns').textContent=d; });
+  if(gw && /\d+\.\d+/.test(gw)){ const g=await pingHost(gw,1200); const w=await pingHost('1.1.1.1',2000);
     if($('#inet')){ const el=$('#inet'); if(w.up){el.textContent='erreichbar · '+w.lat+' ms';el.className='v ok';} else if(g.up){el.textContent='nur lokal';el.className='v am';} else {el.textContent='offline';el.className='v bad';} } }
 }
-async function getPublic(){ if($('#pub'))$('#pub').textContent='…'; const s=await sh('powershell -NoProfile -Command "(Invoke-RestMethod -Uri https://api.ipify.org -TimeoutSec 5)"'); if($('#pub'))$('#pub').textContent=(s.trim()||'keine Antwort'); }
+async function getPublic(){ if($('#pub'))$('#pub').textContent='…'; const ip=await publicIp(); if($('#pub'))$('#pub').textContent=(ip||'keine Antwort'); }
 
 /* ---------- Geräte ---------- */
 let scanning=false;
-async function devices(){
+let known = JSON.parse(localStorage.getItem('known')||'[]');
+function devices(){
   screen.innerHTML=`<h2>Geräte im eigenen Netz</h2>
     <div id="devinfo" class="mut" style="font-size:12px">Scan tastet dein Subnetz ab. Klick ein Gerät für Eigenschaften.</div>
-    <div style="margin:8px 0"><button onclick="runScan()">Scan starten</button>
-      <button class="am" onclick="forgetKnown()">Bekannte vergessen</button></div>
+    <div style="margin:8px 0"><button onclick="runScan()">Scan starten</button> <button class="am" onclick="forgetKnown()">Bekannte vergessen</button></div>
     <div id="devlist"></div>`;
 }
 async function runScan(){
@@ -158,13 +162,14 @@ async function runScan(){
   const li=localIpv4(); const info=$('#devinfo'); const list=$('#devlist');
   if(!li){ info.textContent='Keine Netzwerk-Schnittstelle gefunden.'; scanning=false; return; }
   const base=base24(li.ip); list.innerHTML='';
+  const timeout=+(localStorage.getItem('timeout')||600), conc=+(localStorage.getItem('conc')||64), names=localStorage.getItem('names')==='1';
   const ips=Array.from({length:254},(_,k)=>base+(k+1));
-  let done=0, found=0;
-  const res=await pool(ips, async ip=>{ const r=await pingHost(ip); done++; if(r&&r.up)found++; if(done%8===0) info.textContent=`Scan … ${done}/254   gefunden: ${found}`; return r; }, opt.conc);
+  let done=0,found=0;
+  const res=await pool(ips, async ip=>{ const r=await pingHost(ip,timeout); done++; if(r.up)found++; if(done%8===0)info.textContent=`Scan … ${done}/254   gefunden: ${found}`; return r; }, conc);
   let hosts=res.filter(r=>r&&r.up);
   const arp=await arpMap();
   for(const h of hosts){ h.mac=arp[h.ip]||''; h.vendor=vendor(h.mac); h.gateway=(h.ip===window._gw); h.self=(h.ip===li.ip);
-    if(opt.names){ try{ h.name=await new Promise(r=>dns.reverse(h.ip,(e,n)=>r(e||!n?'':n[0]))); }catch(e){ h.name=''; } } else h.name=''; }
+    if(names){ try{ h.name=await new Promise(r=>dns.reverse(h.ip,(e,n)=>r(e||!n?'':n[0]))); }catch(e){ h.name=''; } } else h.name=''; }
   const fresh=[]; const first=known.length===0;
   for(const h of hosts){ const key=h.mac||('ip:'+h.ip); if(h.self){ if(!known.includes(key))known.push(key); continue; } if(!known.includes(key)){ fresh.push(key); if(!first)h.isNew=true; known.push(key); } }
   localStorage.setItem('known',JSON.stringify(known));
@@ -175,52 +180,205 @@ async function runScan(){
       <div class="meta">${h.mac||'MAC –'}${h.vendor?' · '+h.vendor:''}${h.lat>=0?' · '+h.lat+' ms':''}${h.name?' · '+h.name:''}</div></div>
       <div style="color:${h.isNew?'var(--red)':'var(--dim)'};font-weight:bold">${h.isNew?'NEU':'›'}</div>`;
     d.onclick=()=>detail(h); list.appendChild(d); });
-  if(opt.alert && !first && fresh.length){ new Notification('2H4Y NETMON', {body:fresh.length+' neues Gerät im Netz'}); }
+  if(!first && localStorage.getItem('alert')!=='0' && fresh.length){ try{ new Notification('2H4Y SECNET',{body:fresh.length+' neues Gerät im Netz'}); }catch(e){} }
   scanning=false;
 }
 function forgetKnown(){ known=[]; localStorage.removeItem('known'); alert('Normalzustand zurückgesetzt.'); }
+function vendor(mac){
+  if(!mac||mac.length<8) return "";
+  if((parseInt(mac.slice(0,2),16)&0x02)!==0) return "zufällige MAC";
+  const p=mac.slice(0,8).toUpperCase();
+  const T={ "C0:25:06":"AVM (FRITZ!Box)","38:10:D5":"AVM","7C:FF:4D":"AVM","E0:28:6D":"AVM","00:04:0E":"AVM",
+    "50:C7:BF":"TP-Link","98:DA:C4":"TP-Link","14:CC:20":"TP-Link","D8:0D:17":"TP-Link",
+    "00:1A:2B":"Sagemcom/Telekom","80:37:73":"Sagemcom/Telekom","9C:80:DF":"Netgear","14:D6:4D":"D-Link",
+    "48:3B:38":"Huawei","64:09:80":"Xiaomi","DC:A6:32":"Raspberry Pi","B8:27:EB":"Raspberry Pi","00:17:88":"Philips Hue",
+    "FC:FB:FB":"Apple","D0:03:4B":"Apple","AC:63:BE":"Amazon","50:02:91":"Espressif (IoT)" };
+  return T[p]||("OUI "+p);
+}
 async function detail(h){
   const box=$('#box'); $('#overlay').style.display='flex';
   box.textContent=`Eigenschaften · ${h.ip}\n\nIP:         ${h.ip}\nMAC:        ${h.mac||'–'}\nHersteller: ${h.vendor||'–'}\nName:       ${h.name||'–'}\nLatenz:     ${h.lat>=0?h.lat+' ms':'–'}\nRolle:      ${h.self?'dieses Gerät':h.gateway?'Router/Gateway':'Gerät'}\n\nPorts: wird geprüft …`;
-  const open=await portScan(h.ip);
-  let ps = open.length? 'Offene Ports:\n'+open.map(p=>'  '+p+'  '+portName(p)).join('\n') : 'Ports: keine der geprüften offen.';
+  const open=await portsOf(h.ip, TOP20, +(localStorage.getItem('timeout')||600));
+  let ps = open.length? 'Offene Ports:\n'+open.map(p=>'  '+p.port+'  '+svc(p.port)+(p.banner?'  — '+p.banner:'')).join('\n') : 'Ports: keine der Top-20 offen.';
   box.textContent=box.textContent.replace('Ports: wird geprüft …', ps+'\n\n(Eigenes Netz. Offene Ports = erreichbare Dienste, nicht automatisch unsicher.)');
 }
+
+/* ---------- gemeinsamer Port-Connect ---------- */
+function probePort(ip, p, timeout, banner){
+  return new Promise(resolve=>{
+    const s=new net.Socket(); let buf='', connected=false, finished=false;
+    const done=(val)=>{ if(finished)return; finished=true; try{s.destroy();}catch(e){} resolve(val); };
+    s.setTimeout(timeout);
+    s.once('connect',()=>{ connected=true; if(!banner){ done({port:p}); } else { s.setTimeout(500); } });
+    s.on('data',d=>{ buf+=d.toString('latin1'); if(buf.length>80) done({port:p,banner:clean(buf)}); });
+    s.once('timeout',()=>{ done(connected?{port:p,banner:clean(buf)}:null); });
+    s.once('error',()=>done(null));
+    s.once('close',()=>done(connected?{port:p,banner:clean(buf)}:null));
+    try{ s.connect(p,ip); }catch(e){ done(null); }
+  });
+}
+function portsOf(ip, ports, timeout, banner=true){ return pool(ports, p=>probePort(ip,p,timeout,banner), 24).then(a=>a.filter(x=>x)); }
+
+/* ---------- Scanner (Port-Scan) ---------- */
+let scanBusy=false;
+function scanner(){
+  const li=localIpv4(); const gw=window._gw||(li?base24(li.ip)+'1':'');
+  screen.innerHTML=`<h2>Port-Scanner</h2>
+    <div class="opt"><label>Ziel (IP/Host im eigenen Netz)</label>
+      <input type="text" id="scTarget" value="${gw}" style="width:100%"></div>
+    <div class="opt"><label>Port-Umfang</label><br>
+      <select id="scRange">
+        <option value="top20">Top 20 (schnell)</option>
+        <option value="top100" selected>Top 100</option>
+        <option value="1-1024">1–1024 (well-known)</option>
+        <option value="custom">Eigener Bereich …</option>
+      </select>
+      <span id="scCustom" style="display:none"> von <input type="number" id="scFrom" value="1" style="width:80px"> bis <input type="number" id="scTo" value="1024" style="width:90px"></span>
+      <small>Nur im eigenen Netz / gegen Ziele mit Erlaubnis.</small></div>
+    <div class="opt"><label>Banner lesen (Dienst-Kennung)</label> <input type="checkbox" id="scBanner" checked></div>
+    <div style="margin:8px 0"><button onclick="runPortScan()">Scan starten</button> <span id="scStat" class="mut"></span></div>
+    <div id="scOut" class="term"></div>`;
+  $('#scRange').onchange=e=>{ $('#scCustom').style.display = e.target.value==='custom'?'inline':'none'; };
+}
+function parsePorts(){
+  const r=$('#scRange').value;
+  if(r==='top20')return TOP20.slice();
+  if(r==='top100')return TOP100.slice();
+  if(r==='1-1024')return Array.from({length:1024},(_,i)=>i+1);
+  let a=Math.max(1,+$('#scFrom').value||1), b=Math.min(65535,+$('#scTo').value||1024); if(b<a){const t=a;a=b;b=t;}
+  if(b-a>5000)b=a+5000;
+  const out=[]; for(let p=a;p<=b;p++)out.push(p); return out;
+}
+async function runPortScan(){
+  if(scanBusy)return; scanBusy=true;
+  const target=($('#scTarget').value||'').trim(); const out=$('#scOut'); const stat=$('#scStat');
+  if(!target){ out.textContent='Ziel fehlt.'; scanBusy=false; return; }
+  const ports=parsePorts(); const banner=$('#scBanner').checked; const timeout=+(localStorage.getItem('timeout')||600), conc=+(localStorage.getItem('conc')||64);
+  out.textContent=`Scanne ${target} — ${ports.length} Ports …\n`;
+  const ping=await pingHost(target,1000);
+  out.textContent+= ping.up ? `Host erreichbar (${ping.lat} ms).\n\n` : `Host antwortet nicht auf Ping — scanne trotzdem.\n\n`;
+  let done=0,openN=0;
+  await pool(ports, async p=>{
+    const r=await probePort(target,p,timeout,banner); done++;
+    if(r){ openN++; out.textContent+=`  OPEN  ${String(p).padEnd(6)} ${svc(p)}${r.banner?'  — '+r.banner:''}\n`; out.scrollTop=out.scrollHeight; }
+    if(done%200===0&&stat)stat.textContent=done+'/'+ports.length;
+    return r;
+  }, Math.max(32,conc));
+  out.textContent+=`\nFertig. ${openN} offene Ports von ${ports.length} geprüft.`;
+  if(stat)stat.textContent='fertig';
+  scanBusy=false;
+}
+
+/* ---------- WLAN ---------- */
+function wlanRate(auth){
+  const a=(auth||'').toLowerCase();
+  if(!a || a.includes('open') || a.includes('offen') || a==='--' || a==='none') return ['ROT','var(--red)','offen – mitlesbar'];
+  if(a.includes('wep')) return ['ROT','var(--red)','WEP – gebrochen'];
+  if(a.includes('wpa3')||a.includes('sae')) return ['GRÜN','var(--g)','WPA3'];
+  if(a.includes('wpa2')||a.includes('rsn')) return ['GELB','var(--am)','WPA2'];
+  if(a.includes('wpa')) return ['GELB','var(--am)','WPA – veraltet'];
+  return ['GELB','var(--am)',auth||'?'];
+}
+async function wlan(){
+  screen.innerHTML=`<h2>WLAN in Reichweite</h2><div id="winfo" class="mut" style="font-size:12px">Scan …</div>
+    <div style="margin:8px 0"><button onclick="wlan()">Neu scannen</button></div><div id="wlist"></div>`;
+  const nets=[];
+  if(WIN){
+    const s=await sh('chcp 65001>nul & netsh wlan show networks mode=bssid',15000); let cur=null;
+    s.split(/\r?\n/).forEach(line=>{ const l=line.trim();
+      if(/^SSID\s+\d+\s*:/.test(l)){ cur={ssid:(l.split(':').slice(1).join(':')).trim()||'(versteckt)',auth:'',cipher:'',sig:0,bssids:0}; nets.push(cur); }
+      else if(cur&&/Auth/i.test(l)){ cur.auth=(l.split(':').slice(1).join(':')).trim(); }
+      else if(cur&&/(Verschl|Cipher|Encrypt)/i.test(l)){ cur.cipher=(l.split(':').slice(1).join(':')).trim(); }
+      else if(cur&&/^BSSID\s+\d+\s*:/i.test(l)){ cur.bssids++; }
+      else if(cur&&/Signal/i.test(l)){ const r=l.match(/(\d+)\s*%/); if(r){const v=+r[1]; if(v>cur.sig)cur.sig=v;} } });
+  } else {
+    const s=await sh("nmcli -t -f SSID,SIGNAL,SECURITY dev wifi 2>/dev/null",12000);
+    if(s.trim()){ s.split('\n').forEach(l=>{ if(!l.trim())return; const p=l.split(':'); const ssid=(p[0]||'').trim(); const sig=+(p[1]||0); const sec=(p.slice(2).join(':')||'').trim(); nets.push({ssid:ssid||'(versteckt)',auth:sec,cipher:'',sig,bssids:1}); }); }
+  }
+  const info=$('#winfo'), list=$('#wlist');
+  if(!nets.length){ info.textContent = WIN?'Keine Netze (WLAN aus? Standort/Adapter prüfen).':'Keine Netze — nmcli (NetworkManager) nötig. Ohne nmcli ist WLAN-Scan unter Linux nicht ohne Root möglich.'; return; }
+  nets.sort((a,b)=>b.sig-a.sig);
+  info.textContent=nets.length+' Netze in Reichweite. (WPS ist hier nicht auslesbar.)';
+  list.innerHTML='';
+  nets.forEach(n=>{ const [amp,col,txt]=wlanRate(n.auth); const d=document.createElement('div'); d.className='dev';
+    d.innerHTML=`<div><div class="ip">${n.ssid}</div><div class="meta">${txt}${n.cipher?' · '+n.cipher:''}${n.bssids>1?' · '+n.bssids+' APs':''}</div></div>
+      <div style="text-align:right;font-weight:bold;color:${col}">${amp}<br><span class="meta">${n.sig}%</span></div>`;
+    list.appendChild(d); });
+}
+
+/* ---------- xray Web-Scan ---------- */
+let xrayProc=null;
+function xrayExe(){ return path.join(process.resourcesPath,'xray', WIN?'xray.exe':'xray'); }
+function workDir(){ const d=path.join(os.homedir(),'.2h4y-secnet'); try{ fs.mkdirSync(d,{recursive:true}); }catch(e){} return d; }
+function webscan(){
+  screen.innerHTML=`<h2>xray Web-Scan</h2>
+    <div class="opt"><label>Ziel-URL</label><input type="text" id="wsurl" placeholder="http://ziel.local" style="width:100%"></div>
+    <div class="opt"><label><input type="checkbox" id="wsauth"> Ich bin berechtigt, dieses Ziel zu testen</label><small>Nur gegen Systeme mit Erlaubnis (§ 202 StGB).</small></div>
+    <div style="margin:8px 0"><button onclick="runXray()">Scan starten</button> <button class="am" onclick="stopXray()">Stop</button> <span id="wsrep"></span></div>
+    <div id="wslog" class="term"></div>`;
+}
+function wlog(t){ const e=$('#wslog'); if(e){ e.textContent+=t; e.scrollTop=e.scrollHeight; } }
+function runXray(){
+  if(xrayProc){ wlog('\n[!] Läuft bereits.\n'); return; }
+  const url=($('#wsurl').value||'').trim();
+  if(!$('#wsauth').checked){ wlog('[!] Bitte zuerst die Testerlaubnis bestätigen.\n'); return; }
+  if(!url){ wlog('[!] Ziel-URL fehlt.\n'); return; }
+  const exe=xrayExe(); if(!fs.existsSync(exe)){ wlog('[!] xray-Binary nicht gefunden: '+exe+'\n'); return; }
+  const u=/^https?:\/\//.test(url)?url:('http://'+url);
+  const out=path.join(workDir(),'xray-report-'+Date.now()+'.html');
+  $('#wslog').textContent=''; wlog('$ xray webscan --url '+u+'\n\n');
+  try{ if(!WIN){ try{ fs.chmodSync(exe,0o755); }catch(e){} } xrayProc=spawn(exe,['webscan','--url',u,'--html-output',out],{cwd:workDir()}); }
+  catch(e){ wlog('[!] Start fehlgeschlagen: '+e.message+'\n'); xrayProc=null; return; }
+  xrayProc.stdout.on('data',d=>wlog(d.toString()));
+  xrayProc.stderr.on('data',d=>wlog(d.toString()));
+  xrayProc.on('close',code=>{ wlog('\n[=] xray beendet (Code '+code+')\n'); xrayProc=null;
+    if(fs.existsSync(out)){ wlog('[+] Bericht: '+out+'\n'); const r=$('#wsrep'); if(r)r.innerHTML=' <a href="#" onclick="openReport(\''+out.replace(/\\/g,'\\\\')+'\');return false">Bericht öffnen</a>'; }
+    else wlog('[i] Kein Bericht erzeugt.\n'); });
+}
+function stopXray(){ if(xrayProc){ try{ xrayProc.kill(); }catch(e){} wlog('\n[*] gestoppt.\n'); } }
+function openReport(p){ try{ shell.openPath(p); }catch(e){ wlog('[!] '+e.message+'\n'); } }
 
 /* ---------- Daten ---------- */
 let lastRx=-1,lastTx=-1,lastT=0;
 function data(){
-  screen.innerHTML=`<h2>Datenverbrauch (aktiver Adapter)</h2>
+  screen.innerHTML=`<h2>Datenverbrauch (aktive Schnittstelle)</h2>
     <div class="kv"><span class="k">Empfangen (RX)</span><span class="v" id="rx">…</span></div>
     <div class="kv"><span class="k">Gesendet (TX)</span><span class="v" id="tx">…</span></div>
     <div class="kv"><span class="k">Rate ↓</span><span class="v cy" id="down">…</span></div>
     <div class="kv"><span class="k">Rate ↑</span><span class="v cy" id="up">…</span></div>
-    <div class="mut" style="font-size:11px;margin-top:8px">Zählt seit Adapter-Start. Quelle: Get-NetAdapterStatistics.</div>`;
+    <div class="mut" style="font-size:11px;margin-top:8px">${WIN?'Quelle: Get-NetAdapterStatistics.':'Quelle: /proc/net/dev.'} Seit Start der Schnittstelle.</div>`;
   lastRx=-1; dataTick(); liveTimer=setInterval(dataTick,2000);
+}
+async function readBytes(){
+  if(WIN){ const s=await sh('powershell -NoProfile -Command "Get-NetAdapterStatistics | Sort-Object ReceivedBytes -Descending | Select-Object -First 1 | ForEach-Object { \\"$($_.ReceivedBytes) $($_.SentBytes)\\" }"'); const m=s.trim().match(/(\d+)\s+(\d+)/); return m?[+m[1],+m[2]]:null; }
+  try{ const t=fs.readFileSync('/proc/net/dev','utf8'); let best=null,bestRx=-1;
+    t.split('\n').forEach(l=>{ const m=l.match(/^\s*([^:]+):\s*(\d+)(?:\s+\d+){7}\s+(\d+)/); if(m){ const ifc=m[1].trim(); if(ifc==='lo')return; const rx=+m[2],tx=+m[3]; if(rx>bestRx){bestRx=rx;best=[rx,tx];} } });
+    return best;
+  }catch(e){ return null; }
 }
 async function dataTick(){
   if(section!==2)return;
-  const s=await sh('powershell -NoProfile -Command "Get-NetAdapterStatistics | Sort-Object ReceivedBytes -Descending | Select-Object -First 1 | ForEach-Object { \\"$($_.ReceivedBytes) $($_.SentBytes)\\" }"');
-  const m=s.trim().match(/(\d+)\s+(\d+)/); if(!m){ if($('#rx'))$('#rx').textContent='n/v'; return; }
-  const rx=+m[1],tx=+m[2],now=Date.now();
+  const b=await readBytes(); if(!b){ if($('#rx'))$('#rx').textContent='n/v'; return; }
+  const rx=b[0],tx=b[1], now=Date.now();
   if($('#rx')){ $('#rx').textContent=fmt(rx); $('#tx').textContent=fmt(tx);
     if(lastRx>=0&&now>lastT){ const dt=(now-lastT)/1000; $('#down').textContent=fmt((rx-lastRx)/dt)+'/s'; $('#up').textContent=fmt((tx-lastTx)/dt)+'/s'; }
     else { $('#down').textContent='… misst'; $('#up').textContent='… misst'; } }
-  lastRx=rx;lastTx=tx;lastT=now;
+  lastRx=rx; lastTx=tx; lastT=now;
 }
 
 /* ---------- Optionen ---------- */
 function options(){
-  screen.innerHTML=`<h2>Optionen / Eigenschaften</h2>
-    <div class="opt"><label><input type="checkbox" id="o_names" ${opt.names?'checked':''}> Geräte-Namen auflösen (Reverse-DNS)</label><small>Zeigt Hostnamen, macht den Scan langsamer.</small></div>
-    <div class="opt"><label><input type="checkbox" id="o_alert" ${opt.alert?'checked':''}> Hinweis bei neuem Gerät</label><small>Desktop-Benachrichtigung bei unbekanntem Gerät.</small></div>
-    <div class="opt"><label>Timeout pro Gerät: <b id="o_tval">${opt.timeout}</b> ms</label><input type="range" id="o_to" min="200" max="1500" step="100" value="${opt.timeout}"></div>
-    <div class="opt"><label>Parallele Pings (Tempo): <b id="o_cval">${opt.conc}</b></label><input type="range" id="o_c" min="16" max="128" step="16" value="${opt.conc}"><small>Höher = schneller, mehr Last. Für „latenzarm" 64–96.</small></div>
-    <div class="mut" style="font-size:11px;margin-top:10px">2H4Y NETMON v${VERSION} · nur eigenes Netz, kein Angriff.<br>Updates & Quellcode: GitHub ${UPDATE_REPO} (Branch netmon-win).</div>`;
-  $('#o_names').onchange=e=>{opt.names=e.target.checked;localStorage.setItem('names',e.target.checked?'1':'0');};
-  $('#o_alert').onchange=e=>{opt.alert=e.target.checked;localStorage.setItem('alert',e.target.checked?'1':'0');};
-  $('#o_to').oninput=e=>{opt.timeout=+e.target.value;$('#o_tval').textContent=e.target.value;localStorage.setItem('timeout',e.target.value);};
-  $('#o_c').oninput=e=>{opt.conc=+e.target.value;$('#o_cval').textContent=e.target.value;localStorage.setItem('conc',e.target.value);};
+  const to=+(localStorage.getItem('timeout')||600), co=+(localStorage.getItem('conc')||64);
+  screen.innerHTML=`<h2>Optionen</h2>
+    <div class="opt"><label><input type="checkbox" id="o_names" ${localStorage.getItem('names')==='1'?'checked':''}> Geräte-Namen auflösen (Reverse-DNS)</label><small>Zeigt Hostnamen, langsamer.</small></div>
+    <div class="opt"><label><input type="checkbox" id="o_alert" ${localStorage.getItem('alert')!=='0'?'checked':''}> Hinweis bei neuem Gerät</label></div>
+    <div class="opt"><label>Timeout pro Port/Host: <b id="o_tv">${to}</b> ms</label><input type="range" id="o_to" min="200" max="1500" step="100" value="${to}"></div>
+    <div class="opt"><label>Parallelität (Tempo): <b id="o_cv">${co}</b></label><input type="range" id="o_c" min="16" max="128" step="16" value="${co}"><small>Höher = schneller, mehr Last.</small></div>
+    <div class="mut" style="font-size:11px;margin-top:10px">2H4Y SECNET v${VERSION} · ${WIN?'Windows':'Linux'} · nur eigenes Netz, kein Angriff.<br>Updates & Quellcode: GitHub ${UPDATE_REPO} (Branch secnet-linux).</div>`;
+  $('#o_names').onchange=e=>localStorage.setItem('names',e.target.checked?'1':'0');
+  $('#o_alert').onchange=e=>localStorage.setItem('alert',e.target.checked?'1':'0');
+  $('#o_to').oninput=e=>{ localStorage.setItem('timeout',e.target.value); $('#o_tv').textContent=e.target.value; };
+  $('#o_c').oninput=e=>{ localStorage.setItem('conc',e.target.value); $('#o_cv').textContent=e.target.value; };
 }
 
 /* ---------- Update ---------- */
@@ -231,88 +389,10 @@ async function checkUpdate(){
     const rel=await r.json(); let best=null;
     for(const x of rel){ if(x.draft)continue; const t=x.tag_name||''; if(!t.startsWith(UPDATE_TAG))continue; const n=parseInt(t.slice(UPDATE_TAG.length)); if(isNaN(n))continue; if(!best||n>best.n)best={n,url:x.html_url}; }
     const cur=parseInt(VERSION.split('.')[2]||'0');
-    if(best&&best.n>cur) msg.innerHTML=` neue Version! <a href="${best.url}" target="_blank">herunterladen</a>`;
+    if(best&&best.n>cur){ msg.innerHTML=' neue Version! '; const a=document.createElement('a'); a.href='#'; a.textContent='herunterladen'; a.onclick=()=>{ shell.openExternal(best.url); return false; }; msg.appendChild(a); }
     else msg.textContent=' aktuell ('+VERSION+')';
   }catch(e){ msg.textContent=' offline ('+VERSION+')'; }
 }
-
-/* ---------- WLAN in Reichweite (netsh) ---------- */
-function wlanRate(auth){
-  const a=(auth||'').toLowerCase();
-  if(!a || a.includes('open') || a.includes('offen')) return ['ROT','var(--red)','offen – mitlesbar'];
-  if(a.includes('wep')) return ['ROT','var(--red)','WEP – gebrochen'];
-  if(a.includes('wpa3')) return ['GRÜN','var(--g)','WPA3'];
-  if(a.includes('wpa2')) return ['GELB','var(--am)','WPA2'];
-  if(a.includes('wpa')) return ['GELB','var(--am)','WPA – veraltet'];
-  return ['GELB','var(--am)',auth];
-}
-async function wlan(){
-  screen.innerHTML=`<h2>WLAN in Reichweite</h2>
-    <div id="winfo" class="mut" style="font-size:12px">Scan läuft … (netsh)</div>
-    <div style="margin:8px 0"><button onclick="wlan()">Neu scannen</button></div>
-    <div id="wlist"></div>`;
-  const s=await sh('chcp 65001>nul & netsh wlan show networks mode=bssid', 15000);
-  const nets=[]; let cur=null;
-  s.split(/\r?\n/).forEach(line=>{
-    const l=line.trim();
-    let m;
-    if(/^SSID\s+\d+\s*:/.test(l)){ cur={ssid:(l.split(':').slice(1).join(':')).trim()||'(versteckt)', auth:'', cipher:'', sig:0, bssids:0}; nets.push(cur); }
-    else if(cur && /Auth/i.test(l)){ cur.auth=(l.split(':').slice(1).join(':')).trim(); }
-    else if(cur && /(Verschl|Cipher|Encrypt)/i.test(l)){ cur.cipher=(l.split(':').slice(1).join(':')).trim(); }
-    else if(cur && /^BSSID\s+\d+\s*:/i.test(l)){ cur.bssids++; }
-    else if(cur && /Signal/i.test(l)){ const r=l.match(/(\d+)\s*%/); if(r){ const v=+r[1]; if(v>cur.sig)cur.sig=v; } }
-  });
-  const info=$('#winfo'), list=$('#wlist');
-  if(!nets.length){ info.textContent='Keine Netze gefunden (WLAN aus? Standortdienst/Adapter prüfen).'; return; }
-  nets.sort((a,b)=>b.sig-a.sig);
-  info.textContent=nets.length+' Netze in Reichweite. (WPS ist über Windows nicht auslesbar.)';
-  list.innerHTML='';
-  nets.forEach(n=>{ const [amp,col,txt]=wlanRate(n.auth);
-    const d=document.createElement('div'); d.className='dev';
-    d.innerHTML=`<div><div class="ip">${n.ssid}</div><div class="meta">${txt}${n.cipher?' · '+n.cipher:''}${n.bssids>1?' · '+n.bssids+' APs':''}</div></div>
-      <div style="text-align:right;font-weight:bold;color:${col}">${amp}<br><span class="meta">${n.sig}%</span></div>`;
-    list.appendChild(d); });
-}
-
-/* ---------- xray Web-Scan (mitgeliefertes Windows-Binary) ---------- */
-let xrayProc=null;
-function xrayExe(){ return path.join(process.resourcesPath, 'xray', 'xray.exe'); }
-function workDir(){ const d=path.join(os.homedir(), '.2h4y-secnet'); try{ fs.mkdirSync(d,{recursive:true}); }catch(e){} return d; }
-async function webscan(){
-  screen.innerHTML=`<h2>xray Web-Scan</h2>
-    <div class="opt"><label>Ziel-URL</label>
-      <input id="wsurl" placeholder="http://ziel.local" style="width:100%;background:#000;color:var(--g);border:1px solid var(--dim);border-radius:6px;padding:8px;font-family:inherit"></div>
-    <div class="opt"><label><input type="checkbox" id="wsauth"> Ich bin berechtigt, dieses Ziel zu testen</label>
-      <small>Nur gegen Systeme, für die du eine Erlaubnis hast (§ 202 StGB).</small></div>
-    <div style="margin:8px 0"><button onclick="runXray()">Scan starten</button> <button class="am" onclick="stopXray()">Stop</button> <span id="wsrep"></span></div>
-    <div id="wslog" style="background:#000;border:1px solid var(--dim);border-radius:6px;padding:10px;height:300px;overflow:auto;font-size:12px;white-space:pre-wrap;color:var(--g2)"></div>`;
-}
-function wlog(t){ const e=$('#wslog'); if(e){ e.textContent+=t; e.scrollTop=e.scrollHeight; } }
-function runXray(){
-  if(xrayProc){ wlog('\n[!] Läuft bereits.\n'); return; }
-  const url=($('#wsurl').value||'').trim();
-  if(!$('#wsauth').checked){ wlog('[!] Bitte zuerst die Testerlaubnis bestätigen.\n'); return; }
-  if(!url){ wlog('[!] Ziel-URL fehlt.\n'); return; }
-  const exe=xrayExe();
-  if(!fs.existsSync(exe)){ wlog('[!] xray-Binary nicht gefunden: '+exe+'\n'); return; }
-  const u = /^https?:\/\//.test(url)?url:('http://'+url);
-  const out = path.join(workDir(), 'xray-report-'+Date.now()+'.html');
-  $('#wslog').textContent='';
-  wlog('$ xray webscan --url '+u+'\n\n');
-  try{
-    xrayProc = spawn(exe, ['webscan','--url',u,'--html-output',out], { cwd: workDir() });
-  }catch(e){ wlog('[!] Start fehlgeschlagen: '+e.message+'\n'); xrayProc=null; return; }
-  xrayProc.stdout.on('data', d=>wlog(d.toString()));
-  xrayProc.stderr.on('data', d=>wlog(d.toString()));
-  xrayProc.on('close', code=>{
-    wlog('\n[=] xray beendet (Code '+code+')\n');
-    xrayProc=null;
-    if(fs.existsSync(out)){ wlog('[+] Bericht: '+out+'\n'); const r=$('#wsrep'); if(r) r.innerHTML=' <a href="#" onclick="openReport(\''+out.replace(/\\/g,'\\\\')+'\');return false">Bericht öffnen</a>'; }
-    else wlog('[i] Kein Bericht erzeugt (keine Funde oder Abbruch).\n');
-  });
-}
-function stopXray(){ if(xrayProc){ try{ xrayProc.kill(); }catch(e){} wlog('\n[*] gestoppt.\n'); } }
-function openReport(p){ try{ shell.openPath(p); }catch(e){ wlog('[!] '+e.message+'\n'); } }
 
 show(0);
 </script>

@@ -3,7 +3,7 @@ const path = require('path');
 function createWindow() {
   const win = new BrowserWindow({
     width: 1000, height: 1000, backgroundColor: '#030805', autoHideMenuBar: true,
-    icon: path.join(__dirname, 'build', 'icon.ico'),
+    icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { nodeIntegration: true, contextIsolation: false }
   });
   win.loadFile('index.html');

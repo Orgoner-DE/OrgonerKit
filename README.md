@@ -1,14 +1,17 @@
-# 2H4Y SECNET — Windows
+# 2H4Y SECNET — Linux (AppImage)
 
-Sicherheits-Tool fürs eigene Netz (Electron). 2HARD4YOU · Mittelthüringen 777.
-Vereint Netzwerkmonitor + WLAN-Scan + xray-Web-Scan. Rein defensiv, nur eigenes Netz / Ziele mit Erlaubnis.
+Netzwerk-Sicherheits-Tool (Electron). 2HARD4YOU · Mittelthüringen 777. Rein defensiv, eigenes Netz / Ziele mit Erlaubnis.
 
 ## Module
-- **Übersicht / Geräte / Daten / Optionen:** Netzwerkmonitor (Ping-Sweep, ARP, Ports, Gateway/DNS, Durchsatz).
-- **WLAN:** Netze in Reichweite via netsh, mit Verschlüsselungs-Ampel und Signal (WPS ist über Windows nicht auslesbar).
-- **Web-Scan:** xray (mitgeliefertes windows_amd64-Binary) gegen eine URL, HTML-Bericht; Testerlaubnis-Haken Pflicht.
-- **Update-Funktion** + Auto-Build (NSIS-Installer).
+- **Übersicht:** Schnittstelle, IP/MAC/Subnetz, Gateway (ip route), DNS (/etc/resolv.conf), Internet-Latenz, öffentliche IP.
+- **Geräte:** Ping-Sweep + ARP (/proc/net/arp, ip neigh), Hersteller, Name, Latenz; neue Geräte markiert.
+- **Scanner:** Port-Scanner pro Host — Top 20 / Top 100 / 1–1024 / eigener Bereich, Diensterkennung + Banner, einstellbares Tempo.
+- **WLAN:** Netze via nmcli mit Verschlüsselungs-Ampel und Signal.
+- **Web-Scan:** xray (linux_amd64 mitgeliefert) gegen eine URL, HTML-Bericht; Testerlaubnis-Haken Pflicht.
+- **Daten:** RX/TX + Live-Rate aus /proc/net/dev. **Update-Funktion** + Auto-Build.
+
+## Start
+AppImage herunterladen, `chmod +x *.AppImage`, starten. Für WLAN-Scan wird NetworkManager (nmcli) genutzt.
 
 ## Build
-Push auf `secnet-win` → GitHub Actions lädt das xray-windows-Binary, baut den Installer und
-veröffentlicht ihn als Release `secnetwin-<N>`.
+Push auf `secnet-linux` → GitHub Actions lädt das xray-linux-Binary, baut die AppImage, Release `secnetlinux-<N>`.

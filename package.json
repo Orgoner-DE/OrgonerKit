@@ -1,19 +1,18 @@
 {
-  "name": "secnet-win",
+  "name": "secnet-linux",
   "productName": "2H4Y SECNET",
   "version": "1.0.0",
-  "description": "Netzwerkmonitor + WLAN-Scan + xray Web-Scan — 2HARD4YOU",
+  "description": "Netzwerk-Sicherheits-Tool (Scanner/WLAN/Web-Scan) — 2HARD4YOU",
   "main": "main.js",
   "author": "2HARD4YOU // Mittelthüringen 777",
   "license": "MIT",
   "devDependencies": { "electron": "^31.7.6", "electron-builder": "^24.13.3" },
   "build": {
-    "appId": "de.h4y.secnet.win",
+    "appId": "de.h4y.secnet.linux",
     "productName": "2H4Y SECNET",
-    "files": ["main.js", "index.html", "build/icon.ico"],
+    "files": ["main.js", "index.html", "build/icon.png"],
     "extraResources": [ { "from": "build/xray", "to": "xray" } ],
     "directories": { "output": "dist" },
-    "win": { "target": ["nsis"], "icon": "build/icon.ico" },
-    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "artifactName": "2H4Y-SECNET-Setup-${version}.${ext}" }
+    "linux": { "target": ["AppImage"], "icon": "build/icon.png", "category": "Network", "artifactName": "2H4Y-SECNET-${version}.${ext}" }
   }
 }
