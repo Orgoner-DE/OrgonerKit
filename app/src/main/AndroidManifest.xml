@@ -23,7 +23,7 @@
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <application
-        android:label="XRAY DROID"
+        android:label="2H4Y SECNET"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
         android:extractNativeLibs="true"
@@ -50,6 +50,11 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
         <activity
             android:name=".MapActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+
+        <activity
+            android:name=".netmon.NetMonActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
 

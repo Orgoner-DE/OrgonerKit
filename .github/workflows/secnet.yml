@@ -1,7 +1,7 @@
-name: Build XRAY DROID
+name: Build 2H4Y SECNET
 on:
   push:
-    branches: [xray-droid]
+    branches: [secnet]
   workflow_dispatch:
 permissions:
   contents: write
@@ -101,26 +101,26 @@ jobs:
         run: |
           set -e
           N=${{ github.run_number }}
-          mkdir -p out/XrayDroid
-          cp app/build/outputs/apk/release/app-release.apk out/XrayDroid/XrayDroid-1.0.$N.apk
-          cp README.md NOTICE-xray.md out/XrayDroid/
-          echo "xray: $XRAY_TAG (linux_arm64, glibc-Loader mitgeliefert)" > out/XrayDroid/VERSION.txt
-          echo "App:  1.0.$N (Code $((100+N)))" >> out/XrayDroid/VERSION.txt
-          unzip -l out/XrayDroid/XrayDroid-1.0.$N.apk | grep -E 'lib/arm64' || true
-          cd out && zip -r XrayDroid-1.0.$N.zip XrayDroid
-          cp XrayDroid/XrayDroid-1.0.$N.apk XrayDroid.apk
+          mkdir -p out/SecNet
+          cp app/build/outputs/apk/release/app-release.apk out/SecNet/SecNet-1.0.$N.apk
+          cp README.md NOTICE-xray.md out/SecNet/
+          echo "xray: $XRAY_TAG (linux_arm64, glibc-Loader mitgeliefert)" > out/SecNet/VERSION.txt
+          echo "App:  1.0.$N (Code $((100+N)))" >> out/SecNet/VERSION.txt
+          unzip -l out/SecNet/SecNet-1.0.$N.apk | grep -E 'lib/arm64' || true
+          cd out && zip -r SecNet-1.0.$N.zip SecNet
+          cp SecNet/SecNet-1.0.$N.apk SecNet.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: XrayDroid-1.0.${{ github.run_number }}
-          path: out/XrayDroid
+          name: SecNet-1.0.${{ github.run_number }}
+          path: out/SecNet
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: xray-droid-${{ github.run_number }}
-          name: XRAY DROID 1.0.${{ github.run_number }} (xray ${{ env.XRAY_TAG }})
+          tag_name: secnet-${{ github.run_number }}
+          name: 2H4Y SECNET 1.0.${{ github.run_number }} (xray ${{ env.XRAY_TAG }})
           body: |
             2H4Y // XRAY DROID – Android-Oberfläche für chaitin/xray (https://github.com/chaitin/xray), Binary ${{ env.XRAY_TAG }} linux_arm64 mit mitgeliefertem glibc-Loader.
-            Download: **XrayDroid-1.0.${{ github.run_number }}.zip** (APK + Hinweise) oder direkt **XrayDroid.apk**.
+            Download: **SecNet-1.0.${{ github.run_number }}.zip** (APK + Hinweise) oder direkt **SecNet.apk**.
             Nur für Ziele nutzen, für die eine Testerlaubnis vorliegt.
           files: |
-            out/XrayDroid.apk
-            out/XrayDroid-1.0.${{ github.run_number }}.zip
+            out/SecNet.apk
+            out/SecNet-1.0.${{ github.run_number }}.zip

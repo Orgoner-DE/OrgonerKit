@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
         prefs = getSharedPreferences("xd", MODE_PRIVATE);
         buildUi();
         bridge = new DnsBridge(BRIDGE_PORT, this::log);
-        log("2H4Y // XRAY DROID " + BuildConfig.VERSION_NAME + "  |  xray " + xrayTag());
+        log("2H4Y // SECNET " + BuildConfig.VERSION_NAME + "  |  xray " + xrayTag());
         log("Engine: chaitin/xray – https://github.com/chaitin/xray");
         log("Nur Ziele scannen, für die du eine Erlaubnis hast.\n");
         new Thread(this::setupIfNeeded).start();
@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
         root.setPadding(dp(10), dp(12), dp(10), dp(10));
 
         TextView title = new TextView(this);
-        title.setText("2H4Y // XRAY DROID");
+        title.setText("2H4Y // SECNET");
         title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         title.setTextColor(GREEN);
         title.setTextSize(22);
@@ -253,6 +253,11 @@ public class MainActivity extends Activity {
         rowG.addView(monBtn);
         root.addView(rowG);
 
+        LinearLayout rowN = new LinearLayout(this);
+        Button netBtn = btn("⇄ Netzwerkmonitor (NETMON)", GREEN);
+        rowN.addView(netBtn);
+        root.addView(rowN);
+
         LinearLayout row2 = new LinearLayout(this);
         Button rep = btn("Berichte", GREEN);
         Button upd = btn("Update", GREEN);
@@ -281,6 +286,7 @@ public class MainActivity extends Activity {
         startBtn.setOnClickListener(v -> startScan());
         stopBtn.setOnClickListener(v -> stopScan());
         monBtn.setOnClickListener(v -> startActivity(new Intent(this, MonitorActivity.class)));
+        netBtn.setOnClickListener(v -> startActivity(new Intent(this, de.h4y.xraydroid.netmon.NetMonActivity.class)));
         rep.setOnClickListener(v -> showReports());
         upd.setOnClickListener(v -> checkUpdate(true));
         menu.setOnClickListener(v -> showMenu());
@@ -725,7 +731,7 @@ public class MainActivity extends Activity {
         t.setTextSize(12);
         t.setPadding(dp(18), dp(14), dp(18), dp(6));
         t.setGravity(Gravity.START);
-        t.setText("2H4Y // XRAY DROID " + BuildConfig.VERSION_NAME + "\n"
+        t.setText("2H4Y // SECNET " + BuildConfig.VERSION_NAME + "\n"
                 + "2HARD4YOU · Mittelthüringen 777\n\n"
                 + "Integriert: xray (" + xrayTag() + ") von Chaitin Tech\n"
                 + "https://github.com/chaitin/xray\n\n"
