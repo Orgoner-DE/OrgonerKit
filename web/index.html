@@ -1,0 +1,1551 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#05070A">
+<title>SIGNAL//NOISE</title>
+<style>
+:root{
+  --bg:#05070A; --panel:#0A0D12; --panel2:#0B0F14; --b1:#1C232D; --b2:#28323F;
+  --tx:#E6EDF3; --mut:#8B98A5; --dim:#5E6B78;
+  --atk:#FF8A3D; --def:#3DD6FF; --danger:#FF5A6A; --warn:#F5C542; --ok:#3BD671;
+  --acc:var(--atk);
+  --mono:ui-monospace,'JetBrains Mono','SFMono-Regular',Menlo,Consolas,'Liberation Mono',monospace;
+  --disp:'Space Grotesk',var(--mono);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font-family:var(--mono);overflow:hidden;
+  touch-action:manipulation;overscroll-behavior:none}
+body{font-size:14px;line-height:1.4}
+button{font-family:inherit;cursor:pointer;color:inherit}
+.hidden{display:none!important}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;background:var(--bg)}
+.scan{position:fixed;inset:0;pointer-events:none;z-index:50;opacity:.5;mix-blend-mode:overlay;
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.04) 0 1px,transparent 1px 3px)}
+.noanim .scan{display:none}
+.brand{font-family:var(--disp);font-weight:700;letter-spacing:.04em}
+.brk{position:absolute;width:18px;height:18px;border:2px solid var(--acc);opacity:.6}
+.brk.tl{top:0;left:0;border-right:0;border-bottom:0}
+.brk.tr{top:0;right:0;border-left:0;border-bottom:0}
+.brk.bl{bottom:0;left:0;border-right:0;border-top:0}
+.brk.br{bottom:0;right:0;border-left:0;border-top:0}
+
+/* TITLE */
+#title{align-items:center;justify-content:center;padding:20px;overflow:auto}
+#title .wrap{width:100%;max-width:560px;display:flex;flex-direction:column;gap:18px}
+.logo{font-family:var(--disp);font-weight:700;font-size:min(10.5vw,52px);letter-spacing:.02em;text-align:center;line-height:1}
+.logo .sl{color:var(--atk)}
+.tagline{text-align:center;color:var(--mut);font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+.card{background:var(--panel);border:1px solid var(--b1);padding:14px;position:relative}
+.card h3{margin:0 0 10px;font-size:11px;letter-spacing:.14em;color:var(--mut);text-transform:uppercase;font-weight:700}
+.opts{display:grid;gap:8px}
+.opts.row2{grid-template-columns:1fr 1fr}
+.opts.row3{grid-template-columns:1fr 1fr 1fr}
+.opt{padding:12px;background:var(--panel2);border:1px solid var(--b2);color:var(--tx);text-align:left;
+  display:flex;flex-direction:column;gap:3px;transition:border-color .12s,background .12s}
+.opt .t{font-weight:700;font-size:13px}
+.opt .s{font-size:11px;color:var(--mut)}
+.opt[aria-pressed=true]{border-color:var(--acc);background:#0E1319;box-shadow:inset 0 0 0 1px var(--acc)}
+.opt.atk[aria-pressed=true]{--acc:var(--atk)}
+.opt.def[aria-pressed=true]{--acc:var(--def)}
+.go{height:56px;border:0;font-family:var(--disp);font-weight:700;font-size:18px;letter-spacing:.06em;
+  background:var(--acc);color:#07090C}
+.go:disabled{opacity:.4}
+.linkrow{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:12px}
+.linkrow button{background:none;border:0;color:var(--mut);text-decoration:underline;padding:4px}
+.ver{text-align:center;color:var(--dim);font-size:11px}
+
+/* GAME */
+#game{background:#07090C}
+header.bar{height:54px;flex:none;display:flex;align-items:center;gap:14px;padding:0 12px;
+  border-bottom:1px solid var(--b1);background:var(--panel);overflow:hidden}
+header .role{font-size:11px;font-weight:700;padding:5px 9px;border:1px solid var(--acc);color:var(--acc);
+  letter-spacing:.06em;white-space:nowrap}
+header .mini{display:flex;flex-direction:column;gap:1px;white-space:nowrap}
+header .mini .k{font-size:10px;color:var(--mut)}
+header .mini .v{font-size:13px;font-weight:700}
+header .right{margin-left:auto;display:flex;align-items:center;gap:14px}
+.stat{text-align:right}.stat .k{font-size:10px;color:var(--mut)}.stat .v{font-size:20px;font-weight:700;line-height:1}
+.iconbtn{background:var(--panel2);border:1px solid var(--b2);color:var(--tx);width:38px;height:34px;font-size:15px}
+
+.main{flex:1;display:flex;min-height:0;position:relative}
+.stage{flex:1;position:relative;min-width:0;background:
+  radial-gradient(120% 90% at 50% 0%,#0C121A 0%,#07090C 70%)}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.floorsw{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:6px;z-index:3}
+.floorsw button{width:44px;height:38px;background:rgba(10,13,18,.9);border:1px solid var(--b2);color:var(--mut);font-weight:700}
+.floorsw button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.alertpill{position:absolute;right:12px;top:12px;z-index:3;background:rgba(7,9,12,.9);border:1px solid var(--b2);
+  padding:8px 12px;display:flex;flex-direction:column;gap:6px;min-width:150px}
+.alertpill .lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--mut)}
+.meter{height:8px;background:#141A22;border-radius:4px;overflow:hidden}
+.meter i{display:block;height:100%;width:0;transition:width .25s}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:6;background:rgba(7,9,12,.94);
+  border:1px solid var(--acc);color:var(--tx);padding:9px 16px;font-size:13px;font-weight:600;max-width:84%;
+  text-align:center;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+
+aside.side{width:340px;flex:none;background:var(--panel);border-left:1px solid var(--b1);
+  display:flex;flex-direction:column;min-height:0}
+aside .scroll{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+.sect{font-size:10px;letter-spacing:.12em;color:var(--mut);text-transform:uppercase;font-weight:700}
+.chain{display:flex;flex-direction:column;gap:5px;font-size:12px}
+.chain .st{padding:7px 9px;border:1px solid var(--b1);background:var(--panel2);display:flex;gap:8px;align-items:center}
+.chain .st .n{color:var(--dim);font-weight:700}
+.chain .st.done{color:var(--dim)}.chain .st.done .tx{text-decoration:line-through}
+.chain .st.cur{border-color:var(--acc);color:var(--acc)}
+.chain .st.cur .n{color:var(--acc)}
+.feed{display:flex;flex-direction:column;gap:5px}
+.fe{display:flex;gap:9px;padding:7px 9px;background:var(--panel2);border:1px solid var(--b1);font-size:12px;align-items:center}
+.fe .bar{width:5px;align-self:stretch}
+.fe .m{flex:1;display:flex;flex-direction:column;gap:1px;min-width:0}
+.fe .m .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fe .m .s{font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fe .d{font-size:10px;color:var(--mut);white-space:nowrap}
+.module{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.module button{height:52px;background:var(--panel2);border:1px solid var(--b2);color:var(--tx);font-size:10px;font-weight:700;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
+.module button .sub{font-weight:400;color:var(--mut);font-size:9px}
+.module button[data-on=true]{border-color:var(--acc);background:#140D06;color:var(--acc)}
+.warden{background:#06121A;border:1px solid #16384A;padding:10px 12px;font-size:12px;white-space:pre-wrap;color:#BFEFFF;line-height:1.5}
+.ruletog{display:flex;flex-direction:column;gap:6px}
+.ruletog .r{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px 9px;background:var(--panel2);
+  border:1px solid var(--b1);font-size:12px}
+.ruletog .r .meta{color:var(--mut);font-size:10px}
+.ruletog .r button{border:1px solid var(--b2);background:#0E131A;color:var(--mut);padding:4px 10px;font-size:11px;font-weight:700}
+.ruletog .r button[aria-pressed=true]{border-color:var(--def);color:var(--def)}
+
+footer.act{flex:none;border-top:1px solid var(--b1);background:var(--panel);padding:10px 12px;
+  display:flex;gap:10px;align-items:stretch;overflow-x:auto}
+.actbtns{display:flex;gap:8px;flex:1;flex-wrap:wrap}
+.abtn{min-width:92px;flex:1;min-height:60px;background:var(--panel2);border:1px solid var(--b2);color:var(--tx);
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:8px 10px;text-align:left}
+.abtn .l{font-weight:700;font-size:12px}
+.abtn .c{font-size:10px;color:var(--acc)}
+.abtn:disabled{opacity:.35}
+.abtn.sel{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.abtn.wide{min-width:120px}
+.handoff{position:absolute;inset:0;z-index:20;background:rgba(5,7,10,.97);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px}
+.handoff .big{font-family:var(--disp);font-weight:700;font-size:26px}
+.handoff .sub{color:var(--mut);max-width:360px}
+
+/* END / OVERLAY */
+.overlay{position:fixed;inset:0;z-index:60;background:rgba(5,7,10,.92);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.sheet{width:100%;max-width:520px;background:var(--panel);border:1px solid var(--b1);padding:22px;position:relative;display:flex;flex-direction:column;gap:14px}
+.sheet h2{margin:0;font-family:var(--disp);font-size:24px}
+.sheet p{margin:0;color:var(--mut);font-size:13px;line-height:1.6}
+.sheet .res{font-family:var(--disp);font-size:30px;font-weight:700}
+.statgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.statgrid .b{background:var(--panel2);border:1px solid var(--b1);padding:10px}
+.statgrid .b .k{font-size:10px;color:var(--mut);text-transform:uppercase;letter-spacing:.1em}
+.statgrid .b .v{font-size:18px;font-weight:700}
+.sheet .btns{display:flex;gap:10px;flex-wrap:wrap}
+.sheet .btns button{flex:1;min-width:120px;height:46px;border:1px solid var(--b2);background:var(--panel2);color:var(--tx);font-weight:700}
+.sheet .btns button.pri{background:var(--acc);color:#07090C;border:0}
+.doc{font-size:13px;color:var(--tx);line-height:1.7}
+.doc h4{color:var(--acc);margin:14px 0 4px;font-size:13px}
+.doc ul{margin:4px 0;padding-left:18px;color:var(--mut)}
+.doc .note{background:#06121A;border:1px solid #16384A;padding:10px;color:#BFEFFF;font-size:12px}
+label.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--b1);font-size:13px}
+.sw{width:46px;height:26px;border-radius:13px;background:#1A222C;border:1px solid var(--b2);position:relative;flex:none}
+.sw i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--dim);transition:.15s}
+.sw[aria-pressed=true]{background:#0E2A1C;border-color:var(--ok)}
+.sw[aria-pressed=true] i{left:22px;background:var(--ok)}
+.tip{position:absolute;left:12px;bottom:84px;z-index:4;background:rgba(7,9,12,.92);border:1px solid var(--b2);
+  padding:8px 11px;font-size:11px;color:var(--mut);max-width:300px}
+@media(max-width:780px){
+  aside.side{position:absolute;right:0;top:0;bottom:0;width:min(86%,340px);z-index:8;transform:translateX(100%);transition:transform .2s}
+  aside.side.open{transform:none}
+  .sidetoggle{display:flex!important}
+}
+.sidetoggle{display:none;position:absolute;right:12px;bottom:84px;z-index:7;width:46px;height:46px;border-radius:50%;
+  background:var(--acc);color:#07090C;border:0;font-size:18px;font-weight:700;align-items:center;justify-content:center}
+</style>
+</head>
+<body class="noanim">
+<div class="scan"></div>
+
+<!-- ================= TITLE ================= -->
+<section class="screen" id="title">
+  <div class="wrap">
+    <div>
+      <div class="logo">SIGNAL<span class="sl">//</span>NOISE</div>
+      <div class="tagline">Zwei Rollen · ein Gebäude · 2HARD4YOU</div>
+    </div>
+
+    <div class="card">
+      <span class="brk tl"></span><span class="brk br"></span>
+      <h3>Rolle</h3>
+      <div class="opts row2" id="selRole">
+        <button class="opt atk" data-v="atk" aria-pressed="true"><span class="t">▲ Angreifer</span><span class="s">Infiltrator · KITSUNE-7 · hol die Flag</span></button>
+        <button class="opt def" data-v="def" aria-pressed="false"><span class="t">◆ Verteidiger</span><span class="s">SOC-Leitstand · erkenne & stoppe</span></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Modus</h3>
+      <div class="opts row3" id="selMode">
+        <button class="opt" data-v="solo" aria-pressed="true"><span class="t">Solo</span><span class="s">gegen KI</span></button>
+        <button class="opt" data-v="duell"><span class="t">Duell</span><span class="s">2 Spieler · 1 Gerät</span></button>
+        <button class="opt" data-v="tutor"><span class="t">Training</span><span class="s">erklärt, ruhig</span></button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Schwierigkeit</h3>
+      <div class="opts row3" id="selDiff">
+        <button class="opt" data-v="novize"><span class="t">Novize</span><span class="s">Casual</span></button>
+        <button class="opt" data-v="standard" aria-pressed="true"><span class="t">Standard</span><span class="s">ausgewogen</span></button>
+        <button class="opt" data-v="hardcore"><span class="t">Hardcore</span><span class="s">gnadenlos</span></button>
+      </div>
+    </div>
+
+    <button class="go" id="btnStart">SESSION STARTEN</button>
+    <div class="linkrow">
+      <button id="btnHelp">So funktioniert's</button>
+      <button id="btnSettings">Einstellungen</button>
+      <button id="btnUpdate">Nach Updates suchen</button>
+    </div>
+    <div class="ver" id="verLine"></div>
+  </div>
+</section>
+
+<!-- ================= GAME ================= -->
+<section class="screen hidden" id="game">
+  <header class="bar">
+    <div class="brand" style="font-size:16px">SIGNAL<span style="color:var(--acc)">//</span>NOISE</div>
+    <div class="role" id="hRole">ANGREIFER</div>
+    <div class="mini" id="hObj"><span class="k">AUFTRAG</span><span class="v">Flag aus Serverraum B2</span></div>
+    <div class="right">
+      <div class="stat"><div class="k">ZEIT</div><div class="v" id="hTime">02:30</div></div>
+      <div class="stat"><div class="k" id="hResK">FUSSABDRUCK</div><div class="v" id="hRes">0%</div></div>
+      <button class="iconbtn" id="btnPause" title="Pause">II</button>
+      <button class="iconbtn" id="btnQuit" title="Beenden">✕</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <div class="stage">
+      <canvas id="cv"></canvas>
+      <div class="floorsw">
+        <button data-f="0" aria-pressed="false">EG</button>
+        <button data-f="1" aria-pressed="true">UG</button>
+      </div>
+      <div class="alertpill">
+        <div class="lbl"><span>ALARMSTUFE</span><span id="alStufe">0</span></div>
+        <div class="meter"><i id="alBar" style="background:var(--danger)"></i></div>
+        <div class="lbl"><span id="al2k">RAUSCHEN</span><span id="al2v">0%</span></div>
+        <div class="meter"><i id="al2Bar" style="background:var(--warn)"></i></div>
+      </div>
+      <div class="toast" id="toast"></div>
+      <div class="tip" id="tip"></div>
+      <button class="sidetoggle" id="sideToggle">≡</button>
+      <div class="handoff hidden" id="handoff">
+        <div class="big" id="hoTitle">Gerät weitergeben</div>
+        <div class="sub" id="hoSub"></div>
+        <button class="go" style="max-width:260px;width:100%" id="hoBtn">Weiter</button>
+      </div>
+    </div>
+
+    <aside class="side" id="side">
+      <div class="scroll" id="sidePanel"><!-- built per role --></div>
+    </aside>
+  </div>
+
+  <footer class="act">
+    <div class="actbtns" id="actbar"></div>
+  </footer>
+</section>
+
+<!-- ================= OVERLAYS ================= -->
+<div class="overlay hidden" id="ovEnd"><div class="sheet">
+  <span class="brk tl"></span><span class="brk tr"></span><span class="brk bl"></span><span class="brk br"></span>
+  <div class="res" id="endRes">—</div>
+  <h2 id="endTitle"></h2>
+  <p id="endMsg"></p>
+  <div class="statgrid" id="endStats"></div>
+  <div class="btns">
+    <button class="pri" id="endAgain">Nochmal</button>
+    <button id="endSwap">Rolle tauschen</button>
+    <button id="endMenu">Menü</button>
+  </div>
+</div></div>
+
+<div class="overlay hidden" id="ovHelp"><div class="sheet">
+  <h2>SIGNAL//NOISE</h2>
+  <div class="doc" id="helpBody"></div>
+  <div class="btns"><button class="pri" id="helpClose">Verstanden</button></div>
+</div></div>
+
+<div class="overlay hidden" id="ovSet"><div class="sheet">
+  <h2>Einstellungen</h2>
+  <div id="setBody"></div>
+  <div class="btns"><button class="pri" id="setClose">Schließen</button></div>
+</div></div>
+
+<div class="overlay hidden" id="ovPause"><div class="sheet">
+  <h2>Pause</h2>
+  <p>Die Session läuft im Hintergrund weiter erst, wenn du fortsetzt.</p>
+  <div class="btns">
+    <button class="pri" id="pauseResume">Fortsetzen</button>
+    <button id="pauseHelp">Hilfe</button>
+    <button id="pauseQuit">Beenden</button>
+  </div>
+</div></div>
+
+<div class="overlay hidden" id="ovUpd"><div class="sheet">
+  <h2>Updates</h2>
+  <div class="doc" id="updBody">Suche…</div>
+  <div class="btns"><button class="pri" id="updClose">Schließen</button></div>
+</div></div>
+
+<script>
+"use strict";
+/* ========================================================================
+   SIGNAL//NOISE  —  2HARD4YOU // Mittelthüringen 777
+   Asymmetrisches Cyber-Stealth-Strategiespiel (rein defensiv / simuliert).
+   Einzeldatei, offline-fähig. Build-Ziel: HTML · Android-APK · Windows-EXE.
+   ===================================================================== */
+const VERSION = "1.0.0";
+const GH_REPO = "Orgoner-DE/OrgonerKit";
+const GH_TAG_PREFIX = "signal-noise-";
+
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const lerp=(a,b,t)=>a+(b-a)*t;
+const rnd=(a=1,b=0)=>b+Math.random()*(a-b);
+const pick=a=>a[(Math.random()*a.length)|0];
+const now=()=>performance.now();
+
+/* ---------- persistence ---------- */
+const SAVE_KEY="signalnoise.save.v1";
+const store={
+  sound:true, music:false, motion:true,
+  role:"atk", mode:"solo", diff:"standard",
+  seenHelp:false,
+  best:{} // best times per mode/role
+};
+function load(){ try{Object.assign(store,JSON.parse(localStorage.getItem(SAVE_KEY)||"{}"));}catch(e){} }
+function save(){ try{localStorage.setItem(SAVE_KEY,JSON.stringify(store));}catch(e){} }
+load();
+document.body.classList.toggle("noanim", !store.motion);
+
+/* =======================================================================
+   AUDIO — Web-Audio-Synth, keine externen Dateien
+   ===================================================================== */
+const AU=(()=>{
+  let ctx=null, master=null, musicGain=null, sfxGain=null, musicTimer=null, noiseBuf=null;
+  function init(){
+    if(ctx) return;
+    try{ctx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){return;}
+    master=ctx.createGain(); master.gain.value=0.9; master.connect(ctx.destination);
+    sfxGain=ctx.createGain(); sfxGain.gain.value=store.sound?0.9:0; sfxGain.connect(master);
+    musicGain=ctx.createGain(); musicGain.gain.value=store.music?0.5:0; musicGain.connect(master);
+    const len=ctx.sampleRate*1; noiseBuf=ctx.createBuffer(1,len,ctx.sampleRate);
+    const d=noiseBuf.getChannelData(0); for(let i=0;i<len;i++) d[i]=Math.random()*2-1;
+  }
+  function resume(){ if(ctx&&ctx.state!=="running") ctx.resume(); }
+  function applyVol(){ if(!ctx)return; sfxGain.gain.value=store.sound?0.9:0; musicGain.gain.value=store.music?0.5:0; }
+  function tone(type,f0,f1,dur,peak=0.2,delay=0){
+    if(!ctx||!store.sound)return; const t=ctx.currentTime+delay;
+    const o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type; o.frequency.setValueAtTime(f0,t); o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+    g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g); g.connect(sfxGain); o.start(t); o.stop(t+dur+0.03);
+  }
+  function noise(dur,fType,f0,f1,peak=0.2,delay=0,q=1){
+    if(!ctx||!store.sound||!noiseBuf)return; const t=ctx.currentTime+delay;
+    const s=ctx.createBufferSource(); s.buffer=noiseBuf;
+    const f=ctx.createBiquadFilter(); f.type=fType; f.Q.value=q;
+    f.frequency.setValueAtTime(f0,t); f.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);
+    const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(peak,t+0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    s.connect(f); f.connect(g); g.connect(sfxGain); s.start(t); s.stop(t+dur+0.04);
+  }
+  const last={};
+  function sfx(name){
+    if(!ctx||!store.sound)return; const n=now(); if(last[name]&&n-last[name]<40)return; last[name]=n;
+    switch(name){
+      case 'tap': tone('square',520,520,0.05,0.07); break;
+      case 'move': noise(0.12,'highpass',700,2200,0.1); break;
+      case 'scan': tone('sine',900,1500,0.1,0.12); tone('sine',1200,1800,0.08,0.06,0.04); break;
+      case 'clone': noise(0.3,'bandpass',1500,1500,0.16,0,6); tone('triangle',200,120,0.12,0.08); break;
+      case 'ok': [523,784,1046].forEach((f,i)=>tone('sine',f,f,0.3,0.12,i*0.06)); break;
+      case 'door': tone('square',160,80,0.12,0.12); noise(0.08,'lowpass',1800,300,0.18); break;
+      case 'payload': tone('sawtooth',300,900,0.5,0.1); noise(0.5,'bandpass',2200,2200,0.1,0,4); break;
+      case 'flag': [659,988,1319,1760].forEach((f,i)=>tone('sine',f,f,0.5,0.14,i*0.07)); break;
+      case 'alert': tone('sawtooth',440,440,0.14,0.14); tone('sawtooth',440,330,0.2,0.1,0.14); break;
+      case 'detect': tone('square',880,220,0.3,0.16); noise(0.3,'lowpass',1400,200,0.2); break;
+      case 'focus': tone('sine',600,1000,0.14,0.1); break;
+      case 'deploy': tone('triangle',400,600,0.16,0.1); tone('triangle',600,800,0.12,0.06,0.06); break;
+      case 'win': [523,659,784,1046,1319].forEach((f,i)=>tone('triangle',f,f,0.5,0.14,i*0.09)); break;
+      case 'lose': [330,262,196,131].forEach((f,i)=>tone('sawtooth',f,f*0.98,0.4,0.14,i*0.12)); break;
+      case 'tick': tone('sine',1400,1400,0.02,0.03); break;
+    }
+  }
+  function startMusic(){
+    if(!ctx)return; stopMusic(); if(!store.music)return;
+    // dark driving pulse, hardtekk-ish
+    const bpm=132, beat=60/bpm, root=[55,55,49,58];
+    let bar=0;
+    function step(){
+      if(!store.music){stopMusic();return;}
+      const t0=ctx.currentTime+0.05; const r=root[bar%root.length];
+      // kick
+      [0,2,4,6].forEach(b=>{ const t=t0+b*beat/2;
+        const o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';
+        o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(45,t+0.12);
+        g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.5,t+0.005);g.gain.exponentialRampToValueAtTime(0.0001,t+0.16);
+        o.connect(g);g.connect(musicGain);o.start(t);o.stop(t+0.2);});
+      // bass stabs
+      [1,3,5,7].forEach(b=>{ const t=t0+b*beat/2;
+        const o=ctx.createOscillator(),g=ctx.createGain();o.type='sawtooth';
+        o.frequency.value=r; g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(0.14,t+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t+beat*0.4);
+        const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=600;
+        o.connect(f);f.connect(g);g.connect(musicGain);o.start(t);o.stop(t+beat*0.5);});
+      // hat
+      for(let b=0;b<8;b++){const t=t0+b*beat/2+beat/4;
+        const s=ctx.createBufferSource();s.buffer=noiseBuf;const f=ctx.createBiquadFilter();f.type='highpass';f.frequency.value=7000;
+        const g=ctx.createGain();g.gain.setValueAtTime(0.06,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.04);
+        s.connect(f);f.connect(g);g.connect(musicGain);s.start(t);s.stop(t+0.06);}
+      bar++;
+      musicTimer=setTimeout(step, beat*4*1000);
+    }
+    step();
+  }
+  function stopMusic(){ if(musicTimer){clearTimeout(musicTimer);musicTimer=null;} }
+  return {init,resume,sfx,applyVol,startMusic,stopMusic};
+})();
+
+/* =======================================================================
+   BUILDING MODEL
+   ===================================================================== */
+// node: id,name,floor,x,y (world 0..1000 / 0..640), type, cam(period/window), badge
+const NODES = {
+  // floor 0 = EG
+  E_RAMPE:{name:"Lieferrampe",floor:0,x:165,y:130,exit:true,entry:"subghz"},
+  E_KANTINE:{name:"Kantine",floor:0,x:500,y:130,badge:"KANTINE-07"},
+  E_LOBBY:{name:"Lobby",floor:0,x:835,y:130,exit:true,entry:"open",cam:{p:6,w:2}},
+  E_BUERO:{name:"Büro Nord",floor:0,x:165,y:330},
+  E_FLUR:{name:"Korridor EG",floor:0,x:500,y:330,cam:{p:7,w:2}},
+  E_LABOR:{name:"Labor",floor:0,x:165,y:520},
+  E_TREPPE:{name:"Treppenhaus EG",floor:0,x:835,y:460,stairs:true},
+  // floor 1 = UG
+  U_LAGER:{name:"Lager",floor:1,x:165,y:130},
+  U_B2:{name:"Serverraum B2",floor:1,x:835,y:130,flag:true,console:true},
+  U_ARCHIV:{name:"Archiv",floor:1,x:165,y:330},
+  U_FLUR:{name:"Korridor UG",floor:1,x:500,y:330,cam:{p:7,w:2}},
+  U_TECHNIK:{name:"Technik",floor:1,x:165,y:520},
+  U_TREPPE:{name:"Treppenhaus UG",floor:1,x:835,y:460,stairs:true},
+};
+// edges: [a,b, door?] door: {lock:'subghz'|'rfid'|null}
+const EDGES = [
+  ["E_RAMPE","E_FLUR"],
+  ["E_KANTINE","E_FLUR"],
+  ["E_LOBBY","E_FLUR"],
+  ["E_BUERO","E_FLUR"],
+  ["E_BUERO","E_LABOR"],
+  ["E_FLUR","E_TREPPE"],
+  ["E_TREPPE","U_TREPPE",{stairs:true}],
+  ["U_TREPPE","U_FLUR"],
+  ["U_FLUR","U_ARCHIV"],
+  ["U_FLUR","U_LAGER"],
+  ["U_FLUR","U_TECHNIK"],
+  ["U_FLUR","U_B2",{lock:"rfid",id:"B2-04"}],
+];
+function neighbors(id){
+  const out=[];
+  for(const e of EDGES){ if(e[0]===id) out.push([e[1],e[2]||{}]); else if(e[1]===id) out.push([e[0],e[2]||{}]); }
+  return out;
+}
+function edgeBetween(a,b){ for(const e of EDGES){ if((e[0]===a&&e[1]===b)||(e[0]===b&&e[1]===a)) return e[2]||{}; } return null; }
+
+/* =======================================================================
+   DIFFICULTY
+   ===================================================================== */
+// World detection stays moderate & role-symmetric; difficulty mainly = AI-opponent
+// competence + time pressure, so Novize is easy and Hardcore hard for EITHER role.
+const DIFF={
+  novize:  {ticks:205, echoDelay:6, guards:1, camMul:0.85,focusEvery:6, fpDecay:0.45,alertMul:0.9, alertDecay:0.4, aiSkill:0.32},
+  standard:{ticks:175, echoDelay:5, guards:2, camMul:0.9, focusEvery:6, fpDecay:0.45,alertMul:0.95,alertDecay:0.35,aiSkill:0.6},
+  hardcore:{ticks:150, echoDelay:4, guards:2, camMul:0.95,focusEvery:6, fpDecay:0.45,alertMul:1.0, alertDecay:0.3, aiSkill:0.92},
+};
+
+/* =======================================================================
+   SIMULATION
+   ===================================================================== */
+const TICK_SEC=0.7;
+class Sim{
+  constructor(opts){
+    this.opts=opts; const d=DIFF[opts.diff]; this.d=d;
+    for(const e of EDGES){ if(e[2]) delete e[2]._open; } // reset shared door state per game
+    this.tick=0; this.ticksLeft=d.ticks; this.over=false; this.result=null;
+    this.paused=false;
+    // attacker
+    this.atk={node:null, inBuilding:false, moving:null, action:null, hasBadge:false, hasFlag:false,
+      footprint:0, stealth:0, pos:this.wp("E_RAMPE")};
+    this.atk.pos={x:120,y:130}; // outside-ish start near rampe
+    this.chain=[
+      {id:"enter",label:"Gebäude betreten",done:false},
+      {id:"clone",label:"Ausweis KANTINE-07 klonen",done:false},
+      {id:"door",label:"Tür B2-04 öffnen",done:false},
+      {id:"payload",label:"Konsole: BadUSB-Payload",done:false},
+      {id:"exfil",label:"Flag raus über einen Ausgang",done:false},
+    ];
+    this.curChain=0;
+    // defender
+    this.alert=0;        // 0..100 -> stufe
+    this.suspicion=0;
+    this.focus=3; this.focusMax=5; this.focusT=0;
+    this.falseAlarms=0;
+    this.hardenedUntil=0; // B2 door PIN+card lock active while > tick (timed, must be refreshed)
+    this.codeVersion=0;  // badge clone tied to version; rotate -> invalidates
+    this.atkBadgeVer=-1;
+    this.bait=null;      // node id with bait reader
+    this.isolate=null;   // {floor,until}
+    this.camFocus=null;  // {node,until}
+    this.rules={ghost:false, clone:false};
+    // world
+    this.guards=[]; this.initGuards();
+    this.cameras={}; for(const id in NODES){ if(NODES[id].cam) this.cameras[id]={...NODES[id].cam, phase:rnd(6)}; }
+    this.echo=[];        // delayed events shown to defender  {t,node,band,type,text,sev}
+    this.pending=[];     // events waiting for echoDelay
+    this.trueTrail=[];   // actual attacker node history (for rewind)
+    this.log=[];
+    // place attacker start
+    this.atk.node="E_RAMPE"; // staged at entry door (outside)
+    this.atk.inBuilding=false;
+    this.reveal={};      // defender revealed info per node
+    this.msgs=[];        // transient messages for UI
+  }
+  wp(id){ const n=NODES[id]; return {x:n.x,y:n.y}; }
+  isHardened(){ return this.hardenedUntil>this.tick; }
+  initGuards(){
+    const routesEG=[["E_LOBBY","E_FLUR","E_KANTINE","E_FLUR"],["E_FLUR","E_BUERO","E_LABOR","E_BUERO"]];
+    const routesUG=[["U_FLUR","U_ARCHIV","U_FLUR","U_TECHNIK"],["U_FLUR","U_B2","U_FLUR","U_LAGER"]];
+    const n=this.d.guards;
+    const defs=[
+      {route:routesEG[0]}, {route:routesUG[0]}, {route:routesEG[1]}, {route:routesUG[1]},
+    ];
+    for(let i=0;i<n;i++){
+      const r=defs[i].route;
+      this.guards.push({route:r, idx:0, node:r[0], moving:null, speed:0.5+this.d.aiSkill*0.3, dispatch:null, wait:0});
+    }
+  }
+  msg(text,sev="info"){ this.msgs.push({text,sev}); }
+  stufe(){ const a=this.alert; return a>=85?3:a>=55?2:a>=28?1:0; }
+
+  // ---------- attacker API ----------
+  canEnter(){ return !this.atk.inBuilding; }
+  reachableFrom(id){
+    // neighbors the attacker can currently move to
+    const out=[];
+    for(const [nb,door] of neighbors(id)){
+      out.push({node:nb,door});
+    }
+    return out;
+  }
+  atkStartMove(target){
+    if(this.over||this.atk.moving||this.atk.action) return "busy";
+    const cur=this.atk.node;
+    const door=edgeBetween(cur,target); if(door===null) return "no-edge";
+    // entry handling
+    const tN=NODES[target];
+    // isolation lock
+    if(this.isolate && (NODES[cur].floor===this.isolate.floor||NODES[target].floor===this.isolate.floor) && this.isolate.until>this.tick){
+      this.msg("Segment isoliert – Tür verriegelt","warn"); return "isolated";
+    }
+    // locked door
+    if(door.lock==="rfid" && !door._open){
+      // must emulate; handled as action, not move
+      this.msg("Tür "+(door.id||"")+" ist verschlossen – Klon emulieren","warn"); return "locked";
+    }
+    if(door.stairs){ /* ok */ }
+    const dist=Math.hypot(NODES[target].x-NODES[cur].x,NODES[target].y-NODES[cur].y);
+    const ticks=Math.max(2, Math.round(dist/260)+ (this.atk.stealth>0?1:1));
+    this.atk.moving={from:cur,to:target,t:0,ticks:ticks};
+    this.addFootprint(2,"move",cur);
+    AU.sfx('move');
+    return "ok";
+  }
+  // context action available at current node
+  contextActions(){
+    const a=this.atk, cur=a.node, N=NODES[cur], acts=[];
+    if(!a.inBuilding){
+      acts.push({id:"enter",label:"Eindringen",cost:(N.entry==="subghz"?"Sub-GHz":"offen")});
+      return acts;
+    }
+    const needBadge = !a.hasBadge || a.badgeVer!==this.codeVersion;
+    if(N.badge && needBadge) acts.push({id:"scan",label:"Scannen",cost:"Intel"});
+    if(N.badge && needBadge) acts.push({id:"clone",label:a.hasBadge?"Neu klonen":"Klonen",cost:"RFID 125k"});
+    // emulate at B2 door (when adjacent & door locked)
+    const d=edgeBetween(cur,"U_B2");
+    if(cur==="U_FLUR"){
+      const dr=edgeBetween("U_FLUR","U_B2");
+      if(dr && !dr._open) acts.push({id:"emulate",label:"Tür öffnen",cost:this.isHardened()?"PIN+Karte":"Emulieren"});
+    }
+    if(N.console && this.chainAt("payload")) acts.push({id:"payload",label:"BadUSB",cost:"Payload"});
+    if(N.flag && a.hasFlag) {/* already */}
+    acts.push({id:"ir",label:"IR-Köder",cost:"Ablenkung"});
+    acts.push({id:"stealth",label:a.stealth>0?"Ducken…":"Ducken",cost:"leise"});
+    return acts;
+  }
+  atkAct(id){
+    const a=this.atk, cur=a.node, N=NODES[cur];
+    if(this.over||a.moving||a.action) return "busy";
+    switch(id){
+      case "enter":{
+        if(a.inBuilding) return "already";
+        if(N.entry==="subghz"){ a.action={id,t:0,ticks:3}; this.addFootprint(5,"subghz",cur,"433 MHz"); AU.sfx('door'); }
+        else { a.action={id,t:0,ticks:2}; this.addFootprint(3,"enter",cur); }
+        return "ok";
+      }
+      case "scan":{ a.action={id,t:0,ticks:2}; this.addFootprint(3,"scan",cur,"125 kHz"); AU.sfx('scan');
+        if(this.bait===cur){ this.triggerBait(cur); } return "ok"; }
+      case "clone":{ if(a.hasBadge&&a.badgeVer===this.codeVersion)return"have"; a.action={id,t:0,ticks:4}; this.addFootprint(8,"clone",cur,"125 kHz"); AU.sfx('clone');
+        if(this.bait===cur){ this.triggerBait(cur); } return "ok"; }
+      case "emulate":{
+        const dr=edgeBetween("U_FLUR","U_B2"); if(!dr||dr._open)return"open";
+        if(!a.hasBadge || a.badgeVer!==this.codeVersion){ this.msg("Kein gültiger Klon – Rolling-Code geändert","warn"); this.bumpAlert(6,"ungültiger Badge-Versuch"); return "nobadge"; }
+        if(this.isHardened()){ this.msg("Tür verlangt PIN + Karte – Klon reicht nicht","danger"); this.bumpAlert(18,"Fehlversuch an gehärteter Tür"); AU.sfx('alert'); return "hardened"; }
+        a.action={id,t:0,ticks:2,door:dr}; this.addFootprint(6,"emulate",cur,"125 kHz"); AU.sfx('scan');
+        if(this.bait==="U_FLUR"){ this.triggerBait("U_FLUR"); }
+        return "ok";
+      }
+      case "payload":{ if(!this.chainAt("payload"))return"seq"; a.action={id,t:0,ticks:6}; this.addFootprint(10,"payload",cur,"2,4 GHz"); AU.sfx('payload'); return "ok"; }
+      case "ir":{ a.action={id,t:0,ticks:1}; this.addFootprint(2,"ir",cur,"IR"); this.irActive={node:cur,until:this.tick+5}; AU.sfx('tap'); return "ok"; }
+      case "stealth":{ a.stealth = a.stealth>0?0:6; this.msg(a.stealth>0?"Ducken aktiv – leiser, langsamer":"Ducken aus"); AU.sfx('tap'); return "ok"; }
+    }
+    return "unknown";
+  }
+  triggerBait(node){ this.msg("KÖDER-LESER ausgelöst!","danger"); this.bumpAlert(35,"Köder-Leser kontaktiert"); this.bait=null; AU.sfx('detect'); }
+  addFootprint(v,type,node,band){
+    this.atk.footprint=clamp(this.atk.footprint+v,0,100);
+    // emit delayed echo for defender
+    if(band||["clone","emulate","payload","subghz","door"].includes(type)){
+      this.pending.push({at:this.tick+this.d.echoDelay, node, band:band||"—", type,
+        text:this.echoText(type), sev:(type==="clone"||type==="payload")?"warn":"info"});
+    }
+    // high footprint small passive alert
+    if(this.atk.footprint>75 && Math.random()<0.1*this.d.alertMul) this.bumpAlert(4,"hohes Rauschen");
+  }
+  echoText(type){
+    return ({subghz:"Sub-GHz-Impuls 433 MHz", enter:"Zutritt registriert", scan:"RF-Scan 125 kHz",
+      clone:"125-kHz-Feld ohne Leser", emulate:"Badge an Tür B2-04", payload:"Datenstrom 2,4 GHz an Konsole",
+      door:"Tür geöffnet", move:"Bewegung"})[type]||"Ereignis";
+  }
+  bumpAlert(v,reason){
+    const before=this.stufe();
+    this.alert=clamp(this.alert+v*this.d.alertMul,0,100);
+    if(reason) this.log.push({t:this.tick,reason,v});
+    const after=this.stufe();
+    if(after>before){ AU.sfx('alert'); if(this.opts.role==="atk"||this.opts.mode==="duell") this.msg("Alarmstufe "+after,"danger"); }
+    if(this.alert>=100 && !this.over){ this.end("caught"); }
+  }
+
+  // ---------- defender API ----------
+  defActions(){
+    return [
+      {id:"guard",label:"Wache schicken",cost:2,cd:"needsTarget"},
+      {id:"rotate",label:"Rolling-Code",cost:1},
+      {id:"bait",label:"Köder-Leser",cost:2,cd:"needsTarget"},
+      {id:"harden",label:"Tür PIN+Karte",cost:1},
+      {id:"isolate",label:"Segment isolieren",cost:3,cd:"needsFloor"},
+      {id:"rewind",label:"Echo zurückspulen",cost:1},
+      {id:"camfocus",label:"Kamera-Fokus",cost:1,cd:"needsTarget"},
+    ];
+  }
+  defAct(id,target){
+    if(this.over) return "over";
+    const list=this.defActions(); const a=list.find(x=>x.id===id); if(!a) return "unknown";
+    if(this.focus<a.cost){ this.msg("Nicht genug Fokus","warn"); return "nofocus"; }
+    switch(id){
+      case "guard":{ if(!target)return"need"; this.dispatchGuard(target); break; }
+      case "rotate":{ this.codeVersion++; this.msg("Rolling-Code rotiert – Klone ungültig","def"); break; }
+      case "bait":{ if(!target)return"need"; this.bait=target; this.msg("Köder-Leser gesetzt: "+NODES[target].name,"def"); break; }
+      case "harden":{ this.hardenedUntil=this.tick+Math.round(22+this.d.aiSkill*10); this.msg("Tür B2-04: PIN+Karte aktiv ("+(this.hardenedUntil-this.tick)+"T)","def"); break; }
+      case "isolate":{ const fl=target!=null?target:(this.lastKnownFloor()??1); this.isolate={floor:fl,until:this.tick+7}; this.msg("Segment isoliert ("+(fl?"UG":"EG")+") 7 Takte","def"); break; }
+      case "rewind":{ this.doRewind(); break; }
+      case "camfocus":{ if(!target)return"need"; this.camFocus={node:target,until:this.tick+9}; this.msg("Kamera-Fokus: "+NODES[target].name,"def"); break; }
+    }
+    this.focus-=a.cost; AU.sfx(id==="camfocus"||id==="rewind"?'focus':'deploy');
+    return "ok";
+  }
+  dispatchGuard(target){
+    // choose nearest guard on same floor, else any
+    const tf=NODES[target].floor;
+    let g=this.guards.filter(x=>NODES[x.node].floor===tf).sort((p,q)=>this.gd(p,target)-this.gd(q,target))[0]
+         ||this.guards[0];
+    g.dispatch=target; g.wait=0; this.msg("Wache → "+NODES[target].name,"def");
+  }
+  gd(g,target){ return Math.hypot(NODES[g.node].x-NODES[target].x,NODES[g.node].y-NODES[target].y)+(NODES[g.node].floor!==NODES[target].floor?2000:0); }
+  lastKnownFloor(){ for(let i=this.echo.length-1;i>=0;i--){ const n=this.echo[i].node; if(NODES[n]) return NODES[n].floor; } return null; }
+  doRewind(){
+    const last3=this.trueTrail.slice(-4);
+    this.rewindShow={until:this.tick+6, nodes:last3};
+    this.msg("Echo zurückgespult – Spur sichtbar","def");
+  }
+
+  // ---------- main step ----------
+  step(){
+    if(this.over||this.paused) return;
+    this.tick++; this.ticksLeft--;
+    // focus regen
+    this.focusT++; if(this.focusT>=this.d.focusEvery){ this.focusT=0; this.focus=clamp(this.focus+1,0,this.focusMax); }
+    // footprint decay
+    this.atk.footprint=clamp(this.atk.footprint-this.d.fpDecay,0,100);
+    // suspicion decay slowly
+    if(this.alert>0 && this.stufe()<3) this.alert=clamp(this.alert-this.d.alertDecay,0,100);
+    if(this.atk.stealth>0) this.atk.stealth--;
+    // cameras phase
+    for(const id in this.cameras){ this.cameras[id].phase+=1; }
+    // deliver pending echoes
+    for(let i=this.pending.length-1;i>=0;i--){ if(this.pending[i].at<=this.tick){ const e=this.pending.splice(i,1)[0]; e.t=this.tick; this.echo.unshift(e); if(this.echo.length>8)this.echo.pop(); } }
+    // move attacker
+    this.stepAtkMove();
+    // attacker action progress
+    this.stepAtkAction();
+    // guards
+    this.stepGuards();
+    // detection
+    this.detect();
+    // isolation expiry
+    if(this.isolate && this.isolate.until<=this.tick) this.isolate=null;
+    if(this.camFocus && this.camFocus.until<=this.tick) this.camFocus=null;
+    if(this.rewindShow && this.rewindShow.until<=this.tick) this.rewindShow=null;
+    if(this.irActive && this.irActive.until<=this.tick) this.irActive=null;
+    // time out
+    if(this.ticksLeft<=0 && !this.over){ this.end(this.atk.hasFlag?"timeout_flag":"timeout"); }
+    if(this.tick%2===0) AU.sfx('tick');
+  }
+  stepAtkMove(){
+    const m=this.atk.moving; if(!m)return;
+    const spd=this.atk.stealth>0?0.7:1;
+    m.t+=spd;
+    const p=clamp(m.t/m.ticks,0,1);
+    const A=NODES[m.from], B=NODES[m.to];
+    this.atk.pos={x:lerp(A.x,B.x,p),y:lerp(A.y,B.y,p)};
+    if(m.t>=m.ticks){
+      this.atk.node=m.to; this.atk.moving=null;
+      this.atk.pos={x:B.x,y:B.y};
+      this.trueTrail.push({node:m.to,t:this.tick});
+      if(this.trueTrail.length>12)this.trueTrail.shift();
+    }
+  }
+  stepAtkAction(){
+    const a=this.atk.action; if(!a)return;
+    a.t++;
+    if(a.t>=a.ticks){
+      this.atk.action=null;
+      switch(a.id){
+        case "enter": this.atk.inBuilding=true; this.markChain("enter"); this.msg("Im Gebäude","atk"); this.pending.push({at:this.tick+this.d.echoDelay,node:this.atk.node,band:"—",type:"enter",text:this.echoText("enter"),sev:"info"}); break;
+        case "clone": this.atk.hasBadge=true; this.atk.badgeVer=this.codeVersion; this.markChain("clone"); this.msg("Ausweis geklont: KANTINE-07","atk"); AU.sfx('ok'); break;
+        case "emulate": if(a.door){ a.door._open=true; } this.markChain("door"); this.msg("Tür B2-04 offen","atk"); AU.sfx('door'); this.pending.push({at:this.tick+this.d.echoDelay,node:"U_B2",band:"—",type:"door",text:this.echoText("door"),sev:"warn"}); break;
+        case "payload": this.atk.hasFlag=true; this.markChain("payload"); this.msg("FLAG gesichert – jetzt raus!","atk"); AU.sfx('flag'); break;
+      }
+    }
+  }
+  chainAt(id){ const i=this.chain.findIndex(c=>c.id===id); return this.curChain===i; }
+  markChain(id){ const c=this.chain.find(c=>c.id===id); if(c&&!c.done){ c.done=true; this.curChain=Math.min(this.chain.length-1,this.curChain+1); }
+    // exfil check handled in detect/step when reaching exit with flag
+  }
+  stepGuards(){
+    for(const g of this.guards){
+      g.px=NODES[g.node].x; g.py=NODES[g.node].y;
+      if(g.holdUntil && g.holdUntil>this.tick && !g.moving){ continue; } // standing guard duty at a post
+      if(g.wait>0){ g.wait--; continue; }
+      if(g.moving){ g.moving.t+=g.speed; if(g.moving.t>=g.moving.ticks){ g.node=g.moving.to; g.moving=null;
+          if(g.dispatch===g.node){ g.dispatch=null; g.holdUntil=this.tick+Math.round(9+this.d.aiSkill*9); } else g.wait=1; }
+        else { const A=NODES[g.moving.from],B=NODES[g.moving.to]; const p=g.moving.t/g.moving.ticks; g.px=lerp(A.x,B.x,p); g.py=lerp(A.y,B.y,p);} continue; }
+      let next=null;
+      if(g.dispatch && g.dispatch!==g.node){ next=this.stepToward(g.node,g.dispatch); }
+      else if(g.dispatch===g.node){ g.dispatch=null; g.holdUntil=this.tick+Math.round(9+this.d.aiSkill*9); continue; }
+      else { g.idx=(g.idx+1)%g.route.length; const tgt=g.route[g.idx]; next=this.stepToward(g.node,tgt); }
+      if(next && next!==g.node){ const dist=Math.hypot(NODES[next].x-NODES[g.node].x,NODES[next].y-NODES[g.node].y);
+        g.moving={from:g.node,to:next,t:0,ticks:Math.max(2,Math.round(dist/220))}; }
+      else { g.wait=1; }
+    }
+  }
+  stepToward(from,target){ // BFS next hop
+    if(from===target) return from;
+    const q=[[from]]; const seen={[from]:1};
+    while(q.length){ const path=q.shift(); const last=path[path.length-1];
+      for(const [nb] of neighbors(last)){ if(seen[nb])continue; seen[nb]=1; const np=path.concat(nb);
+        if(nb===target) return np[1]; q.push(np); } }
+    return from;
+  }
+  detect(){
+    const a=this.atk; if(!a.inBuilding) return;
+    const cur=a.node, N=NODES[cur];
+    // check exfil win
+    if(a.hasFlag && N.exit){ this.markChain("exfil"); this.end("extracted"); return; }
+    // guard in same node (not on every tick: guard gets a short cooldown after a contact)
+    for(const g of this.guards){
+      if(g.node===cur && !g.moving && (g.seen||0)<=this.tick){
+        const base=a.stealth>0?0.3:0.55;
+        if(Math.random()<base*this.d.alertMul){ this.bumpAlert(a.action?20:12,"Wache im Raum"); AU.sfx('detect'); this.msg("Wache hat dich bemerkt!","danger"); g.seen=this.tick+2; }
+        else { g.seen=this.tick+1; }
+      }
+    }
+    // cameras
+    const cam=this.cameras[cur];
+    if(cam){
+      const seeing = this.camFocus&&this.camFocus.node===cur ? true :
+                     ((cam.phase % cam.p) < cam.w);
+      const irHides = this.irActive && this.irActive.node===cur;
+      if(seeing && !irHides){
+        const busy=a.moving||a.action;
+        const chance=(busy?0.45:0.2)*(a.stealth>0?0.45:1)*this.d.camMul;
+        if(Math.random()<chance){ this.bumpAlert(busy?10:6,"Kamera "+cur); if(Math.random()<0.4)this.msg("Kamera erfasst Bewegung","warn"); }
+      }
+    }
+    // WARDEN rules (defender auto)
+    if(this.rules.ghost && a.action && a.action.id==="emulate"){ this.bumpAlert(10,"Regel Geister-Ausweis"); }
+  }
+  end(result){
+    if(this.over)return; this.over=true; this.result=result; this.paused=true;
+    const atkWon = (result==="extracted");
+    AU.sfx(atkWon? (this.opts.role==="atk"?'win':'lose') : (this.opts.role==="def"?'win':'lose'));
+    AU.stopMusic();
+  }
+}
+
+/* =======================================================================
+   AI — attacker & defender
+   ===================================================================== */
+function guardIn(sim,node){ return sim.guards.some(g=>!g.moving && g.node===node); }
+function guardNear(sim,node){ // guard in node or heading to it
+  return sim.guards.some(g=> g.node===node || (g.moving&&g.moving.to===node) || (g.dispatch===node));
+}
+function camSeeing(sim,node){ const c=sim.cameras[node]; if(!c)return false;
+  if(sim.camFocus&&sim.camFocus.node===node) return true; return (c.phase%c.p)<c.w; }
+function aiSafeRetreat(sim,cur){
+  let best=null,bs=-1;
+  for(const [nb,door] of neighbors(cur)){
+    if(door.lock&&!door._open) continue;
+    let s=1; if(guardIn(sim,nb))s-=2; if(camSeeing(sim,nb))s-=1; if(NODES[nb].exit)s+=0.3;
+    if(s>bs){bs=s;best=nb;}
+  }
+  return best;
+}
+function aiGoal(sim){
+  const a=sim.atk, cur=a.node;
+  if(!a.hasBadge || a.badgeVer!==sim.codeVersion){
+    if(NODES[cur].badge) return {act:"clone",long:true};
+    return {node:"E_KANTINE"};
+  }
+  const dr=edgeBetween("U_FLUR","U_B2");
+  if(!dr._open){
+    if(sim.isHardened()) return {node:"U_FLUR",hold:true};   // wait out the lock
+    if(cur==="U_FLUR") return {act:"emulate"};
+    return {node:"U_FLUR"};
+  }
+  if(!a.hasFlag){ if(cur==="U_B2") return {act:"payload",long:true}; return {node:"U_B2"}; }
+  return {node:"E_RAMPE"}; // exfil
+}
+function aiAttacker(sim){
+  const a=sim.atk;
+  if(a.moving||a.action) return;
+  if(!a.inBuilding){ a._wait=0; sim.atkAct("enter"); return; }
+  const cur=a.node, stufe=sim.stufe(), skill=sim.d.aiSkill;
+  a._wait=a._wait||0;
+  // panic / lay low when alert is high (unless flag in hand & dashing for exit)
+  if(stufe>=2 && !a.hasFlag){
+    if(a.stealth<=0) sim.atkAct("stealth");
+    if(guardIn(sim,cur)||camSeeing(sim,cur)){ const safe=aiSafeRetreat(sim,cur); if(safe) sim.atkStartMove(safe); return; }
+    a._wait++; if(a._wait<5) return; // let alert decay a few ticks
+  }
+  a._wait=0;
+  const goal=aiGoal(sim);
+  if(goal.hold){
+    if(cur!==goal.node){ const n=sim.stepToward(cur,goal.node); if(n&&n!==cur&&!guardIn(sim,n)) sim.atkStartMove(n); return; }
+    if(a.stealth<=0 && Math.random()<0.3) sim.atkAct("stealth"); return; // sit tight, wait for lock to expire
+  }
+  if(goal.act){
+    // blind a watching camera before acting; wait a guard out for long actions
+    if(camSeeing(sim,cur) && NODES[cur].cam && !(sim.irActive&&sim.irActive.node===cur)){ sim.atkAct("ir"); return; }
+    if(goal.long && guardIn(sim,cur) && (a._push||0)<4){ a._push=(a._push||0)+1; if(a.stealth<=0)sim.atkAct("stealth"); return; }
+    a._push=0; sim.atkAct(goal.act); return;
+  }
+  // move toward goal node, dodging hazards
+  const next=sim.stepToward(cur,goal.node);
+  if(!next||next===cur) return;
+  const lockedCam = sim.camFocus&&sim.camFocus.node===next;      // focus-locked cam has no dead zone
+  const gNext=guardIn(sim,next);
+  a._stuck=a._stuck||0;
+  if((gNext || (camSeeing(sim,next)&&!lockedCam&&!a.hasFlag)) && a._stuck<6){
+    a._stuck++; if(gNext && a.stealth<=0 && Math.random()<0.4) sim.atkAct("stealth"); return; // wait it out
+  }
+  a._stuck=0;
+  if((gNext||camSeeing(sim,next)) && a.stealth<=0) sim.atkAct("stealth"); // push through cautiously
+  sim.atkStartMove(next);
+}
+function aiDefender(sim){
+  sim._dcool=(sim._dcool||0); if(sim._dcool>0){sim._dcool--;return;}
+  if(sim.focus<1) return;
+  const skill=sim.d.aiSkill, recent=sim.echo[0];
+  if(sim.tick<4) return; // settle in
+  // clone detected -> rotate rolling code
+  if(recent && recent.type==="clone" && sim.tick-recent.t<=2 && Math.random()<0.4+skill*0.45){ sim.defAct("rotate"); sim._dcool=3; return; }
+  // door-echo or payload echo near B2 -> harden / guard there
+  if(recent && (recent.node==="U_B2"||recent.type==="door"||recent.type==="payload")){
+    if(!sim.isHardened() && sim.focus>=1 && Math.random()<0.5+skill*0.4){ sim.defAct("harden"); sim._dcool=2; return; }
+    if(sim.focus>=2 && Math.random()<0.4+skill*0.4){ sim.defAct("guard","U_B2"); sim._dcool=3; return; }
+  }
+  // post a guard on the UG chokepoint once any basement signal appears (and keep it posted)
+  const postedUG = sim.guards.some(g=>(g.node==="U_FLUR"||g.dispatch==="U_FLUR"||g.node==="U_B2"||g.dispatch==="U_B2") && (g.holdUntil>sim.tick||g.dispatch));
+  const basementSignal = sim.echo.some(e=>NODES[e.node]&&NODES[e.node].floor===1) || sim.isHardened();
+  if(!postedUG && basementSignal && sim.focus>=2 && Math.random()<0.25+skill*0.4){ sim.defAct("guard","U_FLUR"); sim._dcool=3; return; }
+  // keep the lock refreshed while the attacker is still working on the door
+  if(sim.isHardened() && sim.hardenedUntil-sim.tick<6 && !edgeBetween("U_FLUR","U_B2")._open && sim.focus>=2 && Math.random()<0.3+skill*0.3){ sim.defAct("harden"); sim._dcool=2; return; }
+  // preemptive harden once some signal exists
+  if(!sim.isHardened() && sim.echo.length>=2 && sim.focus>=3 && Math.random()<0.05+skill*0.08){ sim.defAct("harden"); sim._dcool=4; return; }
+  // bait the one chokepoint (UG corridor) when focus to spare
+  if(!sim.bait && sim.focus>=3 && sim.echo.some(e=>NODES[e.node].floor===1) && Math.random()<0.05+skill*0.08){ sim.defAct("bait","U_FLUR"); sim._dcool=5; return; }
+  // chase last echo with a guard
+  if(recent && sim.focus>=2 && Math.random()<0.05+skill*0.1){ sim.defAct("guard",recent.node); sim._dcool=4; return; }
+  // camera focus near a corridor echo
+  if(recent && !sim.camFocus && sim.focus>=1 && Math.random()<0.04+skill*0.06){ const n=NODES[recent.node].cam?recent.node:(NODES[recent.node].floor?"U_FLUR":"E_FLUR"); sim.defAct("camfocus",n); sim._dcool=3; return; }
+  // isolate the target floor when things escalate
+  if(sim.stufe()>=2 && !sim.isolate && sim.focus>=3 && Math.random()<0.08+skill*0.18){ sim.defAct("isolate",1); sim._dcool=6; return; }
+}
+
+/* =======================================================================
+   GAME CONTROLLER / UI
+   ===================================================================== */
+const G={ sim:null, raf:null, lastT:0, accT:0, viewFloor:1, sel:null, toastT:0,
+  duelSide:null, };
+
+function startGame(){
+  AU.init(); AU.resume(); if(store.music)AU.startMusic();
+  const opts={role:store.role, mode:store.mode, diff:store.diff};
+  if(opts.mode==="tutor") opts.diff="novize";
+  G.sim=new Sim(opts);
+  G.viewFloor = opts.role==="def"?1:0;
+  G.sel=null;
+  // duel: attacker goes first
+  if(opts.mode==="duell"){ G.duelSide="atk"; }
+  else G.duelSide=null;
+  showScreen("game");
+  buildRoleUI();
+  resizeCanvas();
+  if(opts.mode==="duell"){ handoff("atk",true); }
+  G.lastT=now(); G.accT=0;
+  if(G.raf)cancelAnimationFrame(G.raf);
+  loop();
+  if(opts.mode==="tutor"||(!store.seenHelp)){ /* keep tip */ }
+  updateHUD();
+}
+function activeHumanRole(){
+  const s=G.sim; if(!s)return null;
+  if(s.opts.mode==="duell") return G.duelSide;
+  return s.opts.role;
+}
+function aiControls(){ // which side(s) AI drives
+  const s=G.sim; if(s.opts.mode==="duell") return []; // both human
+  return s.opts.role==="atk"?["def"]:["atk"];
+}
+
+function loop(){
+  G.raf=requestAnimationFrame(loop);
+  const t=now(); let dt=(t-G.lastT)/1000; G.lastT=t; if(dt>0.25)dt=0.25;
+  const s=G.sim; if(!s){return;}
+  render();
+  if(s.over||s.paused) return;
+  G.accT+=dt;
+  const tickSec=TICK_SEC*(s.opts.mode==="tutor"?1.5:1);
+  while(G.accT>=tickSec){
+    G.accT-=tickSec;
+    // AI
+    const ai=aiControls();
+    if(ai.includes("atk")) aiAttacker(s);
+    if(ai.includes("def")) aiDefender(s);
+    // duel: inactive side runs standing orders only (no AI); attacker keeps moving/acting already queued
+    if(s.opts.mode==="duell"){
+      // nothing: both human, moves/actions already queued persist
+    }
+    s.step();
+    flushMsgs();
+    if(s.over){ onEnd(); break; }
+  }
+  // attacker view follows the attacker across floors
+  const hr=activeHumanRole();
+  if(hr==="atk" && s.atk.inBuilding && !s.atk.moving){ const f=NODES[s.atk.node].floor; if(f!==G._lastAtkFloor){ G._lastAtkFloor=f; G.viewFloor=f; syncFloorBtns(); buildActbar(); } }
+  updateHUD();
+}
+
+/* ---------- messages / toast ---------- */
+function flushMsgs(){
+  const s=G.sim; if(!s.msgs.length)return;
+  const m=s.msgs[s.msgs.length-1]; s.msgs.length=0;
+  toast(m.text,m.sev);
+}
+function toast(text,sev){
+  const el=$("#toast"); el.textContent=text;
+  el.style.borderColor = sev==="danger"?"var(--danger)":sev==="warn"?"var(--warn)":sev==="def"?"var(--def)":sev==="atk"?"var(--atk)":"var(--acc)";
+  el.classList.add("on"); clearTimeout(G.toastT); G.toastT=setTimeout(()=>el.classList.remove("on"),1800);
+}
+
+/* =======================================================================
+   RENDER (canvas plan view)
+   ===================================================================== */
+let cv,ctx,CW=0,CH=0,DPR=1,SC=1,OFX=0,OFY=0;
+function resizeCanvas(){
+  cv=$("#cv"); ctx=cv.getContext("2d");
+  const r=cv.getBoundingClientRect(); DPR=Math.min(2,window.devicePixelRatio||1);
+  CW=r.width; CH=r.height; cv.width=CW*DPR; cv.height=CH*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const sx=CW/1000, sy=CH/640; SC=Math.min(sx,sy)*0.96;
+  OFX=(CW-1000*SC)/2; OFY=(CH-640*SC)/2;
+}
+function W2S(x,y){ return [OFX+x*SC, OFY+y*SC]; }
+function roomRect(id){ const n=NODES[id]; const w=150,h=96; return {x:n.x-w/2,y:n.y-h/2,w,h}; }
+
+function render(){
+  if(!ctx)return; const s=G.sim; if(!s)return;
+  ctx.clearRect(0,0,CW,CH);
+  const floor=G.viewFloor;
+  const human=activeHumanRole();
+  const isDef = human==="def";
+  const acc = human==="def"?"#3DD6FF":"#FF8A3D";
+
+  // grid backdrop
+  ctx.save();
+  ctx.globalAlpha=0.5; ctx.strokeStyle="#121a24"; ctx.lineWidth=1;
+  for(let gx=0;gx<=1000;gx+=50){ const [x,y0]=W2S(gx,0),[,y1]=W2S(gx,640); ctx.beginPath();ctx.moveTo(x,OFY);ctx.lineTo(x,OFY+640*SC);ctx.stroke(); }
+  for(let gy=0;gy<=640;gy+=50){ const [x0,y]=W2S(0,gy); ctx.beginPath();ctx.moveTo(OFX,y);ctx.lineTo(OFX+1000*SC,y);ctx.stroke(); }
+  ctx.restore();
+
+  // floor label
+  ctx.save(); ctx.fillStyle="#2a3340"; ctx.font="700 "+Math.round(60*SC)+"px var(--disp),monospace";
+  ctx.globalAlpha=0.5; ctx.textAlign="right";
+  const [lx,ly]=W2S(980,70); ctx.fillText(floor?"UG":"EG",lx,ly); ctx.restore();
+
+  // edges (doors/corridors) for this floor
+  ctx.lineWidth=Math.max(2,3*SC);
+  for(const e of EDGES){
+    const A=NODES[e[0]],B=NODES[e[1]]; const door=e[2]||{};
+    if(door.stairs){ continue; }
+    if(A.floor!==floor||B.floor!==floor) continue;
+    const [ax,ay]=W2S(A.x,A.y),[bx,by]=W2S(B.x,B.y);
+    ctx.strokeStyle = door.lock&&!door._open ? "#3a2a12" : "#1d2733";
+    ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();
+    if(door.lock){ // lock marker
+      const mx=(ax+bx)/2,my=(ay+by)/2;
+      ctx.fillStyle=door._open?"#3BD671":"#F5C542"; ctx.beginPath();ctx.arc(mx,my,4*SC+2,0,7);ctx.fill();
+      ctx.fillStyle="#8B98A5"; ctx.font="700 "+Math.round(11*SC+5)+"px var(--mono),monospace"; ctx.textAlign="center";
+      if(door.id) ctx.fillText(door.id,mx,my-8*SC-6);
+    }
+  }
+  // stairs indicator if a node is stairs on this floor
+  // rooms
+  for(const id in NODES){ const n=NODES[id]; if(n.floor!==floor)continue; drawRoom(id,acc,isDef); }
+
+  // ---------- attacker-view entities ----------
+  if(!isDef){
+    // cameras cones
+    for(const id in s.cameras){ if(NODES[id].floor!==floor)continue; drawCameraCone(id,s); }
+    // guards (attacker sees guards on their floor, within vision)
+    for(const g of s.guards){ if(NODES[g.node].floor!==floor)continue; drawGuard(g); }
+    // flag marker
+    if(NODES["U_B2"].floor===floor) drawFlag();
+    // attacker pawn
+    if(s.atk.inBuilding && NODES[s.atk.node].floor===floor) drawPawn(s.atk.pos,acc,"KITSUNE-7");
+    else if(!s.atk.inBuilding && floor===0) drawPawn({x:120,y:130},acc,"KITSUNE-7");
+    // reachable highlights
+    if(!s.atk.moving && !s.atk.action && s.atk.inBuilding){ highlightReachable(s,acc); }
+    if(!s.atk.inBuilding && floor===0){ highlightEntries(s,acc); }
+  } else {
+    // ---------- defender-view entities ----------
+    // echo trail (last known positions) + rewind
+    drawEchoTrail(s);
+    if(s.rewindShow) drawRewind(s);
+    // guards (defender sees own guards everywhere)
+    for(const g of s.guards){ if(NODES[g.node].floor!==floor)continue; drawGuard(g,true); }
+    // cameras (markers)
+    for(const id in s.cameras){ if(NODES[id].floor!==floor)continue; drawCamIcon(id,s); }
+    // bait
+    if(s.bait && NODES[s.bait].floor===floor) drawBait(s.bait);
+    // flag room marker (defender knows target)
+    if(NODES["U_B2"].floor===floor) drawFlag(true);
+    // selected-target overlay
+    if(G.sel&&G.sel.needsTarget) highlightTargets(s,acc);
+  }
+}
+function drawRoom(id,acc,isDef){
+  const n=NODES[id]; const r=roomRect(id);
+  const [x,y]=W2S(r.x,r.y); const w=r.w*SC,h=r.h*SC;
+  // extruded side (depth)
+  ctx.fillStyle="#0b1017"; ctx.fillRect(x+3,y+5,w,h);
+  // top
+  const g=ctx.createLinearGradient(x,y,x,y+h);
+  const isFlag=n.flag, isCon=n.console;
+  g.addColorStop(0,isFlag?"#13202a":"#131a23"); g.addColorStop(1,"#0d131a");
+  ctx.fillStyle=g; ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle=isFlag?acc:"#28323f"; ctx.lineWidth=isFlag?2:1; ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+  // label
+  ctx.fillStyle="#cfd8e2"; ctx.font="700 "+Math.round(12*SC+4)+"px var(--mono),monospace"; ctx.textAlign="left";
+  ctx.fillText(n.name.toUpperCase(),x+8,y+18);
+  if(n.badge){ ctx.fillStyle="#F5C542"; ctx.font=Math.round(10*SC+3)+"px var(--mono),monospace"; ctx.fillText("◉ "+n.badge,x+8,y+h-10); }
+  if(n.stairs){ ctx.fillStyle="#8B98A5"; ctx.font=Math.round(10*SC+3)+"px var(--mono),monospace"; ctx.fillText("▽ Treppe",x+8,y+h-10); }
+  if(n.exit){ ctx.fillStyle="#3BD671"; ctx.font=Math.round(10*SC+3)+"px var(--mono),monospace"; ctx.fillText("↯ Ausgang",x+8,y+h-10); }
+  if(isCon){ ctx.fillStyle=acc; ctx.font=Math.round(10*SC+3)+"px var(--mono),monospace"; ctx.fillText("▮ Konsole",x+w-70*SC-6,y+h-10); }
+}
+function drawCameraCone(id,s){
+  const cam=s.cameras[id]; const r=roomRect(id); const [cx,cy]=W2S(r.x+r.w-16, r.y+16);
+  const seeing = (s.camFocus&&s.camFocus.node===id)?true:((cam.phase%cam.p)<cam.w);
+  const ir=s.irActive&&s.irActive.node===id;
+  ctx.save(); ctx.translate(cx,cy);
+  const ang=(cam.phase*0.4)+2.2; const spread=0.5;
+  ctx.fillStyle=(seeing&&!ir)?"rgba(255,77,94,.14)":"rgba(90,110,130,.08)";
+  ctx.beginPath();ctx.moveTo(0,0);
+  ctx.arc(0,0,64*SC,ang-spread,ang+spread); ctx.closePath();ctx.fill();
+  ctx.fillStyle=(seeing&&!ir)?"#FF5A6A":"#55657a"; ctx.beginPath();ctx.arc(0,0,4,0,7);ctx.fill();
+  ctx.restore();
+  ctx.fillStyle=(seeing&&!ir)?"#FF6B7A":"#55657a"; ctx.font="700 "+Math.round(9*SC+3)+"px var(--mono),monospace"; ctx.textAlign="right";
+  const [tx,ty]=W2S(r.x+r.w, r.y-6); ctx.fillText(ir?"CAM·IR-blind":(seeing?"CAM·aktiv":"CAM·tote Zone"),tx,ty);
+}
+function drawCamIcon(id,s){
+  const cam=s.cameras[id]; const n=NODES[id]; const [cx,cy]=W2S(n.x+55,n.y-28);
+  const foc=s.camFocus&&s.camFocus.node===id;
+  ctx.fillStyle=foc?"#3DD6FF":"#55657a"; ctx.fillRect(cx-6,cy-4,12,8);
+  ctx.fillStyle=foc?"#3DD6FF":"#8B98A5"; ctx.font=Math.round(9*SC+3)+"px var(--mono),monospace";ctx.textAlign="left";
+  ctx.fillText(foc?"FOKUS":"CAM",cx+10,cy+4);
+}
+function drawGuard(g,def){
+  const x=g.px!=null?g.px:NODES[g.node].x, y=g.py!=null?g.py:NODES[g.node].y;
+  const [sx,sy]=W2S(x,y);
+  ctx.save();
+  ctx.fillStyle="#e6edf3"; ctx.beginPath();ctx.arc(sx,sy,6*SC+2,0,7);ctx.fill();
+  ctx.strokeStyle=def?"#3DD6FF":"#c9d3dd"; ctx.lineWidth=1.5; ctx.beginPath();ctx.arc(sx,sy,10*SC+3,0,7);ctx.stroke();
+  ctx.fillStyle="#9fb0c0";ctx.font=Math.round(9*SC+3)+"px var(--mono),monospace";ctx.textAlign="center";
+  ctx.fillText("Wache",sx,sy+16*SC+10);
+  ctx.restore();
+}
+function drawFlag(def){
+  const n=NODES["U_B2"]; const [sx,sy]=W2S(n.x+40,n.y-6);
+  const acc=def?"#3DD6FF":"#FF8A3D";
+  ctx.strokeStyle=acc;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx,sy-22*SC-8);ctx.stroke();
+  ctx.fillStyle=acc;ctx.beginPath();ctx.moveTo(sx,sy-22*SC-8);ctx.lineTo(sx+16,sy-16*SC-8);ctx.lineTo(sx,sy-12*SC-6);ctx.closePath();ctx.fill();
+}
+function drawPawn(pos,acc,label){
+  const [sx,sy]=W2S(pos.x,pos.y);
+  ctx.save();
+  ctx.fillStyle="rgba(255,138,61,.18)";ctx.beginPath();ctx.arc(sx,sy,16*SC+6,0,7);ctx.fill();
+  ctx.fillStyle=acc;ctx.beginPath();ctx.arc(sx,sy,7*SC+2,0,7);ctx.fill();
+  ctx.fillStyle="#07090c";ctx.beginPath();ctx.arc(sx,sy,3*SC+1,0,7);ctx.fill();
+  ctx.restore();
+}
+function highlightReachable(s,acc){
+  const cur=s.atk.node;
+  for(const [nb,door] of neighbors(cur)){
+    const A=NODES[cur],B=NODES[nb];
+    if(door.stairs){ /* cross floor: indicate on stairs node */ }
+    if(B.floor!==G.viewFloor) continue;
+    const [sx,sy]=W2S(B.x,B.y);
+    ctx.save();ctx.strokeStyle=acc;ctx.globalAlpha=0.6;ctx.lineWidth=2;ctx.setLineDash([6,5]);
+    const r=roomRect(nb); const[rx,ry]=W2S(r.x,r.y);
+    ctx.strokeRect(rx+2,ry+2,r.w*SC-4,r.h*SC-4);ctx.restore();
+  }
+  // stairs cross-floor hint
+  if(NODES[cur].stairs){
+    const other=cur==="E_TREPPE"?"U_TREPPE":"E_TREPPE";
+    // show a hint button via tip
+  }
+}
+function highlightEntries(s,acc){
+  for(const id of ["E_RAMPE","E_LOBBY"]){ const r=roomRect(id);const[rx,ry]=W2S(r.x,r.y);
+    ctx.save();ctx.strokeStyle=acc;ctx.globalAlpha=0.6;ctx.lineWidth=2;ctx.setLineDash([6,5]);
+    ctx.strokeRect(rx+2,ry+2,r.w*SC-4,r.h*SC-4);ctx.restore(); }
+}
+function highlightTargets(s,acc){
+  for(const id in NODES){ if(NODES[id].floor!==G.viewFloor)continue;
+    const r=roomRect(id);const[rx,ry]=W2S(r.x,r.y);
+    ctx.save();ctx.strokeStyle=acc;ctx.globalAlpha=0.5;ctx.lineWidth=2;ctx.setLineDash([4,4]);
+    ctx.strokeRect(rx+3,ry+3,r.w*SC-6,r.h*SC-6);ctx.restore(); }
+}
+function drawEchoTrail(s){
+  const pts=s.echo.filter(e=>NODES[e.node]&&NODES[e.node].floor===G.viewFloor);
+  for(let i=0;i<pts.length;i++){ const n=NODES[pts[i].node]; const[sx,sy]=W2S(n.x,n.y);
+    const age=i/Math.max(1,pts.length); ctx.save();
+    ctx.fillStyle="#3DD6FF"; ctx.globalAlpha=0.7-age*0.5; ctx.beginPath();ctx.arc(sx,sy,6*SC+2,0,7);ctx.fill();
+    ctx.restore(); }
+}
+function drawRewind(s){
+  const ns=s.rewindShow.nodes.filter(x=>NODES[x.node].floor===G.viewFloor);
+  ctx.save();ctx.strokeStyle="#3DD6FF";ctx.lineWidth=2;ctx.setLineDash([3,6]);ctx.globalAlpha=0.7;
+  ctx.beginPath();
+  s.rewindShow.nodes.forEach((x,i)=>{ const n=NODES[x.node]; const[sx,sy]=W2S(n.x,n.y); if(i===0)ctx.moveTo(sx,sy);else ctx.lineTo(sx,sy); });
+  ctx.stroke();ctx.restore();
+  const last=s.rewindShow.nodes[s.rewindShow.nodes.length-1];
+  if(last&&NODES[last.node].floor===G.viewFloor){ const n=NODES[last.node];const[sx,sy]=W2S(n.x,n.y);
+    ctx.fillStyle="#3DD6FF";ctx.beginPath();ctx.arc(sx,sy,7,0,7);ctx.fill(); }
+}
+function drawBait(id){ const n=NODES[id];const[sx,sy]=W2S(n.x,n.y+20);
+  ctx.fillStyle="#F5C542";ctx.strokeStyle="#F5C542";ctx.lineWidth=2;
+  ctx.strokeRect(sx-8,sy-6,16,12);
+  ctx.font=Math.round(9*SC+3)+"px var(--mono),monospace";ctx.textAlign="center";ctx.fillText("KÖDER",sx,sy-10);
+}
+
+/* =======================================================================
+   HUD / SIDE PANEL / ACTION BAR
+   ===================================================================== */
+function buildRoleUI(){
+  const s=G.sim; const human=activeHumanRole();
+  document.documentElement.style.setProperty("--acc", human==="def"?"var(--def)":"var(--atk)");
+  $("#hRole").textContent = human==="def"?"VERTEIDIGER":"ANGREIFER";
+  $("#hRole").style.color = human==="def"?"var(--def)":"var(--atk)";
+  $("#hRole").style.borderColor = human==="def"?"var(--def)":"var(--atk)";
+  if(human==="def"){ $("#hObj").querySelector(".v").textContent="Erkenne & stoppe den Angriff";
+    $("#hResK").textContent="FOKUS"; $("#al2k").textContent="FEHLALARME"; }
+  else { $("#hObj").querySelector(".v").textContent="Flag aus Serverraum B2";
+    $("#hResK").textContent="FUSSABDRUCK"; $("#al2k").textContent="RAUSCHEN"; }
+  buildSide();
+  buildActbar();
+}
+function buildSide(){
+  const s=G.sim,human=activeHumanRole(),p=$("#sidePanel"); p.innerHTML="";
+  if(human!=="def"){
+    p.innerHTML=`
+      <div class="sect">Zielkette</div>
+      <div class="chain" id="chain"></div>
+      <div class="sect">KITSUNE-7 · Module</div>
+      <div class="module" id="modules"></div>
+      <div class="sect">Hinweis</div>
+      <div class="warden" id="atkHint" style="background:#140d06;border-color:#3a2a12;color:#ffb066">Tippe einen hervorgehobenen Raum zum Bewegen. Aktionen unten.</div>`;
+    renderChain(); renderModules();
+  } else {
+    p.innerHTML=`
+      <div class="sect">Echo-Feed · verzögert</div>
+      <div class="feed" id="feed"></div>
+      <div class="sect">WARDEN · Regeln</div>
+      <div class="ruletog" id="rules"></div>
+      <div class="sect">Status</div>
+      <div class="warden" id="defHint">Flag B2: <b id="b2stat">offen</b> · Klon-Version <span id="cver">0</span></div>`;
+    renderRules();
+  }
+}
+function renderChain(){
+  const s=G.sim,c=$("#chain"); if(!c)return; c.innerHTML="";
+  s.chain.forEach((st,i)=>{ const div=document.createElement("div");
+    div.className="st"+(st.done?" done":"")+(i===s.curChain&&!st.done?" cur":"");
+    div.innerHTML=`<span class="n">${String(i+1).padStart(2,"0")}</span><span class="tx">${st.label}</span>`;
+    c.appendChild(div); });
+}
+function renderModules(){
+  const s=G.sim,m=$("#modules"); if(!m)return;
+  const mods=[["SUB-GHZ","433"],["RFID","125k"],["NFC","13,56"],["IR","Köder"],["BADUSB","HID"],["GPIO","UART"],["WIFI","Scan"],["+","frei"]];
+  m.innerHTML="";
+  mods.forEach(([nm,sub])=>{ const b=document.createElement("button");
+    const on=(nm==="RFID"&&s.atk.hasBadge)||(nm==="SUB-GHZ"&&s.atk.inBuilding);
+    b.dataset.on=on; b.innerHTML=`${nm}<span class="sub">${sub}</span>`; m.appendChild(b); });
+}
+function renderRules(){
+  const s=G.sim,r=$("#rules"); if(!r)return; r.innerHTML="";
+  const rules=[
+    {id:"ghost",name:"Geister-Ausweis",meta:"Alarm, wenn Badge genutzt wird, dessen Besitzer schon ging"},
+    {id:"clone",name:"Klon-Verdacht",meta:"Alarm bei 125-kHz-Feld ohne Leser"},
+  ];
+  rules.forEach(rl=>{ const d=document.createElement("div");d.className="r";
+    d.innerHTML=`<div><div>${rl.name}</div><div class="meta">${rl.meta}</div></div>`;
+    const b=document.createElement("button");b.textContent=s.rules[rl.id]?"AN":"AUS";b.setAttribute("aria-pressed",s.rules[rl.id]);
+    b.onclick=()=>{ s.rules[rl.id]=!s.rules[rl.id]; b.textContent=s.rules[rl.id]?"AN":"AUS"; b.setAttribute("aria-pressed",s.rules[rl.id]); AU.sfx('tap'); toast("Regel "+(s.rules[rl.id]?"aktiv":"aus"),"def"); };
+    d.appendChild(b); r.appendChild(d); });
+}
+function buildActbar(){
+  const bar=$("#actbar"); bar.innerHTML=""; const s=G.sim,human=activeHumanRole();
+  if(human!=="def"){
+    const acts=s.contextActions();
+    acts.forEach(a=>{ const b=document.createElement("button");b.className="abtn";
+      b.innerHTML=`<span class="l">${a.label}</span><span class="c">${a.cost||""}</span>`;
+      b.onclick=()=>{ AU.resume();AU.sfx('tap'); const r=s.atkAct(a.id); buildActbar(); buildSide(); };
+      bar.appendChild(b); });
+    // stairs button if on stairs
+    if(NODES[s.atk.node] && NODES[s.atk.node].stairs && s.atk.inBuilding){
+      const other=s.atk.node==="E_TREPPE"?"U_TREPPE":"E_TREPPE";
+      const b=document.createElement("button");b.className="abtn wide";
+      b.innerHTML=`<span class="l">Treppe ${other==="U_TREPPE"?"→ UG":"→ EG"}</span><span class="c">wechseln</span>`;
+      b.onclick=()=>{ const r=s.atkStartMove(other); if(r==="ok"){ G.viewFloor=NODES[other].floor; syncFloorBtns(); } buildActbar(); };
+      bar.appendChild(b);
+    }
+    if(s.opts.mode==="duell"){ bar.appendChild(handoffBtn()); }
+  } else {
+    const acts=s.defActions();
+    acts.forEach(a=>{ const b=document.createElement("button");b.className="abtn";b.dataset.id=a.id;
+      b.innerHTML=`<span class="l">${a.label}</span><span class="c">${a.cost} Fokus</span>`;
+      b.disabled=s.focus<a.cost;
+      b.onclick=()=>{ AU.resume();AU.sfx('tap');
+        if(a.cd==="needsTarget"||a.cd==="needsFloor"){ selectDefTarget(a); }
+        else { const r=s.defAct(a.id); buildActbar(); buildSide(); } };
+      bar.appendChild(b); });
+    if(s.opts.mode==="duell"){ bar.appendChild(handoffBtn()); }
+  }
+}
+function handoffBtn(){ const b=document.createElement("button");b.className="abtn wide";
+  b.style.borderColor="var(--acc)";
+  b.innerHTML=`<span class="l">Zug beenden</span><span class="c">weitergeben ▸</span>`;
+  b.onclick=()=>{ swapDuel(); }; return b; }
+function selectDefTarget(a){
+  G.sel={id:a.id,needsTarget:true,isFloor:a.cd==="needsFloor"};
+  if(a.cd==="needsFloor"){ // pick by floor switch
+    toast("Floor wählen: EG/UG-Schalter, dann erneut tippen","def");
+    // simpler: isolate current viewFloor immediately
+    const r=G.sim.defAct(a.id,G.viewFloor); G.sel=null; buildActbar(); buildSide(); return;
+  }
+  toast("Ziel auf der Karte tippen","def");
+  // mark selected button
+  $$(".abtn",$("#actbar")).forEach(x=>x.classList.toggle("sel",x.dataset.id===a.id));
+}
+
+function updateHUD(){
+  const s=G.sim; if(!s)return; const human=activeHumanRole();
+  // time
+  const secs=Math.max(0,Math.round(s.ticksLeft*TICK_SEC));
+  $("#hTime").textContent=String((secs/60|0)).padStart(1,"0")+":"+String(secs%60).padStart(2,"0");
+  $("#hTime").style.color = secs<=20?"var(--danger)":"var(--tx)";
+  // res (footprint/focus)
+  if(human==="def"){ $("#hRes").textContent=s.focus+"/"+s.focusMax; $("#hRes").style.color="var(--def)"; }
+  else { $("#hRes").textContent=Math.round(s.atk.footprint)+"%"; $("#hRes").style.color="var(--atk)"; }
+  // alert
+  const st=s.stufe();
+  $("#alStufe").textContent=st; $("#alBar").style.width=s.alert+"%";
+  $("#alBar").style.background= st>=3?"#FF5A6A":st>=2?"#FF8A3D":st>=1?"#F5C542":"#3BD671";
+  // secondary meter
+  if(human==="def"){ $("#al2v").textContent=Math.round(s.falseAlarms)+"%"; $("#al2Bar").style.width=clamp(s.falseAlarms,0,100)+"%"; }
+  else { $("#al2v").textContent=Math.round(s.atk.footprint)+"%"; $("#al2Bar").style.width=s.atk.footprint+"%"; }
+  // side panel live bits
+  if(human==="def"){ renderFeed(); const b=$("#b2stat"); if(b){const h=s.isHardened(),op=edgeBetween("U_FLUR","U_B2")._open;b.textContent=h?"PIN+Karte ("+(s.hardenedUntil-s.tick)+"T)":(op?"OFFEN":"verschlossen");b.style.color=h?"var(--ok)":(op?"var(--danger)":"var(--warn)");} const c=$("#cver"); if(c)c.textContent=s.codeVersion;
+    // disable/enable buttons by focus
+    $$(".abtn",$("#actbar")).forEach(b=>{ const a=s.defActions().find(x=>x.id===b.dataset.id); if(a)b.disabled=s.focus<a.cost; });
+  } else {
+    renderChain();
+  }
+}
+function renderFeed(){
+  const s=G.sim,f=$("#feed"); if(!f)return;
+  f.innerHTML="";
+  s.echo.slice(0,6).forEach(e=>{ const d=document.createElement("div");d.className="fe";
+    const col=e.sev==="warn"?"#F5C542":e.sev==="danger"?"#FF5A6A":"#3DD6FF";
+    const ago=s.tick-e.t;
+    d.innerHTML=`<div class="bar" style="background:${col}"></div><div class="m"><span class="t">${e.text}</span><span class="s">${NODES[e.node]?NODES[e.node].name:"?"} · ${e.band}</span></div><div class="d">+${ago}T</div>`;
+    f.appendChild(d); });
+  if(!s.echo.length){ f.innerHTML='<div class="fe"><div class="bar" style="background:#28323f"></div><div class="m"><span class="t">Ruhig…</span><span class="s">noch keine Ereignisse</span></div></div>'; }
+}
+
+/* ---------- canvas input ---------- */
+function canvasHit(ev){
+  const r=cv.getBoundingClientRect();
+  const px=(ev.touches?ev.touches[0].clientX:ev.clientX)-r.left;
+  const py=(ev.touches?ev.touches[0].clientY:ev.clientY)-r.top;
+  // world coords
+  const wx=(px-OFX)/SC, wy=(py-OFY)/SC;
+  for(const id in NODES){ if(NODES[id].floor!==G.viewFloor)continue; const rc=roomRect(id);
+    if(wx>=rc.x&&wx<=rc.x+rc.w&&wy>=rc.y&&wy<=rc.y+rc.h) return id; }
+  return null;
+}
+function onCanvasClick(ev){
+  ev.preventDefault(); AU.resume();
+  const s=G.sim; if(!s||s.over||s.paused) return;
+  const id=canvasHit(ev); if(!id) return;
+  const human=activeHumanRole();
+  if(human==="def"){
+    if(G.sel&&G.sel.needsTarget){ const r=s.defAct(G.sel.id,id); G.sel=null; $$(".abtn",$("#actbar")).forEach(x=>x.classList.remove("sel")); buildActbar(); buildSide(); }
+    else { toast(NODES[id].name,"def"); }
+    return;
+  }
+  // attacker: move to adjacent / enter
+  if(!s.atk.inBuilding){ if(id==="E_RAMPE"||id==="E_LOBBY"){ if(s.atk.node!==id){ /* pick entry */ s.atk.node=id; s.atk.pos={x:NODES[id].x,y:NODES[id].y-60}; } s.atkAct("enter"); buildActbar();buildSide(); } return; }
+  if(id===s.atk.node){ toast(NODES[id].name); return; }
+  const door=edgeBetween(s.atk.node,id);
+  if(door===null){ toast("Nicht direkt erreichbar","warn"); return; }
+  const r=s.atkStartMove(id);
+  if(r==="ok"){ AU.sfx('move'); }
+  else if(r==="locked"){ toast("Tür verschlossen – 'Tür öffnen' nutzen","warn"); }
+  else if(r==="isolated"){ toast("Segment isoliert","warn"); }
+  buildActbar();
+}
+
+/* ---------- floor switch ---------- */
+function syncFloorBtns(){ $$(".floorsw button").forEach(b=>b.setAttribute("aria-pressed", (+b.dataset.f)===G.viewFloor)); }
+
+/* ---------- duel handoff ---------- */
+function handoff(side,first){
+  const el=$("#handoff"); el.classList.remove("hidden");
+  $("#hoTitle").textContent = side==="atk"?"▲ ANGREIFER":"◆ VERTEIDIGER";
+  $("#hoSub").textContent = (first?"Gib das Gerät an den "+(side==="atk"?"Angreifer":"Verteidiger")+". ":"Weitergeben an "+(side==="atk"?"Angreifer":"Verteidiger")+". ")+"Nur diese Rolle sieht gleich den Bildschirm.";
+  $("#hoBtn").textContent = "Ich bin "+(side==="atk"?"Angreifer":"Verteidiger");
+  G.sim.paused=true;
+}
+function swapDuel(){
+  G.duelSide = G.duelSide==="atk"?"def":"atk";
+  G.sel=null;
+  G.viewFloor = G.duelSide==="def"?1:(NODES[G.sim.atk.node]?NODES[G.sim.atk.node].floor:0);
+  syncFloorBtns();
+  handoff(G.duelSide,false);
+}
+$("#hoBtn").onclick=()=>{ $("#handoff").classList.add("hidden"); buildRoleUI(); G.sim.paused=false; G.lastT=now(); updateHUD(); };
+
+/* =======================================================================
+   END / SCREENS
+   ===================================================================== */
+function onEnd(){
+  const s=G.sim; const human=activeHumanRole();
+  const atkWon = s.result==="extracted";
+  let youWon;
+  if(s.opts.mode==="duell"){ youWon=null; }
+  else youWon = (s.opts.role==="atk") ? atkWon : !atkWon;
+  const ov=$("#ovEnd");
+  const res=$("#endRes"), title=$("#endTitle"), msg=$("#endMsg");
+  const map={
+    extracted:["FLAG EXFILTRIERT","Der Angreifer hat die Flag aus Serverraum B2 geholt und das Gebäude verlassen."],
+    caught:["ENTTARNT · ALARMSTUFE 3","Das SOC hat den Eindringling rechtzeitig lokalisiert und gestoppt."],
+    timeout:["ZEITFENSTER ZU","Der Angreifer hat es nicht bis zur Flag geschafft."],
+    timeout_flag:["FLAG, ABER KEIN AUSGANG","Flag geholt, aber der Exfil kam zu spät – gilt als abgefangen."],
+  };
+  const m=map[s.result]||["ENDE",""];
+  if(s.opts.mode==="duell"){ res.textContent=atkWon?"ANGREIFER":"VERTEIDIGER"; res.style.color=atkWon?"var(--atk)":"var(--def)"; title.textContent=m[0]; }
+  else { res.textContent=youWon?"GEWONNEN":"VERLOREN"; res.style.color=youWon?"var(--ok)":"var(--danger)"; title.textContent=m[0]; }
+  msg.textContent=m[1];
+  // stats
+  const used=DIFF[s.opts.diff].ticks - s.ticksLeft;
+  const secs=Math.round(used*TICK_SEC);
+  $("#endStats").innerHTML=`
+    <div class="b"><div class="k">Dauer</div><div class="v">${(secs/60|0)}:${String(secs%60).padStart(2,"0")}</div></div>
+    <div class="b"><div class="k">Max. Alarmstufe</div><div class="v">${s.stufe()}</div></div>
+    <div class="b"><div class="k">${human==="def"?"Fokus übrig":"Rauschen max"}</div><div class="v">${human==="def"?s.focus:Math.round(s.atk.footprint)+"%"}</div></div>
+    <div class="b"><div class="k">Modus</div><div class="v">${({solo:"Solo",duell:"Duell",tutor:"Training"})[s.opts.mode]}</div></div>`;
+  // best time
+  if(atkWon && (s.opts.role==="atk")){ const key=s.opts.diff; const b=store.best[key]; if(!b||secs<b){store.best[key]=secs;save();} }
+  ov.classList.remove("hidden");
+}
+$("#endAgain").onclick=()=>{ $("#ovEnd").classList.add("hidden"); startGame(); };
+$("#endSwap").onclick=()=>{ store.role=store.role==="atk"?"def":"atk"; save(); $("#ovEnd").classList.add("hidden"); startGame(); };
+$("#endMenu").onclick=()=>{ $("#ovEnd").classList.add("hidden"); if(G.raf)cancelAnimationFrame(G.raf); AU.stopMusic(); showScreen("title"); };
+
+function showScreen(id){ $$(".screen").forEach(s=>s.classList.add("hidden")); $("#"+id).classList.remove("hidden"); }
+
+/* =======================================================================
+   TITLE wiring
+   ===================================================================== */
+function wireSelect(sel,key){
+  const root=$(sel);
+  root.querySelectorAll(".opt").forEach(b=>{ b.setAttribute("aria-pressed", store[key]===b.dataset.v);
+    b.onclick=()=>{ store[key]=b.dataset.v; save(); root.querySelectorAll(".opt").forEach(x=>x.setAttribute("aria-pressed",x===b));
+      AU.init();AU.sfx('tap');
+      if(key==="role"){ document.documentElement.style.setProperty("--acc",store.role==="def"?"var(--def)":"var(--atk)");
+        $$("#title .go").forEach(()=>{}); }
+    }; });
+}
+wireSelect("#selRole","role"); wireSelect("#selMode","mode"); wireSelect("#selDiff","diff");
+$("#btnStart").onclick=()=>{ AU.init();AU.resume(); if(!store.seenHelp){ openHelp(true); } else startGame(); };
+$("#verLine").textContent="v"+VERSION+" · 2HARD4YOU // Mittelthüringen 777";
+
+/* help */
+function helpContent(){
+  return `
+  <p><b>SIGNAL//NOISE</b> ist ein Lern-Strategiespiel über IT-Sicherheit. Zwei Rollen, ein Gebäude – alles simuliert, keine echten Angriffe, keine echten Werkzeuge.</p>
+  <h4>▲ Angreifer (Red Team)</h4>
+  <ul>
+    <li>Dringe ein, klone an der Kantine den Ausweis <b>KANTINE-07</b>.</li>
+    <li>Öffne damit Tür <b>B2-04</b>, starte an der Konsole die BadUSB-Payload, hol die Flag.</li>
+    <li>Jede Aktion erzeugt <b>Rauschen</b> → landet verzögert im SOC. Meide Kameras & Wachen. Bei <b>Alarmstufe 3</b> bist du raus.</li>
+    <li>Dann: über einen <b>Ausgang</b> wieder raus.</li>
+  </ul>
+  <h4>◆ Verteidiger (Blue Team / SOC)</h4>
+  <ul>
+    <li>Du siehst den <b>Echo-Feed</b> – Ereignisse kommen <b>verzögert</b> an. Rekonstruiere den Weg.</li>
+    <li>Gib <b>Fokus</b> aus: Wache schicken, Rolling-Code rotieren (Klon ungültig), Köder-Leser, Tür härten (PIN+Karte), Segment isolieren, Kamera-Fokus, Echo zurückspulen.</li>
+    <li>Treib die <b>Alarmstufe</b> auf 3, bevor die Flag raus ist.</li>
+  </ul>
+  <div class="note">Rein defensives Lernspiel wie in einem legalen Übungs-Lab. Es zeigt Angriffswege, damit man sie <b>erkennen und absichern</b> kann – kein echtes Hacking.</div>`;
+}
+function openHelp(fromStart){
+  $("#helpBody").innerHTML=helpContent(); $("#ovHelp").classList.remove("hidden");
+  $("#helpClose").onclick=()=>{ $("#ovHelp").classList.add("hidden"); store.seenHelp=true; save(); if(fromStart) startGame(); };
+}
+$("#btnHelp").onclick=()=>openHelp(false);
+
+/* settings */
+function openSettings(){
+  const b=$("#setBody");
+  b.innerHTML=`
+    <label class="row">Sound-Effekte <button class="sw" id="swSound" aria-pressed="${store.sound}"><i></i></button></label>
+    <label class="row">Musik <button class="sw" id="swMusic" aria-pressed="${store.music}"><i></i></button></label>
+    <label class="row">Animationen (Scanlines) <button class="sw" id="swMotion" aria-pressed="${store.motion}"><i></i></button></label>
+    <div style="margin-top:10px;color:var(--mut);font-size:12px">Bestzeiten (Angreifer):<br>
+      Novize ${fmtBest('novize')} · Standard ${fmtBest('standard')} · Hardcore ${fmtBest('hardcore')}</div>`;
+  const tog=(id,key,after)=>{ $("#"+id).onclick=e=>{ store[key]=!store[key]; save(); e.currentTarget.setAttribute("aria-pressed",store[key]); AU.init();AU.applyVol(); if(after)after(); }; };
+  tog("swSound","sound");
+  tog("swMusic","music",()=>{ if(store.music){AU.init();AU.resume();AU.startMusic();} else AU.stopMusic(); });
+  tog("swMotion","motion",()=>document.body.classList.toggle("noanim",!store.motion));
+  $("#ovSet").classList.remove("hidden");
+}
+function fmtBest(k){ const b=store.best[k]; return b?`${(b/60|0)}:${String(b%60).padStart(2,"0")}`:"—"; }
+$("#btnSettings").onclick=openSettings;
+$("#setClose").onclick=()=>$("#ovSet").classList.add("hidden");
+
+/* pause */
+$("#btnPause").onclick=()=>{ if(!G.sim)return; G.sim.paused=true; $("#ovPause").classList.remove("hidden"); };
+$("#pauseResume").onclick=()=>{ $("#ovPause").classList.add("hidden"); if(G.sim&&!G.sim.over){ if(!(G.sim.opts.mode==="duell"&&!$("#handoff").classList.contains("hidden"))) G.sim.paused=false; G.lastT=now(); } };
+$("#pauseHelp").onclick=()=>openHelp(false);
+$("#pauseQuit").onclick=()=>{ $("#ovPause").classList.add("hidden"); if(G.raf)cancelAnimationFrame(G.raf); AU.stopMusic(); showScreen("title"); };
+$("#btnQuit").onclick=()=>{ G.sim.paused=true; $("#ovPause").classList.remove("hidden"); };
+
+/* update check */
+async function checkUpdate(){
+  const b=$("#updBody"); b.innerHTML="Suche nach Updates…"; $("#ovUpd").classList.remove("hidden");
+  try{
+    const res=await fetch(`https://api.github.com/repos/${GH_REPO}/releases?per_page=30`,{headers:{Accept:"application/vnd.github+json"}});
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const rel=(await res.json()).filter(r=>r.tag_name&&r.tag_name.indexOf(GH_TAG_PREFIX)===0);
+    if(!rel.length){ b.innerHTML=`Keine Online-Version gefunden.<br>Aktuell installiert: <b>v${VERSION}</b>.`; return; }
+    rel.sort((a,b)=>vn(b.tag_name)-vn(a.tag_name));
+    const latest=rel[0]; const lv=latest.tag_name.replace(GH_TAG_PREFIX,"");
+    const newer = vn(latest.tag_name) > vnStr(VERSION);
+    const apk=(latest.assets||[]).find(a=>/\.apk$/i.test(a.name));
+    const exe=(latest.assets||[]).find(a=>/\.exe$/i.test(a.name));
+    b.innerHTML = (newer?`<b style="color:var(--ok)">Neue Version ${lv} verfügbar!</b>`:`Du hast die neueste Version (v${VERSION}).`)
+      +`<div style="margin-top:10px">Installiert: v${VERSION} · Neueste: v${lv}</div>`
+      +`<div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap">`
+      +(apk?`<a href="${apk.browser_download_url}" style="color:var(--atk)">APK laden</a>`:"")
+      +(exe?`<a href="${exe.browser_download_url}" style="color:var(--def)">Windows-Setup laden</a>`:"")
+      +`<a href="${latest.html_url}" style="color:var(--mut)">Release-Seite</a></div>`
+      +`<div class="note" style="margin-top:12px">Einstellungen & Spielstände bleiben beim Update erhalten.</div>`;
+  }catch(e){
+    b.innerHTML=`Keine Verbindung zum Update-Server.<br>Aktuell installiert: <b>v${VERSION}</b>.<br><span style="color:var(--mut)">(${e.message})</span>`;
+  }
+}
+function vn(tag){ return vnStr(tag.replace(GH_TAG_PREFIX,"")); }
+function vnStr(v){ const p=(v||"0").split(".").map(n=>parseInt(n,10)||0); return p[0]*1e6+p[1]*1e3+(p[2]||0); }
+$("#btnUpdate").onclick=checkUpdate;
+$("#updClose").onclick=()=>$("#ovUpd").classList.add("hidden");
+
+/* ---------- global input ---------- */
+cv=$("#cv");
+$("#cv").addEventListener("click",onCanvasClick);
+$("#cv").addEventListener("touchstart",onCanvasClick,{passive:false});
+$$(".floorsw button").forEach(b=>b.onclick=()=>{ G.viewFloor=+b.dataset.f; syncFloorBtns(); AU.sfx('tap'); });
+$("#sideToggle").onclick=()=>$("#side").classList.toggle("open");
+window.addEventListener("resize",()=>{ if($("#game").classList.contains("hidden"))return; resizeCanvas(); });
+window.addEventListener("keydown",e=>{
+  if($("#game").classList.contains("hidden"))return; const s=G.sim; if(!s||s.over)return;
+  const human=activeHumanRole();
+  if(e.key==="1"&&human!=="def"){ s.atkAct("scan"); }
+  if(e.key==="2"&&human!=="def"){ s.atkAct(s.atk.hasBadge?"emulate":"clone"); }
+  if(e.key==="3"&&human!=="def"){ s.atkAct("ir"); }
+  if(e.key.toLowerCase()==="q"&&human!=="def"){ s.atkAct("stealth"); }
+  if(e.key==="e"&&human!=="def"){ const a=s.contextActions().find(x=>["payload","emulate","clone","enter"].includes(x.id)); if(a)s.atkAct(a.id); }
+  if(e.key==="Escape"){ $("#btnPause").click(); }
+  buildActbar();
+});
+
+/* boot */
+document.documentElement.style.setProperty("--acc",store.role==="def"?"var(--def)":"var(--atk)");
+showScreen("title");
+</script>
+</body>
+</html>

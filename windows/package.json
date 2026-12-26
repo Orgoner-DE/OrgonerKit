@@ -1,0 +1,35 @@
+{
+  "name": "signal-noise",
+  "productName": "SIGNAL//NOISE",
+  "version": "1.0.0",
+  "description": "SIGNAL//NOISE – asymmetrisches Cyber-Stealth-Strategiespiel (2HARD4YOU)",
+  "author": "2HARD4YOU // Mittelthueringen 777",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "build": {
+    "appId": "de.h4y.signalnoise",
+    "productName": "SIGNAL//NOISE",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "app/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        "dir"
+      ],
+      "icon": "build/icon.ico"
+    }
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "resedit": "^2.0.3"
+  }
+}
