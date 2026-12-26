@@ -46,6 +46,9 @@ public class WatchService extends Service {
     private final java.util.Set<String> healedDirect = new java.util.HashSet<>();
     private final java.util.Set<String> waitLogged = new java.util.HashSet<>();
     private RangeGuard guard;
+    private static volatile WatchService inst;
+    private android.net.wifi.WifiManager.WifiLock wifiLock;
+    private final Runnable reEnable = this::reEnableBluetooth;
 
     public static void start(Context c) {
         Intent i = new Intent(c, WatchService.class);
@@ -129,6 +132,8 @@ public class WatchService extends Service {
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(rx, f, Context.RECEIVER_EXPORTED);
         else registerReceiver(rx, f);
 
+        inst = this;
+        applyWifiBoost();
         guard = new RangeGuard(this, h, (addr, name) -> {
             // Hörgerät ist wieder in Reichweite: mit Systemrechten Profil sofort verbinden,
             // und falls es sich trotzdem nicht verbindet, greift nach 20 s die Auto-Reparatur.
@@ -162,6 +167,9 @@ public class WatchService extends Service {
     }
 
     @Override public void onDestroy() {
+        inst = null;
+        h.removeCallbacks(reEnable);
+        if (wifiLock != null && wifiLock.isHeld()) try { wifiLock.release(); } catch (Exception ignored) {}
         if (running) {
             running = false;
             try { unregisterReceiver(rx); } catch (Exception ignored) {}
@@ -174,6 +182,46 @@ public class WatchService extends Service {
 
     @Override public IBinder onBind(Intent intent) { return null; }
 
+    // ---- Bluetooth bleibt an ----
+
+    @SuppressWarnings("deprecation")
+    private void reEnableBluetooth() {
+        if (!running || !Prefs.btKeepOn(this) || Healer.busy()) return;
+        if (BtState.get(this).btOn()) return;
+        if (android.provider.Settings.Global.getInt(getContentResolver(), android.provider.Settings.Global.AIRPLANE_MODE_ON, 0) == 1) return;
+        boolean ok = false;
+        try {
+            android.bluetooth.BluetoothManager bm = getSystemService(android.bluetooth.BluetoothManager.class);
+            if (bm != null && bm.getAdapter() != null) ok = bm.getAdapter().enable();
+        } catch (Exception ignored) {}
+        if (!ok && Sys.ready()) {
+            new Thread(() -> Sys.execSync(Build.VERSION.SDK_INT >= 33 ? "cmd bluetooth_manager enable" : "svc bluetooth enable", 10)).start();
+            ok = true;
+        }
+        EventLog.add(this, EventLog.HEAL, "", "", ok ? "Bluetooth automatisch wieder eingeschaltet (Bluetooth bleibt an)" : "Bluetooth konnte nicht automatisch eingeschaltet werden", 0);
+    }
+
+    // ---- WLAN-Boost ----
+
+    @SuppressWarnings("deprecation")
+    public static void applyWifiBoost() {
+        WatchService w = inst;
+        if (w == null) return;
+        try {
+            if (Prefs.wifiBoost(w)) {
+                if (w.wifiLock == null) {
+                    android.net.wifi.WifiManager wm = w.getApplicationContext().getSystemService(android.net.wifi.WifiManager.class);
+                    if (wm == null) return;
+                    w.wifiLock = wm.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "HoerWaechter:boost");
+                    w.wifiLock.setReferenceCounted(false);
+                }
+                if (!w.wifiLock.isHeld()) w.wifiLock.acquire();
+            } else if (w.wifiLock != null && w.wifiLock.isHeld()) {
+                w.wifiLock.release();
+            }
+        } catch (Exception ignored) {}
+    }
+
     private void handle(Intent i) {
         String a = i.getAction();
         if (a == null) return;
@@ -183,6 +231,7 @@ public class WatchService extends Service {
             if (st == BluetoothAdapter.STATE_OFF) {
                 EventLog.add(this, EventLog.BT_OFF, "", "", "Bluetooth am Handy ausgeschaltet", 0);
                 if (guard != null) guard.forgetAll();
+                if (Prefs.btKeepOn(this) && !Healer.busy()) { h.removeCallbacks(reEnable); h.postDelayed(reEnable, 8000); }
             } else if (st == BluetoothAdapter.STATE_ON) {
                 EventLog.add(this, EventLog.BT_ON, "", "", "Bluetooth am Handy eingeschaltet", 0);
                 bt.connectProxies();

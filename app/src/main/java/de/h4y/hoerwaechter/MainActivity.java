@@ -157,6 +157,8 @@ public class MainActivity extends Activity {
         line(sb, "Auto-Wiederverbinden in Reichweite", guardOn ? "an" : "aus", guardOn ? Ui.OK : Ui.WARN);
         line(sb, "Auto-Reparatur", heal ? "an" : "aus", heal ? Ui.OK : Ui.WARN);
         line(sb, "Wächter", WatchService.running ? "läuft" : "aus", WatchService.running ? Ui.OK : Ui.WARN);
+        line(sb, "Bluetooth bleibt an", Prefs.btKeepOn(this) ? "an" : "aus", Prefs.btKeepOn(this) ? Ui.OK : Ui.DIM);
+        line(sb, "WLAN-Boost", Prefs.wifiBoost(this) ? "an" : "aus", Prefs.wifiBoost(this) ? Ui.OK : Ui.DIM);
         TextView st = Ui.text(this, sb, 13, Ui.TEXT, false);
         st.setPadding(0, Ui.dp(this, 6), 0, 0);
         c.addView(st);
@@ -186,6 +188,11 @@ public class MainActivity extends Activity {
         r.addView(Ui.button(this, done ? "TUNE-UP PRÜFEN" : "TUNE-UP STARTEN", Ui.OK, v -> runTuneUp(!done)));
         r.addView(Ui.button(this, guardOn ? "REICHWEITE AUS" : "REICHWEITE AN", Ui.DIM, v -> { Prefs.setRangeGuard(this, !Prefs.rangeGuard(this)); render(false); }));
         c.addView(r);
+        LinearLayout r2 = Ui.row(this);
+        r2.addView(Ui.button(this, Prefs.btKeepOn(this) ? "BT-HALTEN AUS" : "BT-HALTEN AN", Ui.DIM, v -> { Prefs.setBtKeepOn(this, !Prefs.btKeepOn(this)); render(false); }));
+        r2.addView(Ui.button(this, Prefs.wifiBoost(this) ? "WLAN-BOOST AUS" : "WLAN-BOOST AN", Ui.DIM, v -> { Prefs.setWifiBoost(this, !Prefs.wifiBoost(this)); WatchService.applyWifiBoost(); render(false); }));
+        c.addView(r2);
+        dim(c, "Reichweite: Die Sendeleistung legen Handy und Hörgeräte fest – das kann keine App erhöhen. Mehr nutzbare Reichweite kommt durch weniger Störfunk, genau das räumt das Tune-up auf. „BT-Halten“ schaltet Bluetooth nach 8 s wieder ein (nicht im Flugmodus).");
         add(c);
     }
 

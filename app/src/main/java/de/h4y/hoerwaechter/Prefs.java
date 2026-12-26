@@ -112,6 +112,14 @@ public final class Prefs {
     public static void setDebugOff(Context c, boolean on) { sp(c).edit().putBoolean("debug_off", on).apply(); }
 
     // ---- Reichweiten-Wächter & Tune-up ----
+    /** Bluetooth bleibt an: wird es ausgeschaltet, schaltet der Wächter es nach 8 s wieder ein (nicht im Flugmodus). */
+    public static boolean btKeepOn(Context c) { return sp(c).getBoolean("bt_keep_on", true); }
+    public static void setBtKeepOn(Context c, boolean on) { sp(c).edit().putBoolean("bt_keep_on", on).apply(); }
+
+    /** WLAN-Boost: WLAN-Energiesparen aus (stabile, latenzarme Verbindung), solange der Wächter läuft. */
+    public static boolean wifiBoost(Context c) { return sp(c).getBoolean("wifi_boost", true); }
+    public static void setWifiBoost(Context c, boolean on) { sp(c).edit().putBoolean("wifi_boost", on).apply(); }
+
     public static boolean rangeGuard(Context c) { return sp(c).getBoolean("range_guard", true); }
     public static void setRangeGuard(Context c, boolean on) { sp(c).edit().putBoolean("range_guard", on).apply(); }
 
