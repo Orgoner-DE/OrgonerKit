@@ -58,6 +58,15 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
 
+        <activity
+            android:name=".gate.GateActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+        <activity
+            android:name=".gate.SignalActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout" />
+
         <service
             android:name=".monitor.RadioMonitorService"
             android:exported="false"

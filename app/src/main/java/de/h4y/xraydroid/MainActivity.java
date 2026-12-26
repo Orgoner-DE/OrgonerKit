@@ -258,6 +258,11 @@ public class MainActivity extends Activity {
         rowN.addView(netBtn);
         root.addView(rowN);
 
+        LinearLayout rowS = new LinearLayout(this);
+        Button gateBtn = btn("🛡 Schutz-Gateway (PC-Firewall-Brücke)", GREEN);
+        rowS.addView(gateBtn);
+        root.addView(rowS);
+
         LinearLayout row2 = new LinearLayout(this);
         Button rep = btn("Berichte", GREEN);
         Button upd = btn("Update", GREEN);
@@ -287,6 +292,7 @@ public class MainActivity extends Activity {
         stopBtn.setOnClickListener(v -> stopScan());
         monBtn.setOnClickListener(v -> startActivity(new Intent(this, MonitorActivity.class)));
         netBtn.setOnClickListener(v -> startActivity(new Intent(this, de.h4y.xraydroid.netmon.NetMonActivity.class)));
+        gateBtn.setOnClickListener(v -> startActivity(new Intent(this, de.h4y.xraydroid.gate.GateActivity.class)));
         rep.setOnClickListener(v -> showReports());
         upd.setOnClickListener(v -> checkUpdate(true));
         menu.setOnClickListener(v -> showMenu());
