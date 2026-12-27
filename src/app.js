@@ -4,7 +4,7 @@
    Single-file RC Drift & Tandem Simulation (Three.js)
    ============================================================ */
 'use strict';
-const VERSION = "8.2.0";
+const VERSION = "8.2.1";
 const BUILD_DATE = "2026-12-27";
 const UPDATE_URL = "https://orgoner-de.github.io/rc-tandem/version.json";
 const DOWNLOAD_PAGE = "https://orgoner-de.github.io/rc-tandem/";

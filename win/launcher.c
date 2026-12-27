@@ -21,6 +21,11 @@ static int   g_port = 0;
 static SOCKET g_listen = INVALID_SOCKET;
 
 static void loadHtml(void){
+    /* 1) embedded resource (self-contained / portable exe) */
+    HRSRC res=FindResourceA(NULL,MAKEINTRESOURCEA(1),RT_RCDATA);
+    if(res){ HGLOBAL hg=LoadResource(NULL,res); DWORD sz=SizeofResource(NULL,res); void*pp=LockResource(hg);
+        if(pp&&sz){ g_html=(char*)malloc(sz+1); memcpy(g_html,pp,sz); g_html[sz]=0; g_htmlLen=(long)sz; return; } }
+    /* 2) game.html next to the exe (dev / installed-with-file) */
     char exePath[MAX_PATH]; GetModuleFileNameA(NULL,exePath,MAX_PATH);
     char dir[MAX_PATH]; strcpy(dir,exePath); PathRemoveFileSpecA(dir);
     char htmlPath[MAX_PATH]; snprintf(htmlPath,MAX_PATH,"%s\\game.html",dir);

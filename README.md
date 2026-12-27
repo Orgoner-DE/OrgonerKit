@@ -50,6 +50,7 @@ Der Launcher startet einen lokalen Mini-HTTP-Server (http-Origin → persistente
 öffnet Edge/Chrome im App-Fenster mit eigenem Profil (Lenkrad/Gamepad, latenzarm).
 
 ## Version
+8.2.1 · 2026-12-27 · Install-Fix: Android targetSDK 34, portable Windows-.exe (Spiel eingebettet, ohne Setup)
 8.2.0 · 2026-12-27 · Eigene Karosserie-Silhouetten + Lack-Glanz (Clearcoat)
 8.1.0 · 2026-12-27 · Grafik-Upgrade (HQ Low-Poly, Reflexionen, Tiefe)
 8.0.0 · 2026-12-26 · kompletter Neubau

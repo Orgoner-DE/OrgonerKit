@@ -5,7 +5,7 @@ Unicode true
 
 !define APPNAME "2H4Y RC TANDEM"
 !define COMPANY "2HARD4YOU // Mittelthueringen 777"
-!define VERSION "8.2.0"
+!define VERSION "8.2.1"
 !define SLUG "2H4Y RC TANDEM"
 
 Name "${APPNAME}"
@@ -35,7 +35,6 @@ BrandingText "${COMPANY}"
 Section "Install"
   SetOutPath "$INSTDIR"
   File "TandemLauncher.exe"
-  File "game.html"
   File "icon.ico"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
 
@@ -59,7 +58,6 @@ SectionEnd
 
 Section "Uninstall"
   Delete "$INSTDIR\TandemLauncher.exe"
-  Delete "$INSTDIR\game.html"
   Delete "$INSTDIR\icon.ico"
   Delete "$INSTDIR\Uninstall.exe"
   ; keep profile (save data) unless user removes dir manually
