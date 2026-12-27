@@ -40,7 +40,7 @@ public final class MainActivity extends Activity {
   void event(String name, String json) { js("window.__dbEvent(" + JSONObject.quote(name) + "," + json + ")"); }
 
   final class Client extends WebViewClient {
-    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
+    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); } // nur die eigene Oberflaeche
     @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
       Uri u = r.getUrl(); if (!HOST.equals(u.getHost())) return null; String p = u.getPath(); if (p == null || p.equals("/")) p = "/index.html"; Map<String, String> h = new HashMap<String, String>(); h.put("Content-Security-Policy", CSP); h.put("X-Content-Type-Options", "nosniff"); h.put("Cache-Control", "no-cache");
       String t = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "text/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".svg") ? "image/svg+xml" : p.endsWith(".woff2") ? "font/woff2" : "application/octet-stream";
