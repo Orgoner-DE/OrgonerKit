@@ -341,6 +341,12 @@ public class WatchService extends Service {
     private void tryHeal(String addr, String who) {
         healChecks.remove(addr);
         if (!running) return;
+        if (Healer.inCall(this)) { // während eines Gesprächs nicht eingreifen – in 60 s erneut prüfen
+            Runnable later = () -> tryHeal(addr, who);
+            healChecks.put(addr, later);
+            h.postDelayed(later, 60_000);
+            return;
+        }
         BtState bt = BtState.get(this);
         if (!bt.btOn() || Healer.busy()) return;
         List<BtState.Dev> s = bt.snapshot();

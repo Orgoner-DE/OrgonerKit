@@ -49,12 +49,23 @@ public final class Healer {
 
     /** Bluetooth aus und wieder an. Läuft im Hintergrund-Thread. */
     @SuppressWarnings("deprecation")
+    /** Während eines Anrufs oder Videochats nie eingreifen – sonst bricht das Gespräch ab. */
+    public static boolean inCall(Context c) {
+        try {
+            android.media.AudioManager am = c.getSystemService(android.media.AudioManager.class);
+            if (am == null) return false;
+            int m = am.getMode();
+            return m == android.media.AudioManager.MODE_IN_CALL || m == android.media.AudioManager.MODE_IN_COMMUNICATION || m == android.media.AudioManager.MODE_RINGTONE;
+        } catch (Exception e) { return false; }
+    }
+
     public static void restartBluetooth(Context ctx, String reason, Done done) {
         Context c = ctx.getApplicationContext();
         if (busy) { post(done, false, "Läuft bereits"); return; }
         BluetoothAdapter ad = adapter(c);
         if (ad == null) { post(done, false, "Kein Bluetooth"); return; }
         if (!BtState.get(c).hasConnectPerm()) { post(done, false, "Bluetooth-Berechtigung fehlt"); return; }
+        if (inCall(c)) { post(done, false, "Läuft gerade ein Telefonat – Neustart erst danach."); return; }
         busy = true;
         new Thread(() -> {
             try {

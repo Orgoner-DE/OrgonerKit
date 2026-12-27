@@ -31,7 +31,8 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private static final String[] TABS = {"Übersicht", "Verlauf", "Hilfe", "Mehr"};
+    private static final String[] TABS = {"Übersicht", "Verlauf", "Hilfe"};
+    private boolean advanced;
     private String lastSig = "";
     private int tab = 0;
     private final TextView[] tabViews = new TextView[TABS.length];
@@ -106,7 +107,7 @@ public class MainActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         setContentView(root);
-        tab = getIntent().getIntExtra("tab", 0);
+        tab = Math.min(getIntent().getIntExtra("tab", 0), TABS.length - 1);
         askPermissions();
         BtState.get(this).connectProxies();
         Sys.init(this);
@@ -117,7 +118,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
-        if (i.hasExtra("tab")) { tab = i.getIntExtra("tab", tab); render(true); }
+        if (i.hasExtra("tab")) { tab = Math.min(i.getIntExtra("tab", tab), TABS.length - 1); render(true); }
     }
 
     @Override protected void onResume() {
@@ -164,12 +165,10 @@ public class MainActivity extends Activity {
         line(sb, "Auto-Wiederverbinden in Reichweite", guardOn ? "an" : "aus", guardOn ? Ui.OK : Ui.WARN);
         line(sb, "Auto-Reparatur", heal ? "an" : "aus", heal ? Ui.OK : Ui.WARN);
         line(sb, "Wächter", WatchService.running ? "läuft" : "aus", WatchService.running ? Ui.OK : Ui.WARN);
-        line(sb, "Bluetooth bleibt an", Prefs.btKeepOn(this) ? "an" : "aus", Prefs.btKeepOn(this) ? Ui.OK : Ui.DIM);
-        line(sb, "WLAN-Boost", Prefs.wifiBoost(this) ? "an" : "aus", Prefs.wifiBoost(this) ? Ui.OK : Ui.DIM);
         TextView st = Ui.text(this, sb, 13, Ui.TEXT, false);
         st.setPadding(0, Ui.dp(this, 6), 0, 0);
         c.addView(st);
-        if (lastTune != null && tab != 3) {
+        if (lastTune != null && tab != 2) {
             for (Tuner.Item i : lastTune) {
                 if (i.state == Tuner.OK) continue;
                 int col = i.state == Tuner.WARN ? Ui.WARN : Ui.DIM;
@@ -195,11 +194,7 @@ public class MainActivity extends Activity {
         r.addView(Ui.button(this, done ? "TUNE-UP PRÜFEN" : "TUNE-UP STARTEN", Ui.OK, v -> runTuneUp(!done)));
         r.addView(Ui.button(this, guardOn ? "REICHWEITE AUS" : "REICHWEITE AN", Ui.DIM, v -> { Prefs.setRangeGuard(this, !Prefs.rangeGuard(this)); render(false); }));
         c.addView(r);
-        LinearLayout r2 = Ui.row(this);
-        r2.addView(Ui.button(this, Prefs.btKeepOn(this) ? "BT-HALTEN AUS" : "BT-HALTEN AN", Ui.DIM, v -> { Prefs.setBtKeepOn(this, !Prefs.btKeepOn(this)); render(false); }));
-        r2.addView(Ui.button(this, Prefs.wifiBoost(this) ? "WLAN-BOOST AUS" : "WLAN-BOOST AN", Ui.DIM, v -> { Prefs.setWifiBoost(this, !Prefs.wifiBoost(this)); WatchService.applyWifiBoost(); render(false); }));
-        c.addView(r2);
-        dim(c, "Reichweite: Die Sendeleistung legen Handy und Hörgeräte fest – das kann keine App erhöhen. Mehr nutzbare Reichweite kommt durch weniger Störfunk, genau das räumt das Tune-up auf. „BT-Halten“ schaltet Bluetooth nach 8 s wieder ein (nicht im Flugmodus).");
+        dim(c, "Reichweite: Die Sendeleistung legen Handy und Hörgeräte fest – das kann keine App erhöhen. Mehr nutzbare Reichweite kommt durch weniger Störfunk, genau das prüft das Tune-up.");
         add(c);
     }
 
@@ -240,8 +235,7 @@ public class MainActivity extends Activity {
         switch (tab) {
             case 0: renderOverview(); break;
             case 1: renderLog(); break;
-            case 2: renderFix(); break;
-            default: renderStatus(); renderInfo(); break;
+            default: renderHelp(); break;
         }
         if (resetScroll) scroll.scrollTo(0, 0);
         else scroll.post(() -> scroll.scrollTo(0, y));
@@ -397,7 +391,7 @@ public class MainActivity extends Activity {
                 Prefs.setAutoHeal(this, true);
                 Prefs.setRangeGuard(this, true);
                 if (!WatchService.running) toggleMonitor(); else render(false);
-            } else { tab = 3; render(true); }
+            } else { tab = 2; render(true); }
         });
         add(ac);
 
@@ -1069,6 +1063,40 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ INFO / UPDATE
+
+    // ------------------------------------------------------------------ HILFE (einfach) + Erweitert
+
+    private void renderHelp() {
+        renderFix();
+
+        LinearLayout s = Ui.card(this, Ui.DIM);
+        title(s, "EINSTELLUNGEN", Ui.DIM);
+        boolean auto = Prefs.autoHeal(this) && Prefs.rangeGuard(this);
+        CheckBox a = new CheckBox(this);
+        a.setText("Automatisch neu verbinden");
+        a.setTextColor(Ui.TEXT);
+        a.setChecked(auto);
+        a.setOnCheckedChangeListener((b, v) -> { Prefs.setAutoHeal(this, v); Prefs.setRangeGuard(this, v); if (v && !WatchService.running) toggleMonitor(); });
+        s.addView(a);
+        CheckBox n = new CheckBox(this);
+        n.setText("Benachrichtigen, wenn ein Hörgerät die Verbindung verliert");
+        n.setTextColor(Ui.TEXT);
+        n.setChecked(Prefs.alarmOn(this));
+        n.setOnCheckedChangeListener((b, v) -> Prefs.setAlarmOn(this, v));
+        s.addView(n);
+        CheckBox u = new CheckBox(this);
+        u.setText("Updates automatisch suchen");
+        u.setTextColor(Ui.TEXT);
+        u.setChecked(Prefs.autoUpdate(this));
+        u.setOnCheckedChangeListener((b, v) -> Prefs.setAutoUpdate(this, v));
+        s.addView(u);
+        dim(s, "Version " + BuildConfig.VERSION_NAME);
+        s.addView(Ui.button(this, "Nach Updates suchen", Ui.ACCENT, v -> checkUpdate(true)));
+        add(s);
+
+        add(Ui.button(this, advanced ? "Erweitert ausblenden" : "Erweitert (Tune-up, Diagnose, Systemrechte …)", Ui.DIM, v -> { advanced = !advanced; render(false); }));
+        if (advanced) { renderStatus(); renderInfo(); }
+    }
 
     private void renderInfo() {
         LinearLayout u = Ui.card(this, Ui.CYAN);

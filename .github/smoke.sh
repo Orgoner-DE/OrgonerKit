@@ -32,7 +32,7 @@ adb shell input swipe 500 1600 500 500 400; sleep 2; shot 07_system_karte
 adb shell am start -n $P/.MainActivity --ei tab 0; sleep 3; shot 00_uebersicht
 adb shell am start -n $P/.MainActivity --ei tab 1; sleep 3; shot 08_protokoll
 adb shell am start -n $P/.MainActivity --ei tab 2; sleep 3; shot 09_fix
-adb shell am start -n $P/.MainActivity --ei tab 3; sleep 3; shot 10_info
+tap "Erweitert"; sleep 3; shot 10_info
 tap "JETZT NACH UPDATES SUCHEN"; sleep 6; shot 11_update
 adb shell cmd notification post -h 2>/dev/null >/dev/null
 adb shell dumpsys notification --noredact | grep -A3 "pkg=$P" | head -40 > $OUT/notifications.txt
