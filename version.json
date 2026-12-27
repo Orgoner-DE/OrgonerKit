@@ -1,0 +1,9 @@
+{
+  "app": "PhantomNet",
+  "version": "1.0.0",
+  "channel": "stable",
+  "android": "https://github.com/Orgoner-DE/OrgonerKit/releases/download/phantomnet-1.0.0/PhantomNet-1.0.0.apk",
+  "windows": "https://github.com/Orgoner-DE/OrgonerKit/releases/download/phantomnet-1.0.0/PhantomNet-Setup-1.0.0.exe",
+  "releases": "https://github.com/Orgoner-DE/OrgonerKit/releases?q=phantomnet",
+  "notes": "Erste Version: Stealth-Browser mit Tabs, Tracker-Block, integriertem Download-Manager und Medien-Grabber (yt-dlp)."
+}

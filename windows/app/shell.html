@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>PhantomNet</title>
+<style>
+  :root{--bg:#05070a;--bg2:#0a0e14;--card:#0d1320;--ink:#e8f0f7;--dim:#7d8aa0;
+        --mag:#ff2bd6;--cyan:#19e0ff;--lime:#b6ff3c;--vio:#8b5cff;--line:#1a2230}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font-family:"Segoe UI",system-ui,sans-serif;overflow:hidden;user-select:none}
+  #tabs{display:flex;align-items:center;gap:4px;background:#070a10;padding:6px 6px 0;height:38px;overflow:hidden}
+  .tab{display:flex;align-items:center;gap:8px;max-width:210px;min-width:120px;height:32px;
+    padding:0 8px 0 12px;background:var(--bg2);border:1px solid var(--line);border-bottom:0;
+    border-radius:10px 10px 0 0;cursor:default;font-size:12px;color:var(--dim)}
+  .tab.on{background:var(--card);color:var(--ink);border-color:#243049}
+  .tab .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tab .x{opacity:.6;cursor:pointer;padding:2px 4px;border-radius:6px}
+  .tab .x:hover{background:#2a1430;color:var(--mag);opacity:1}
+  #newtab{background:transparent;border:0;color:var(--cyan);font-size:20px;cursor:pointer;padding:0 8px}
+  #bar{display:flex;align-items:center;gap:6px;background:var(--bg2);padding:8px;border-bottom:1px solid var(--line)}
+  .nb{background:transparent;border:0;color:var(--cyan);font-size:18px;cursor:pointer;min-width:34px;height:34px;border-radius:9px}
+  .nb:hover{background:#111a28}.nb:disabled{opacity:.3;cursor:default}
+  #url{flex:1;height:36px;padding:0 14px;border-radius:12px;background:var(--card);
+    border:1px solid var(--line);color:var(--ink);font-size:13px;outline:none;user-select:text}
+  #url:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(25,224,255,.12)}
+  .pill{height:34px;border:0;border-radius:10px;padding:0 12px;font-size:12px;font-weight:700;cursor:pointer;color:#fff}
+  #grab{background:linear-gradient(92deg,var(--mag),var(--vio))}
+  #dls{background:var(--cyan);color:var(--bg)}
+  #menu{background:#111a28;color:var(--cyan)}
+  #prog{height:2px;background:var(--cyan);width:0;transition:width .2s;box-shadow:0 0 8px var(--cyan)}
+  #views{position:absolute;left:0;right:0;top:calc(38px + 53px + 2px);bottom:0;background:var(--bg)}
+  webview{width:100%;height:100%;display:none}
+  webview.on{display:flex}
+  #panel{position:absolute;top:0;right:0;width:360px;height:100%;background:#070a10;
+    border-left:1px solid var(--line);transform:translateX(100%);transition:transform .22s;z-index:30;display:flex;flex-direction:column}
+  #panel.open{transform:none}
+  #panel h2{margin:0;padding:14px 16px;font-size:13px;letter-spacing:.18em;color:var(--lime);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+  #panel h2 .c{cursor:pointer;color:var(--dim)}
+  #list{flex:1;overflow:auto;padding:10px}
+  .job{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;font-size:12px}
+  .job .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+  .job .meta{color:var(--dim);margin-top:4px;display:flex;justify-content:space-between}
+  .job .pb{height:5px;background:#0a0e14;border-radius:4px;margin-top:8px;overflow:hidden}
+  .job .pf{height:100%;width:0;background:linear-gradient(92deg,var(--mag),var(--cyan))}
+  .job .ctl{display:flex;gap:6px;margin-top:8px}
+  .job .ctl button{flex:1;background:#111a28;border:1px solid var(--line);color:var(--cyan);border-radius:8px;padding:5px;font-size:11px;cursor:pointer}
+  .empty{color:var(--dim);text-align:center;padding:30px 10px;font-size:12px}
+  #menupop{position:absolute;top:92px;right:8px;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:6px;z-index:40;display:none;min-width:200px}
+  #menupop.open{display:block}
+  #menupop button{display:block;width:100%;text-align:left;background:transparent;border:0;color:var(--ink);
+    padding:10px 12px;border-radius:8px;font-size:13px;cursor:pointer}
+  #menupop button:hover{background:#111a28}
+</style>
+</head>
+<body>
+  <div id="tabs"><button id="newtab" title="Neuer Tab">+</button></div>
+  <div id="bar">
+    <button class="nb" id="back">‹</button>
+    <button class="nb" id="fwd">›</button>
+    <button class="nb" id="reload">⟳</button>
+    <input id="url" placeholder="Suchen oder Adresse eingeben" spellcheck="false">
+    <button class="pill" id="grab" title="Video/Audio grabben">⤓ Grab</button>
+    <button class="pill" id="dls" title="Downloads">Downloads</button>
+    <button class="pill" id="menu">⋮</button>
+  </div>
+  <div id="prog"></div>
+  <div id="views"></div>
+
+  <div id="menupop">
+    <button data-a="home">🏠 Startseite</button>
+    <button data-a="grab-audio">🎵 Audio grabben (MP3)</button>
+    <button data-a="downloads">📂 Download-Ordner öffnen</button>
+    <button data-a="update">⬆ Nach Update suchen</button>
+    <button data-a="about">ⓘ Über PhantomNet</button>
+  </div>
+
+  <div id="panel">
+    <h2>⤓ DOWNLOADS <span class="c" id="pclose">✕</span></h2>
+    <div id="list"><div class="empty" id="empty">Noch keine Downloads.</div></div>
+  </div>
+
+<script>
+const M = window.PhantomMain;
+const HOME = 'home.html';
+const ENG = { ddg:'https://duckduckgo.com/?q=', google:'https://www.google.com/search?q=',
+              brave:'https://search.brave.com/search?q=', startpage:'https://www.startpage.com/sp/search?query=' };
+let engine = localStorage.getItem('pn_engine') || 'ddg';
+
+const views = document.getElementById('views');
+const tabsBar = document.getElementById('tabs');
+const urlIn = document.getElementById('url');
+const prog = document.getElementById('prog');
+let tabs = [], cur = -1, seq = 0;
+
+function active(){ return cur>=0 ? tabs[cur] : null; }
+
+function normalize(s){
+  s=(s||'').trim(); if(!s) return null;
+  if(/^(https?:\/\/|file:|about:)/i.test(s)) return s;
+  if(/^[^\s]+\.[^\s]{2,}(\/.*)?$/.test(s) && !/\s/.test(s)) return 'https://'+s;
+  return ENG[engine] + encodeURIComponent(s);
+}
+
+function makeTab(src){
+  const id = ++seq;
+  const wv = document.createElement('webview');
+  wv.setAttribute('allowpopups','');
+  wv.setAttribute('partition','persist:phantom');
+  if (M && M.webviewPreload) wv.setAttribute('preload', M.webviewPreload);
+  wv.src = src || HOME;
+  views.appendChild(wv);
+
+  const chip = document.createElement('div'); chip.className='tab';
+  chip.innerHTML = '<span class="t">Neuer Tab</span><span class="x">✕</span>';
+  tabsBar.insertBefore(chip, document.getElementById('newtab'));
+
+  const tab = { id, wv, chip, title:'Neuer Tab' };
+  tabs.push(tab);
+
+  chip.addEventListener('click', e=>{ if(e.target.classList.contains('x')){ closeTab(id); } else select(id); });
+
+  wv.addEventListener('did-start-loading', ()=>{ if(tab===active()){ prog.style.width='18%'; } });
+  wv.addEventListener('did-stop-loading', ()=>{ if(tab===active()){ prog.style.width='100%'; setTimeout(()=>prog.style.width='0',250); syncNav(); } });
+  wv.addEventListener('page-title-updated', e=>{ tab.title = e.title||'Neuer Tab'; chip.querySelector('.t').textContent = tab.title.startsWith('file:')?'Startseite':tab.title; });
+  const upd = ()=>{ if(tab===active()){ const u=wv.getURL(); urlIn.value = (u&&!u.includes(HOME))?u:''; syncNav(); } };
+  wv.addEventListener('did-navigate', upd);
+  wv.addEventListener('did-navigate-in-page', upd);
+  wv.addEventListener('ipc-message', e=>{
+    if(e.channel!=='phantom') return;
+    const m=e.args[0]||{};
+    if(m.pn==='navigate'){ const t=normalize(m.url); if(t) wv.loadURL(t); }
+    else if(m.pn==='download'){ if(M) M.downloadUrl(m.url); openPanel(); }
+    else if(m.pn==='grab'){ if(M) M.grab(m.url,'video'); openPanel(); }
+  });
+
+  select(id);
+  return tab;
+}
+
+function select(id){
+  cur = tabs.findIndex(t=>t.id===id);
+  tabs.forEach(t=>{ const on=t.id===id; t.wv.classList.toggle('on',on); t.chip.classList.toggle('on',on); });
+  const t=active(); if(t){ const u=t.wv.getURL?t.wv.getURL():''; urlIn.value=(u&&!u.includes(HOME))?u:''; }
+  syncNav();
+}
+function closeTab(id){
+  const i=tabs.findIndex(t=>t.id===id); if(i<0) return;
+  const t=tabs[i]; t.wv.remove(); t.chip.remove(); tabs.splice(i,1);
+  if(tabs.length===0){ makeTab(HOME); return; }
+  if(cur>=tabs.length) cur=tabs.length-1;
+  if(i<=cur) cur=Math.max(0,cur-1);
+  select(tabs[Math.min(i,tabs.length-1)].id);
+}
+function syncNav(){
+  const t=active();
+  document.getElementById('back').disabled = !(t&&t.wv.canGoBack&&t.wv.canGoBack());
+  document.getElementById('fwd').disabled  = !(t&&t.wv.canGoForward&&t.wv.canGoForward());
+}
+
+document.getElementById('newtab').onclick = ()=>makeTab(HOME);
+document.getElementById('back').onclick   = ()=>{ const t=active(); if(t&&t.wv.canGoBack()) t.wv.goBack(); };
+document.getElementById('fwd').onclick     = ()=>{ const t=active(); if(t&&t.wv.canGoForward()) t.wv.goForward(); };
+document.getElementById('reload').onclick  = ()=>{ const t=active(); if(t) t.wv.reload(); };
+urlIn.addEventListener('keydown', e=>{ if(e.key==='Enter'){ const t=normalize(urlIn.value); const a=active(); if(t&&a) a.wv.loadURL(t); } });
+
+document.getElementById('grab').onclick = ()=>{ const a=active(); if(a){ M&&M.grab(a.wv.getURL(),'video'); openPanel(); } };
+document.getElementById('dls').onclick  = ()=>togglePanel();
+document.getElementById('menu').onclick = ()=>document.getElementById('menupop').classList.toggle('open');
+document.getElementById('pclose').onclick = ()=>document.getElementById('panel').classList.remove('open');
+
+document.getElementById('menupop').addEventListener('click', e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  document.getElementById('menupop').classList.remove('open');
+  const a=b.dataset.a, act=active();
+  if(a==='home'&&act) act.wv.loadURL(HOME);
+  else if(a==='grab-audio'&&act){ M&&M.grab(act.wv.getURL(),'audio'); openPanel(); }
+  else if(a==='downloads') M&&M.openDownloads();
+  else if(a==='update') M&&M.openExternal('https://github.com/Orgoner-DE/OrgonerKit/releases?q=phantomnet');
+  else if(a==='about') alert('PhantomNet 1.0.0\n2HARD4YOU // Mittelthüringen 777\nStealth Browser 2027\n\nTabs · Tracker-sauber · integrierter Download-Manager + Medien-Grabber (yt-dlp).');
+});
+
+// ---------- download / grab panel ----------
+const list=document.getElementById('list'), emptyEl=document.getElementById('empty');
+const jobs={};
+function openPanel(){ document.getElementById('panel').classList.add('open'); }
+function togglePanel(){ document.getElementById('panel').classList.toggle('open'); }
+function jobEl(id){
+  if(jobs[id]) return jobs[id];
+  if(emptyEl) emptyEl.style.display='none';
+  const el=document.createElement('div'); el.className='job';
+  el.innerHTML='<div class="n"></div><div class="meta"><span class="s"></span><span class="p"></span></div>'+
+               '<div class="pb"><div class="pf"></div></div><div class="ctl"></div>';
+  list.prepend(el); jobs[id]=el; return el;
+}
+function fmt(b){ if(!b||b<0) return '—'; const u=['B','KB','MB','GB']; let i=0,n=b; while(n>=1024&&i<3){n/=1024;i++;} return n.toFixed(n<10&&i>0?1:0)+u[i]; }
+
+M && M.onDl(d=>{
+  const el=jobEl('f'+d.id);
+  el.querySelector('.n').textContent=d.name;
+  const pct = d.total>0 ? Math.round(d.received/d.total*100) : 0;
+  el.querySelector('.pf').style.width=pct+'%';
+  el.querySelector('.p').textContent = d.total>0?(pct+'%'):fmt(d.received);
+  const s=el.querySelector('.s');
+  const ctl=el.querySelector('.ctl');
+  if(d.type==='start'||d.type==='progress'){
+    s.textContent = fmt(d.received)+' / '+fmt(d.total);
+    if(!ctl.dataset.on){ ctl.dataset.on='1';
+      ctl.innerHTML='<button data-x="pause">⏸ Pause</button><button data-x="resume">▶ Weiter</button><button data-x="cancel">✕ Abbr.</button>';
+      ctl.querySelectorAll('button').forEach(b=>b.onclick=()=>M.dlCtl(d.id,b.dataset.x));
+    }
+  } else if(d.type==='completed'){ s.textContent='✓ Fertig'; el.querySelector('.pf').style.width='100%'; ctl.innerHTML=''; }
+  else if(d.type==='cancelled'){ s.textContent='✕ Abgebrochen'; ctl.innerHTML=''; }
+  else if(d.type==='interrupted'){ s.textContent='⚠ Unterbrochen'; }
+});
+
+M && M.onGrab(g=>{
+  const el=jobEl(g.id);
+  el.querySelector('.n').textContent='🎬 '+(g.name||g.url||'Medien');
+  const s=el.querySelector('.s'), pf=el.querySelector('.pf'), p=el.querySelector('.p');
+  if(g.type==='start'){ s.textContent='yt-dlp startet…'; }
+  else if(g.type==='progress'){ s.textContent='lädt…'; pf.style.width=(g.pct||0)+'%'; p.textContent=(g.pct||0)+'%'; }
+  else if(g.type==='done'){ s.textContent='✓ Fertig'; pf.style.width='100%'; p.textContent='100%'; }
+  else if(g.type==='error'){ s.textContent='⚠ '+(g.msg||'Fehler'); }
+});
+
+M && M.onOpenTab(url=>makeTab(url));
+
+// first tab
+makeTab(HOME);
+(async()=>{ if(M){ try{ /* version shown in about */ }catch(e){} } })();
+</script>
+</body>
+</html>

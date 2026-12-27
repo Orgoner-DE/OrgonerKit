@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>PhantomNet</title>
+<style>
+  :root{
+    --bg:#05070a; --bg2:#0a0e14; --ink:#e8f0f7; --dim:#7d8aa0;
+    --mag:#ff2bd6; --cyan:#19e0ff; --lime:#b6ff3c; --vio:#8b5cff;
+    --line:#1a2230; --card:#0d1320;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:
+      radial-gradient(900px 500px at 15% -10%, rgba(255,43,214,.12), transparent 60%),
+      radial-gradient(900px 500px at 110% 10%, rgba(25,224,255,.10), transparent 55%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"Chakra Petch","Segoe UI Semibold",system-ui,-apple-system,sans-serif;
+    display:flex;flex-direction:column;align-items:center;
+    min-height:100%;padding:clamp(16px,4vh,48px) 16px 40px;
+    -webkit-user-select:none;user-select:none;overflow-x:hidden;
+  }
+  .brand{font-size:12px;letter-spacing:.32em;color:var(--dim);margin-top:6px}
+  .brand b{color:var(--mag)}
+  .logo{
+    margin:14px 0 2px;font-weight:900;letter-spacing:.04em;
+    font-size:clamp(34px,10vw,64px);line-height:.9;
+    background:linear-gradient(92deg,var(--mag),var(--vio) 45%,var(--cyan));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 40px rgba(139,92,255,.25);
+  }
+  .logo span{color:transparent}
+  .tag{color:var(--dim);font:600 11px/1 "Share Tech Mono",ui-monospace,monospace;letter-spacing:.3em;margin-bottom:22px}
+  .search{width:min(680px,100%);position:relative}
+  .search input{
+    width:100%;padding:16px 52px 16px 46px;border-radius:16px;
+    background:var(--card);border:1px solid var(--line);color:var(--ink);
+    font-size:16px;outline:none;transition:border-color .15s,box-shadow .15s;
+    -webkit-user-select:text;user-select:text;
+  }
+  .search input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(25,224,255,.15)}
+  .search .mag{position:absolute;left:16px;top:50%;transform:translateY(-50%);opacity:.6}
+  .search .go{position:absolute;right:8px;top:50%;transform:translateY(-50%);
+    border:0;background:linear-gradient(92deg,var(--mag),var(--vio));color:#fff;
+    width:38px;height:38px;border-radius:11px;font-size:18px;cursor:pointer}
+  .engines{display:flex;gap:8px;margin:12px 0 4px;flex-wrap:wrap;justify-content:center}
+  .engines button{background:transparent;border:1px solid var(--line);color:var(--dim);
+    padding:6px 12px;border-radius:999px;font-size:12px;cursor:pointer;letter-spacing:.04em}
+  .engines button.on{color:var(--bg);background:var(--cyan);border-color:var(--cyan);font-weight:700}
+  .dl{width:min(680px,100%);margin:20px 0 8px;background:var(--card);
+    border:1px solid var(--line);border-radius:16px;padding:14px}
+  .dl h3{margin:0 0 10px;font-size:12px;letter-spacing:.2em;color:var(--lime)}
+  .dl .row{display:flex;gap:8px}
+  .dl input{flex:1;padding:12px 14px;border-radius:12px;background:var(--bg2);
+    border:1px solid var(--line);color:var(--ink);font-size:14px;outline:none;-webkit-user-select:text;user-select:text}
+  .dl input:focus{border-color:var(--lime)}
+  .dl .b{border:0;border-radius:12px;padding:0 16px;font-weight:700;cursor:pointer;font-size:13px;letter-spacing:.04em}
+  .dl .file{background:var(--cyan);color:var(--bg)}
+  .dl .media{background:linear-gradient(92deg,var(--mag),var(--vio));color:#fff}
+  .hint{color:var(--dim);font-size:11px;margin-top:8px;line-height:1.5}
+  .dial{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px;
+    width:min(680px,100%);margin-top:26px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:16px 8px;text-align:center;cursor:pointer;transition:transform .12s,border-color .15s}
+  .tile:hover{transform:translateY(-3px);border-color:var(--vio)}
+  .tile .ic{font-size:26px}
+  .tile .nm{font-size:11px;color:var(--dim);margin-top:8px;letter-spacing:.04em}
+  .foot{margin-top:auto;padding-top:28px;color:var(--dim);font:600 10px/1.6 "Share Tech Mono",monospace;letter-spacing:.2em;text-align:center}
+  .foot .v{color:var(--mag)}
+</style>
+</head>
+<body>
+  <div class="brand"><b>2HARD4YOU</b> // MITTELTHÜRINGEN 777</div>
+  <div class="logo">PHANTOM<span>NET</span></div>
+  <div class="tag">STEALTH BROWSER · 2027</div>
+
+  <form class="search" id="sform" autocomplete="off">
+    <span class="mag">🔎</span>
+    <input id="q" placeholder="Suchen oder Adresse eingeben" inputmode="search" enterkeyhint="go">
+    <button class="go" type="submit">➔</button>
+  </form>
+  <div class="engines" id="engines">
+    <button data-e="ddg" class="on">DuckDuckGo</button>
+    <button data-e="startpage">Startpage</button>
+    <button data-e="brave">Brave</button>
+    <button data-e="google">Google</button>
+  </div>
+
+  <div class="dl">
+    <h3>⤓ DOWNLOAD / MEDIEN-GRABBER</h3>
+    <div class="row">
+      <input id="dlurl" placeholder="Link einfügen (Datei, Video, Audio …)" inputmode="url" enterkeyhint="done">
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button class="b file" id="bFile" style="flex:1">Datei laden</button>
+      <button class="b media" id="bMedia" style="flex:1">Medien grabben</button>
+    </div>
+    <div class="hint" id="dlhint">Datei = direkter Download. Medien = Video/Audio aus der Seite ziehen (yt-dlp-Stil). Läuft über den integrierten Download-Manager.</div>
+  </div>
+
+  <div class="dial" id="dial"></div>
+
+  <div class="foot">PHANTOMNET <span class="v" id="ver">v1.0.0</span> · KEIN TRACKING · LOKAL</div>
+
+<script>
+(function(){
+  "use strict";
+  var ENG={
+    ddg:"https://duckduckgo.com/?q=",
+    startpage:"https://www.startpage.com/sp/search?query=",
+    brave:"https://search.brave.com/search?q=",
+    google:"https://www.google.com/search?q="
+  };
+  var engine=localStorage.getItem("pn_engine")||"ddg";
+  function paintEngines(){
+    [].forEach.call(document.querySelectorAll("#engines button"),function(b){
+      b.classList.toggle("on",b.dataset.e===engine);
+    });
+  }
+  paintEngines();
+  document.getElementById("engines").addEventListener("click",function(e){
+    var b=e.target.closest("button"); if(!b)return;
+    engine=b.dataset.e; localStorage.setItem("pn_engine",engine); paintEngines();
+  });
+
+  // Host bridge: Android injects window.Phantom (JS interface); Electron preload exposes window.Phantom.
+  function host(){ return window.Phantom||null; }
+  function navigate(url){
+    var h=host();
+    if(h&&h.navigate){ h.navigate(url); return; }
+    // standalone/web fallback
+    try{ location.href=url; }catch(_){}
+  }
+  function isUrl(s){
+    s=s.trim();
+    if(/^(https?:\/\/|about:|file:)/i.test(s)) return true;
+    if(/^[^\s.]+\.[^\s]{2,}($|\/|:)/.test(s) && !/\s/.test(s)) return true;
+    return false;
+  }
+  function toTarget(s){
+    s=s.trim();
+    if(!s) return null;
+    if(isUrl(s)) return /^[a-z]+:\/\//i.test(s)?s:("https://"+s);
+    return ENG[engine]+encodeURIComponent(s);
+  }
+  document.getElementById("sform").addEventListener("submit",function(e){
+    e.preventDefault();
+    var t=toTarget(document.getElementById("q").value);
+    if(t) navigate(t);
+  });
+
+  function dl(kind){
+    var u=document.getElementById("dlurl").value.trim();
+    var hint=document.getElementById("dlhint");
+    if(!u){ hint.textContent="Bitte zuerst einen Link einfügen."; return; }
+    if(!/^https?:\/\//i.test(u)) u="https://"+u;
+    var h=host();
+    if(h){
+      if(kind==="media" && h.grabMedia){ h.grabMedia(u); }
+      else if(h.download){ h.download(u); }
+      hint.textContent=(kind==="media"?"Medien-Job":"Download")+" an den Manager übergeben ✓";
+    }else{
+      hint.textContent="Download-Manager nur in der App (APK / Windows) verfügbar.";
+    }
+  }
+  document.getElementById("bFile").addEventListener("click",function(){dl("file");});
+  document.getElementById("bMedia").addEventListener("click",function(){dl("media");});
+
+  // Speed dial
+  var DEF=[
+    {nm:"YouTube",ic:"▶",u:"https://m.youtube.com"},
+    {nm:"Wikipedia",ic:"W",u:"https://de.wikipedia.org"},
+    {nm:"GitHub",ic:"⌥",u:"https://github.com/Orgoner-DE"},
+    {nm:"Reddit",ic:"◎",u:"https://www.reddit.com"},
+    {nm:"Maps",ic:"⌖",u:"https://www.openstreetmap.org"},
+    {nm:"Wetter",ic:"☂",u:"https://www.wetteronline.de"},
+    {nm:"Mail",ic:"✉",u:"https://mail.google.com"},
+    {nm:"AliExpress",ic:"◆",u:"https://de.aliexpress.com"}
+  ];
+  var dial;
+  try{ dial=JSON.parse(localStorage.getItem("pn_dial")||"null"); }catch(_){ dial=null; }
+  if(!dial) dial=DEF;
+  var root=document.getElementById("dial");
+  dial.forEach(function(t){
+    var d=document.createElement("div"); d.className="tile";
+    d.innerHTML='<div class="ic">'+t.ic+'</div><div class="nm">'+t.nm+'</div>';
+    d.addEventListener("click",function(){ navigate(t.u); });
+    root.appendChild(d);
+  });
+
+  // version from host if available
+  var h=host();
+  if(h&&h.version){ try{ document.getElementById("ver").textContent="v"+h.version(); }catch(_){}}
+})();
+</script>
+</body>
+</html>

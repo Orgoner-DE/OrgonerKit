@@ -1,0 +1,30 @@
+{
+  "name": "phantomnet",
+  "productName": "PhantomNet",
+  "version": "1.0.0",
+  "description": "PhantomNet – Stealth Browser 2027 mit integriertem Download-Manager & Medien-Grabber (2HARD4YOU)",
+  "author": "2HARD4YOU // Mittelthueringen 777",
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+  "build": {
+    "appId": "de.h4y.phantomnet",
+    "productName": "PhantomNet",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": [
+      "main.js",
+      "preload.js",
+      "webview-preload.js",
+      "app/**/*",
+      "build/icon.png"
+    ],
+    "extraResources": [
+      { "from": "resources/bin", "to": "bin" }
+    ],
+    "win": { "target": ["dir"], "icon": "build/icon.ico" }
+  },
+  "devDependencies": {
+    "electron": "^33.4.11",
+    "electron-builder": "^25.1.8",
+    "resedit": "^2.0.3"
+  }
+}

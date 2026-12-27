@@ -1,0 +1,93 @@
+name: Build PhantomNet
+
+on:
+  push:
+    branches: [ phantomnet ]
+    paths: [ 'web/**', 'android/**', 'windows/**', 'VERSION', 'version.json', '.github/workflows/build.yml' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read version
+        id: ver
+        run: echo "v=$(cat VERSION | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with: { node-version: '20' }
+
+      - name: Install Android + packaging tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq android-sdk-platform-23 aapt apksigner zipalign dalvik-exchange nsis unzip
+
+      - name: Prepare signing keystore
+        id: ks
+        env:
+          KSB64: ${{ secrets.PHANTOMNET_KEYSTORE_B64 }}
+        run: |
+          mkdir -p keys
+          if [ -n "$KSB64" ]; then
+            echo "$KSB64" | base64 -d > keys/phantomnet.keystore
+            echo "Using persistent release keystore (stable in-place updates)."
+          else
+            keytool -genkeypair -v -keystore keys/phantomnet.keystore -alias phantomnet \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass h4y-phantomnet -keypass h4y-phantomnet \
+              -dname "CN=2HARD4YOU, O=2HARD4YOU, C=DE"
+            echo "::warning::No PHANTOMNET_KEYSTORE_B64 secret – ephemeral key used; APK updates may need reinstall."
+          fi
+
+      - name: Build APK
+        env:
+          KSPASS: ${{ secrets.PHANTOMNET_KEYSTORE_PASS || 'h4y-phantomnet' }}
+        run: |
+          cd android
+          VER="${{ steps.ver.outputs.v }}" KS=../keys/phantomnet.keystore KSPASS="$KSPASS" ALIAS=phantomnet ./build_apk.sh
+
+      - name: Fetch media tools (yt-dlp + ffmpeg)
+        run: |
+          mkdir -p windows/resources/bin
+          curl -L --fail -o windows/resources/bin/yt-dlp.exe \
+            https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
+          curl -L --fail -o ff.zip \
+            https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip
+          unzip -q ff.zip -d ffx
+          cp "$(find ffx -name ffmpeg.exe | head -1)"  windows/resources/bin/ffmpeg.exe
+          cp "$(find ffx -name ffprobe.exe | head -1)" windows/resources/bin/ffprobe.exe
+          ls -la windows/resources/bin
+
+      - name: Build Windows setup
+        run: |
+          cd windows
+          npm install --no-audit --no-fund --save-dev electron@33 electron-builder@25 resedit@2
+          mkdir -p app
+          cp ../web/index.html app/home.html
+          npx electron-builder --win dir --x64 || true
+          test -f dist/win-unpacked/PhantomNet.exe
+          node patch_exe.js
+          makensis -V2 installer.nsi
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER="${{ steps.ver.outputs.v }}"
+          TAG="phantomnet-$VER"
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" \
+            --title "PhantomNet $VER" \
+            --notes "Automatischer Build. Android-APK und Windows-Setup (mit yt-dlp + ffmpeg). Menü → 'Nach Update suchen'." \
+            out/PhantomNet-$VER.apk \
+            out/PhantomNet-Setup-$VER.exe
