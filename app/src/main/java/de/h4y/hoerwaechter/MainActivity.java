@@ -1009,7 +1009,7 @@ public class MainActivity extends Activity {
             boolean done = Prefs.checked(this, key);
             LinearLayout c = Ui.card(this, done ? Ui.OK : Ui.CYAN);
             CheckBox cb = new CheckBox(this);
-            cb.setText("Schritt " + s[0] + " · " + s[1].charAt(0) + s[1].substring(1).toLowerCase(Locale.GERMANY));
+            cb.setText("Schritt " + s[0] + " · " + s[1].charAt(0) + s[1].substring(1).toLowerCase(Locale.GERMANY).replace("akustiker", "Akustiker").replace("bluetooth", "Bluetooth").replace("app", "App"));
             cb.setTextColor(done ? Ui.OK : Ui.CYAN);
             cb.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
             cb.setChecked(done);
