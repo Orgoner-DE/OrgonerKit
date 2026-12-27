@@ -98,7 +98,7 @@ jobs:
           $q = "$env:ProgramFiles\qemu"
           Get-ChildItem $q -Recurse -Include '*.fd', '*.fd.bz2' | Format-Table FullName, Length -AutoSize | Out-String -Width 200
           $code = Get-ChildItem $q -Recurse -Filter 'edk2-x86_64-code.fd' | Select-Object -First 1
-          $vars = Get-ChildItem $q -Recurse -Filter '*vars*.fd' | Sort-Object { $_.Name -notlike '*i386*' } | Select-Object -First 1
+          $vars = Get-ChildItem $q -Recurse -Include 'edk2-i386-vars.fd', 'edk2-x86_64-vars.fd' | Select-Object -First 1
           if ($vars) { Copy-Item $vars.FullName D:\vars.fd } else { [IO.File]::WriteAllBytes('D:\vars.fd', (New-Object byte[] 540672)) }
           "Firmware: $($code.FullName) / Variablen: $(if ($vars) { $vars.Name } else { 'leer' })"
           New-Item -ItemType Directory out -Force | Out-Null
@@ -142,7 +142,16 @@ jobs:
           }
           foreach ($p in $uefi, $bios) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
           if ($cu -lt 3) { throw 'UEFI-Bild leer' }
+          if ($cb -lt 3) { throw 'BIOS-Bild leer' }
           'START-TEST: Bilder in out\'
+
+      - name: Bildschirmfotos sichern
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: boot-bilder
+          path: out/boot-*.png
+          if-no-files-found: ignore
 
       - name: Installer bauen (NSIS)
         shell: powershell
