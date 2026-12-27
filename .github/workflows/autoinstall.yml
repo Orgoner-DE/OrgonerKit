@@ -122,7 +122,7 @@ jobs:
           if (-not (Test-Path "$w`:\Windows\test.txt")) { throw 'zweiter Lauf hat die Platte angefasst' }
           'VOLLAUTOMATIK OK'
 
-      - name: Andere Platte: Vollautomatik darf NICHT greifen
+      - name: "Andere Platte - Vollautomatik darf NICHT greifen"
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
