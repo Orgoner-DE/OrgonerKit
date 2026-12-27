@@ -33,6 +33,8 @@ VIAddVersionKey "LegalCopyright" "2HARD4YOU"
 !insertmacro MUI_LANGUAGE "German"
 
 Section "Programm"
+  SetRegView 64
+  SetShellVarContext all
   SetOutPath "$INSTDIR"
   ; laufendes Programm beenden (Update)
   nsExec::Exec 'taskkill /F /IM AutoInstall.exe'
@@ -63,6 +65,8 @@ Section "Programm"
 SectionEnd
 
 Section "Uninstall"
+  SetRegView 64
+  SetShellVarContext all
   nsExec::Exec 'taskkill /F /IM AutoInstall.exe'
   Delete "$INSTDIR\AutoInstall.exe"
   Delete "$INSTDIR\AutoInstall.ps1"

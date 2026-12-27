@@ -151,7 +151,8 @@ jobs:
           Start-Process $s -ArgumentList '/S' -Wait
           $dir = "$env:ProgramFiles\2H4Y AutoInstall"
           foreach ($f in 'AutoInstall.exe', 'AutoInstall.ps1', 'Uninstall.exe') { if (-not (Test-Path "$dir\$f")) { throw "nicht installiert: $f" } }
-          if (-not (Test-Path "$env:PUBLIC\Desktop\2H4Y AutoInstall.lnk") -and -not (Test-Path "$env:USERPROFILE\Desktop\2H4Y AutoInstall.lnk")) { 'Hinweis: Desktop-Verknuepfung nicht gefunden' }
+          if (-not (Test-Path "$env:PUBLIC\Desktop\2H4Y AutoInstall.lnk")) { throw 'Desktop-Verknuepfung fehlt' }
+          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\2H4Y\2H4Y AutoInstall.lnk")) { throw 'Startmenue-Eintrag fehlt' }
           $v = (Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\2H4Y-AutoInstall').DisplayVersion
           "installiert: v$v"; if ($v -ne $env:APPV) { throw 'Version' }
           # Programm startet und laeuft (Fenster)
@@ -162,6 +163,7 @@ jobs:
           Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait
           Start-Sleep 5
           if (Test-Path "$dir\AutoInstall.exe") { throw 'Deinstallation unvollstaendig' }
+          if (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\2H4Y-AutoInstall') { throw 'Registry-Eintrag nach Deinstallation noch da' }
           'INSTALLER OK'
 
       - name: Paket
