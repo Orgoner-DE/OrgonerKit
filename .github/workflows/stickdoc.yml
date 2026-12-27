@@ -125,6 +125,16 @@ jobs:
           if (-not (Test-Path S:\2H4Y\SYSTEM\system.sfs)) { throw 'W6 hat das System entfernt' }
           '2H4Y-SYSTEM-TEST OK'
 
+      - name: Microsoft-Download-Link (nur Info, darf scheitern)
+        shell: powershell
+        continue-on-error: true
+        run: |
+          . { $ErrorActionPreference = 'Continue'
+              $src = Get-Content stick/2H4Y/WIN/StickDoc.ps1 -Raw
+              $f = [regex]::Match($src, '(?s)function Get-Win10IsoLink.*?\r?\n}\r?\n').Value
+              Invoke-Expression $f
+              try { $u = Get-Win10IsoLink; "Link OK: " + ($u -replace '\?.*', '?...') } catch { "Microsoft-Link nicht erhalten: " + $_.Exception.Message } }
+
       - name: Paket bauen
         shell: pwsh
         run: |

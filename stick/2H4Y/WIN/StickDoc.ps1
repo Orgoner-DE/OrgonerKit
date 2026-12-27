@@ -21,6 +21,8 @@ param(
     [string]$Iso = '',
     [ValidateSet('','Pro','Home')][string]$Edition = '',
     [switch]$Yes,
+    [switch]$FullAuto,
+    [int]$TargetDisk = -1,
     [switch]$InstallAutostart,
     [switch]$RemoveAutostart,
     [switch]$SelfTest
@@ -703,6 +705,65 @@ Register-Action 'W2' 'W' 'Windows-10-ISO von Microsoft holen (Media Creation Too
     else { Add-Result 'W' 'Windows-10-ISO' 'INFO' 'keine neue ISO gefunden - beim naechsten Schritt Datei selbst auswaehlen' }
 }
 
+function Get-Win10IsoLink([string]$Lang = 'German', [string]$Locale = 'de-DE') {
+    # wie Fido (pbatard/Fido): Sitzung anmelden, SKU der Sprache holen, 64-Bit-Link (24 h gueltig)
+    $ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'
+    $sid = [guid]::NewGuid().ToString()
+    $prof = '606624d44113'
+    try { Invoke-WebRequest -Uri "https://vlscppe.microsoft.com/tags?org_id=y6jn8c31&session_id=$sid" -UserAgent $ua -UseBasicParsing -TimeoutSec 20 | Out-Null } catch {}
+    try {
+        $js = (Invoke-WebRequest -Uri "https://ov-df.microsoft.com/mdt.js?instanceId=560dc9f3-1aa5-4a2f-b63c-9e18f8d0e175&PageId=si&session_id=$sid" -UserAgent $ua -UseBasicParsing -TimeoutSec 20).Content
+        $w = [regex]::Match($js, '[?&]w=([A-F0-9]+)').Groups[1].Value
+        $rt = [regex]::Match($js, 'rticks="\+?(\d+)').Groups[1].Value
+        if ($w -and $rt) { Invoke-WebRequest -Uri ("https://ov-df.microsoft.com/?session_id=$sid&CustomerId=560dc9f3-1aa5-4a2f-b63c-9e18f8d0e175&PageId=si&w=$w&mdt=" + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() + "&rticks=$rt") -UserAgent $ua -UseBasicParsing -TimeoutSec 20 | Out-Null }
+    } catch {}
+    $sku = $null
+    foreach ($try in 1..3) {
+        try {
+            $r = Invoke-RestMethod -Uri "https://www.microsoft.com/software-download-connector/api/getskuinformationbyproductedition?profile=$prof&productEditionId=2618&SKU=undefined&friendlyFileName=undefined&Locale=$Locale&sessionID=$sid" -UserAgent $ua -TimeoutSec 30
+            $sku = $r.Skus | Where-Object { $_.Language -eq $Lang } | Select-Object -First 1
+            if ($sku) { break }
+        } catch {}
+        Start-Sleep 2
+    }
+    if (-not $sku) { throw 'Microsoft liefert keine Sprachliste (Sperre gegen Automaten?)' }
+    $r = Invoke-RestMethod -Uri "https://www.microsoft.com/software-download-connector/api/GetProductDownloadLinksBySku?profile=$prof&productEditionId=undefined&SKU=$($sku.Id)&friendlyFileName=undefined&Locale=$Locale&sessionID=$sid" -UserAgent $ua -Headers @{ Referer = 'https://www.microsoft.com/de-de/software-download/windows10ISO' } -TimeoutSec 30
+    if ($r.PSObject.Properties.Name -contains 'Errors' -and $r.Errors) { throw ('Microsoft: ' + (($r.Errors | ForEach-Object { $_.Value }) -join ' ')) }
+    $o = $r.ProductDownloadOptions | Where-Object { $_.Uri -match 'x64' } | Select-Object -First 1
+    if (-not $o) { throw 'kein 64-Bit-Link in der Antwort' }
+    return $o.Uri
+}
+
+Register-Action 'W7' 'W' 'Windows-10-ISO automatisch laden (direkt von Microsoft, ohne Tool)' 'repair' {
+    $dst = Join-Path "$env:USERPROFILE\Downloads" 'Win10_22H2_German_x64.iso'
+    if ((Test-Path -LiteralPath $dst) -and (Get-Item -LiteralPath $dst).Length -gt 3GB) { Add-Result 'W' 'Windows-10-ISO' 'OK' "schon da: $dst"; return }
+    $free = (Get-PSDrive -Name ($env:USERPROFILE.Substring(0, 1))).Free
+    if ($free -lt 8GB) { Add-Result 'W' 'Windows-10-ISO' 'FAIL' ("zu wenig Platz auf Laufwerk {0}: ({1:N1} GB frei, 8 GB noetig)" -f $env:USERPROFILE.Substring(0, 1), ($free / 1GB)); return }
+    Write-Info 'frage bei Microsoft nach dem Download-Link (Windows 10 22H2, Deutsch, 64 Bit) ...'
+    try { $url = Get-Win10IsoLink } catch {
+        Add-Result 'W' 'Download-Link' 'FAIL' ("{0} - Ersatz: Aktion 'ISO von Microsoft holen (Media Creation Tool)'" -f $_.Exception.Message); return
+    }
+    Add-Result 'W' 'Download-Link' 'OK' 'von Microsoft erhalten (24 h gueltig)'
+    Write-Info 'lade ca. 6 GB - je nach Leitung 10-60 Minuten ...'
+    $part = "$dst.part"
+    try {
+        Import-Module BitsTransfer -ErrorAction Stop
+        Start-BitsTransfer -Source $url -Destination $part -DisplayName '2H4Y Windows 10' -Priority Foreground -ErrorAction Stop
+    } catch {
+        Write-Warn "BITS nicht moeglich ($($_.Exception.Message)) - normaler Download"
+        try {
+            $pp = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -Uri $url -OutFile $part -UseBasicParsing -ErrorAction Stop
+            $ProgressPreference = $pp
+        } catch { Add-Result 'W' 'Download' 'FAIL' $_.Exception.Message; return }
+    }
+    if ((Get-Item -LiteralPath $part).Length -lt 3GB) { Add-Result 'W' 'Download' 'FAIL' 'Datei zu klein - Download kaputt'; return }
+    Move-Item -LiteralPath $part -Destination $dst -Force
+    try { $m = Mount-DiskImage -ImagePath $dst -PassThru -ErrorAction Stop; $ok = Test-Path -LiteralPath ((($m | Get-Volume).DriveLetter) + ':\sources\boot.wim'); Dismount-DiskImage -ImagePath $dst | Out-Null } catch { $ok = $false }
+    if (-not $ok) { Add-Result 'W' 'Windows-10-ISO' 'FAIL' 'ISO laesst sich nicht oeffnen - geloescht'; Remove-Item -LiteralPath $dst -Force; return }
+    Add-Result 'W' 'Windows-10-ISO' 'OK' $dst
+}
+
 function Write-Autounattend([string]$Path, [string]$Edition) {
     $key = $script:Win10Keys[$Edition]
     $intl = @'
@@ -733,6 +794,13 @@ $intl    </component>
         </OSImage>
       </ImageInstall>
       <DiskConfiguration><WillShowUI>Always</WillShowUI></DiskConfiguration>
+      <RunSynchronous>
+        <RunSynchronousCommand wcm:action="add">
+          <Order>1</Order>
+          <Description>2H4Y Vollautomatik (nur fuer den vorbereiteten PC)</Description>
+          <Path>cmd /c "for %d in (C D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\2H4Y\WIN10\autoinstall.cmd call %d:\2H4Y\WIN10\autoinstall.cmd %d"</Path>
+        </RunSynchronousCommand>
+      </RunSynchronous>
     </component>
   </settings>
   <settings pass="specialize">
@@ -773,6 +841,169 @@ function Write-PostInstall([string]$Dir) {
         'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%1:\2H4Y\WIN\StickDoc.ps1" -Run Check'
     ) -join "`r`n"
     [IO.File]::WriteAllText((Join-Path $Dir 'NachInstallation.cmd'), $cmd + "`r`n", [Text.Encoding]::ASCII)
+}
+
+# ---------------------------------------------------------------- Vollautomatik
+# Bindet die Installation an EINE Festplatte (per Datentraeger-Kennung, nicht per Nummer).
+# Im Windows-Setup sucht autoinstall.cmd genau diese Platte; findet es sie nicht, laeuft das normale Setup.
+function Get-DiskIdString($disk) {
+    if ($disk.PartitionStyle -eq 'GPT' -and $disk.Guid) { return $disk.Guid.ToUpper() }
+    if ($disk.PartitionStyle -eq 'MBR' -and $disk.Signature) { return ('{0:X8}' -f [uint32]$disk.Signature) }
+    return $null
+}
+
+function Write-FullAuto([string]$Root, [string]$Edition, $Disk) {
+    $dir = Join-Path $Root '2H4Y\WIN10'
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $id = Get-DiskIdString $Disk
+    if (-not $id) { throw "Zielplatte $($Disk.Number) hat keine Kennung (nicht initialisiert)" }
+    Remove-Item -LiteralPath (Join-Path $dir 'target.done') -Force -ErrorAction SilentlyContinue
+    [IO.File]::WriteAllText((Join-Path $dir 'target.txt'), $id + "`r`n", [Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText((Join-Path $dir 'target-info.txt'), ("{0} | {1} | {2:N0} GB | Datentraeger {3} | {4} | {5}`r`n" -f $env:COMPUTERNAME, $Disk.FriendlyName, ($Disk.Size / 1GB), $Disk.Number, $id, (Get-Date -Format 'yyyy-MM-dd HH:mm')), [Text.Encoding]::ASCII)
+    $cmd = @'
+@echo off
+rem 2H4Y // VOLLAUTOMATIK - laeuft im Windows-Setup vor der Partitionsauswahl.
+rem Nur wenn die vorbereitete Zielplatte (2H4Y\WIN10\target.txt) gefunden wird - sonst normales Setup.
+setlocal EnableExtensions EnableDelayedExpansion
+if "%~1"=="" exit /b 0
+set "S=%~1:"
+set "D=%S%\2H4Y\WIN10"
+if not exist "%D%\target.txt" exit /b 0
+set /p TID=<"%D%\target.txt"
+set "LOG=%D%\autoinstall.log"
+set "T=%TEMP%"
+if not defined T set "T=X:\Windows\Temp"
+echo %date% %time% Start, gesuchte Kennung %TID%>>"%LOG%"
+cls
+echo.
+echo   2H4Y // VOLLAUTOMATIK  -  2HARD4YOU // MITTELTHUERINGEN 777
+echo   =========================================================
+echo   Suche die vorbereitete Festplatte (Kennung %TID%) ...
+set "TN="
+for /L %%n in (0,1,15) do (
+  if not defined TN (
+    > "%T%\h4y-dd.txt" (echo select disk %%n& echo detail disk)
+    diskpart /s "%T%\h4y-dd.txt" > "%T%\h4y-ddo.txt" 2>&1
+    findstr /i /c:"%TID%" "%T%\h4y-ddo.txt" >nul && set "TN=%%n"
+  )
+)
+if not defined TN (
+  echo   Nicht gefunden - das ist ein anderer PC. Es folgt das normale Setup ^(Partitionen von Hand^).
+  echo %date% %time% Zielplatte nicht gefunden - normales Setup>>"%LOG%"
+  ping -n 8 127.0.0.1 >nul
+  exit /b 0
+)
+dism /English /? >nul 2>&1 || (echo   DISM fehlt - normales Setup.& echo %date% %time% DISM fehlt>>"%LOG%"& ping -n 8 127.0.0.1 >nul& exit /b 0)
+set "FW=UEFI"
+if not defined H4Y_TEST wpeutil UpdateBootInfo >nul 2>&1
+for /f "tokens=3" %%a in ('reg query HKLM\System\CurrentControlSet\Control /v PEFirmwareType 2^>nul ^| find "PEFirmwareType"') do if "%%a"=="0x1" set "FW=BIOS"
+if defined H4Y_FW set "FW=%H4Y_FW%"
+echo.
+echo   ###############################################################
+echo   #  ACHTUNG: Datentraeger %TN% wird KOMPLETT GELOESCHT und         #
+echo   #  Windows 10 automatisch installiert  (%FW%-Modus).            #
+echo   #  ABBRECHEN: PC JETZT ausschalten  (20 Sekunden)              #
+echo   ###############################################################
+set "W=20"
+if defined H4Y_TEST set "W=1"
+ping -n %W% 127.0.0.1 >nul
+echo %date% %time% Datentraeger %TN% gefunden, %FW%, loesche>>"%LOG%"
+set "SL="
+for %%l in (R Q P O N M) do if not defined SL if not exist %%l:\ set "SL=%%l"
+set "WL="
+for %%l in (W V U T K J) do if not defined WL if not exist %%l:\ set "WL=%%l"
+> "%T%\h4y-dp.txt" (
+  echo select disk %TN%
+  echo clean
+  if "%FW%"=="UEFI" (
+    echo convert gpt
+    echo create partition efi size=300
+    echo format quick fs=fat32 label="System"
+    echo assign letter=%SL%
+    echo create partition msr size=16
+  ) else (
+    echo convert mbr
+    echo create partition primary size=500
+    echo format quick fs=ntfs label="System"
+    echo active
+    echo assign letter=%SL%
+  )
+  echo create partition primary
+  echo format quick fs=ntfs label="Windows"
+  echo assign letter=%WL%
+  echo exit
+)
+echo   Partitioniere ...
+diskpart /s "%T%\h4y-dp.txt" >>"%LOG%" 2>&1
+if not exist %WL%:\ (echo   FEHLER beim Partitionieren - siehe 2H4Y\WIN10\autoinstall.log& ping -n 30 127.0.0.1 >nul& exit /b 0)
+set /p IDX=<"%D%\index.txt"
+if not defined IDX set "IDX=1"
+echo   Installiere Windows 10 (das dauert 10-30 Minuten) ...
+if exist "%S%\sources\install.swm" (
+  dism /Apply-Image /ImageFile:"%S%\sources\install.swm" /SWMFile:"%S%\sources\install*.swm" /Index:%IDX% /ApplyDir:%WL%:\
+) else (
+  dism /Apply-Image /ImageFile:"%S%\sources\install.wim" /Index:%IDX% /ApplyDir:%WL%:\
+)
+if errorlevel 1 (echo %date% %time% DISM Fehler !errorlevel!>>"%LOG%"& echo   FEHLER beim Entpacken - siehe Protokoll& ping -n 30 127.0.0.1 >nul& exit /b 0)
+if not defined H4Y_TEST (
+  %WL%:\Windows\System32\bcdboot.exe %WL%:\Windows /s %SL%: /f %FW% /l de-DE >>"%LOG%" 2>&1 || (echo %date% %time% bcdboot Fehler>>"%LOG%"& echo   FEHLER beim Startbereich& ping -n 30 127.0.0.1 >nul& exit /b 0)
+)
+mkdir %WL%:\Windows\Panther 2>nul
+copy /y "%D%\postapply.xml" %WL%:\Windows\Panther\unattend.xml >nul
+rem Schleifenschutz: nur einmal pro Vorbereitung
+ren "%D%\target.txt" target.done
+del "%S%\2H4Y\WINLOAD\ready" 2>nul
+echo %date% %time% FERTIG Datentraeger %TN%>>"%LOG%"
+echo.
+echo   FERTIG.  Stick jetzt ABZIEHEN - der PC startet in 15 Sekunden neu
+echo   und richtet Windows 10 von allein ein.
+if defined H4Y_TEST exit /b 0
+ping -n 16 127.0.0.1 >nul
+wpeutil reboot
+'@
+    [IO.File]::WriteAllText((Join-Path $dir 'autoinstall.cmd'), ($cmd -replace "`r?`n", "`r`n"), [Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText((Join-Path $dir 'index.txt'), "1`r`n", [Text.Encoding]::ASCII)
+    # Einstellungen fuer das fertig entpackte Windows (statt Setup-Phase)
+    $key = $script:Win10Keys[$Edition]
+    $intl = "      <InputLocale>0407:00000407</InputLocale>`r`n      <SystemLocale>de-DE</SystemLocale>`r`n      <UILanguage>de-DE</UILanguage>`r`n      <UserLocale>de-DE</UserLocale>`r`n"
+    $ns = 'xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"'
+    $cmp = 'processorArchitecture="amd64" publicKeyToken="31bf3856ad364e35" language="neutral" versionScope="nonSxS"'
+    $x = @"
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2H4Y // VOLLAUTOMATIK - Einstellungen nach dem Entpacken (Windows 10 $Edition) -->
+<unattend xmlns="urn:schemas-microsoft-com:unattend">
+  <settings pass="specialize">
+    <component name="Microsoft-Windows-Shell-Setup" $cmp $ns>
+      <ComputerName>*</ComputerName>
+      <ProductKey>$key</ProductKey>
+      <TimeZone>W. Europe Standard Time</TimeZone>
+    </component>
+    <component name="Microsoft-Windows-International-Core" $cmp $ns>
+$intl    </component>
+  </settings>
+  <settings pass="oobeSystem">
+    <component name="Microsoft-Windows-International-Core" $cmp $ns>
+$intl    </component>
+    <component name="Microsoft-Windows-Shell-Setup" $cmp $ns>
+      <OOBE>
+        <HideEULAPage>true</HideEULAPage>
+        <HideOEMRegistrationScreen>true</HideOEMRegistrationScreen>
+        <HideOnlineAccountScreens>true</HideOnlineAccountScreens>
+        <ProtectYourPC>3</ProtectYourPC>
+      </OOBE>
+      <FirstLogonCommands>
+        <SynchronousCommand wcm:action="add">
+          <Order>1</Order>
+          <Description>2H4Y StickDoc nach der Installation</Description>
+          <CommandLine>cmd /c "for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\2H4Y\WIN10\NachInstallation.cmd call %d:\2H4Y\WIN10\NachInstallation.cmd %d"</CommandLine>
+        </SynchronousCommand>
+      </FirstLogonCommands>
+    </component>
+  </settings>
+</unattend>
+"@
+    [IO.File]::WriteAllText((Join-Path $dir 'postapply.xml'), ($x -replace "`r?`n", "`r`n"), (New-Object Text.UTF8Encoding($false)))
+    return $id
 }
 
 Register-Action 'W3' 'W' 'Stick zum Windows-10-Installationsstick machen (bootfaehig + Autoskript)' 'repair' {
@@ -871,6 +1102,25 @@ Register-Action 'W3' 'W' 'Stick zum Windows-10-Installationsstick machen (bootfa
 
         Write-Autounattend (Join-Path $root 'autounattend.xml') $Edition
         Write-PostInstall (Join-Path $root '2H4Y\WIN10')
+        # Vollautomatik nur fuer DIESEN PC (oder per -TargetDisk im Test)
+        $fa = $script:FullAutoArg
+        $tdisk = $null
+        if ($script:TargetDiskArg -ge 0) { $tdisk = Get-Disk -Number $script:TargetDiskArg -ErrorAction SilentlyContinue }
+        else { $tdisk = Get-Disk | Where-Object { $_.IsBoot -and $_.BusType -ne 'USB' } | Select-Object -First 1 }
+        if (-not $fa -and -not $script:AutoYes -and $tdisk) {
+            Write-Warn ("Vollautomatik: beim Start vom Stick wird an DIESEM PC die Platte '{0}' ({1:N0} GB) komplett geloescht und Windows ohne Klick installiert." -f $tdisk.FriendlyName, ($tdisk.Size / 1GB))
+            $fa = Confirm-Step 'Vollautomatik fuer diesen PC einschalten? (Andere PCs: normales Setup)'
+        }
+        Remove-Item -LiteralPath (Join-Path $root '2H4Y\WIN10\target.txt') -Force -ErrorAction SilentlyContinue
+        if ($fa) {
+            if (-not $tdisk) { Add-Result 'W' 'Vollautomatik' 'FAIL' 'Zielplatte nicht gefunden' }
+            else {
+                try {
+                    $tid = Write-FullAuto $root $Edition $tdisk
+                    Add-Result 'W' 'Vollautomatik' 'OK' ("an fuer '{0}' ({1:N0} GB, Kennung {2}) - nur an diesem PC, einmalig" -f $tdisk.FriendlyName, ($tdisk.Size / 1GB), $tid)
+                } catch { Add-Result 'W' 'Vollautomatik' 'FAIL' $_.Exception.Message }
+            }
+        }
         if ($own) { New-Item -ItemType Directory -Force -Path (Join-Path $root '2H4Y\WINLOAD') | Out-Null; Set-Content -LiteralPath (Join-Path $root '2H4Y\WINLOAD\ready') -Value 'von StickDoc' -Encoding ASCII }
         [xml](Get-Content -LiteralPath (Join-Path $root 'autounattend.xml') -Raw) | Out-Null
         Add-Result 'W' 'Autoskript' 'OK' 'autounattend.xml: Deutsch, Lizenzvertrag, Edition, Datenschutz und Online-Konto werden automatisch erledigt; nach dem ersten Anmelden laeuft der StickDoc-Check'
@@ -1287,6 +1537,8 @@ $script:Restart = $false
 $script:AutoYes = [bool]$Yes
 $script:IsoArg = $Iso
 $script:EditionArg = $Edition
+$script:FullAutoArg = [bool]$FullAuto
+$script:TargetDiskArg = $TargetDisk
 
 if ($SelfTest) {
     $ids = $script:Actions | ForEach-Object Id
@@ -1304,6 +1556,8 @@ if (-not (Test-Admin)) {
     if ($Yes) { $argList += '-Yes' }
     if ($Iso) { $argList += @('-Iso', "`"$Iso`"") }
     if ($Edition) { $argList += @('-Edition', $Edition) }
+    if ($FullAuto) { $argList += '-FullAuto' }
+    if ($TargetDisk -ge 0) { $argList += @('-TargetDisk', $TargetDisk) }
     if ($InstallAutostart) { $argList += '-InstallAutostart' }
     if ($RemoveAutostart) { $argList += '-RemoveAutostart' }
     try { Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argList -ErrorAction Stop }
