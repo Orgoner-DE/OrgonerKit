@@ -17,6 +17,8 @@ html,body{height:100%;background:var(--bg);color:var(--txt);font-family:var(--f)
 body{position:fixed;inset:0;touch-action:none}
 canvas{display:block}
 #gl{position:fixed;inset:0;z-index:0}
+#vign{position:fixed;inset:0;z-index:8;pointer-events:none;
+  background:radial-gradient(130% 100% at 50% 45%,transparent 52%,rgba(3,4,8,.42) 100%)}
 .hidden{display:none!important}
 .mono{font-variant-numeric:tabular-nums}
 button{font-family:var(--f);color:var(--txt);cursor:pointer;border:none;background:none}
@@ -172,6 +174,7 @@ a{color:var(--cya)}
 </head>
 <body class="scanlines">
 <canvas id="gl"></canvas>
+<div id="vign"></div>
 
 <!-- corners -->
 <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>

@@ -14,6 +14,6 @@ cp build/app.ap_ build/unsigned.apk
 echo "[5/7] zipalign"
 zipalign -f 4 build/unsigned.apk build/aligned.apk
 echo "[6/7] sign"
-apksigner sign --ks 2h4y-rctandem.keystore --ks-key-alias rctandem   --ks-pass pass:2h4ytandem --key-pass pass:2h4ytandem   --out /home/claude/tandem/out/2H4Y-RC-TANDEM-8.0.0.apk build/aligned.apk
+apksigner sign --ks 2h4y-rctandem.keystore --ks-key-alias rctandem   --ks-pass pass:2h4ytandem --key-pass pass:2h4ytandem   --out /home/claude/tandem/out/2H4Y-RC-TANDEM-8.1.0.apk build/aligned.apk
 echo "[7/7] verify"
-apksigner verify --print-certs /home/claude/tandem/out/2H4Y-RC-TANDEM-8.0.0.apk | grep -i "signer\|SHA-256" | head -4
+apksigner verify --print-certs /home/claude/tandem/out/2H4Y-RC-TANDEM-8.1.0.apk | grep -i "signer\|SHA-256" | head -4
