@@ -30,7 +30,9 @@ public final class MainActivity extends Activity {
     getWindow().getDecorView().setBackgroundColor(Color.parseColor("#0b0d14")); web = new WebView(this); web.setBackgroundColor(Color.parseColor("#0b0d14")); setContentView(web); WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setSupportZoom(false); s.setTextZoom(100); s.setMediaPlaybackRequiresUserGesture(true);
     web.setWebViewClient(new Client()); web.setWebChromeClient(new Chrome()); web.addJavascriptInterface(new Bridge(), "SWAndroid"); web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-    for (File f : Files.dir(this).listFiles()) if (System.currentTimeMillis() - f.lastModified() > 86400000L) f.delete(); web.loadUrl("https://" + HOST + "/"); take(getIntent());
+    for (File f : Files.dir(this).listFiles()) if (System.currentTimeMillis() - f.lastModified() > 86400000L) f.delete(); java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/(\\d+)").matcher(s.getUserAgentString());
+    if (m.find() && Integer.parseInt(m.group(1)) < 100) { web.loadDataWithBaseURL("https://" + HOST + "/alt", "<!doctype html><html lang=de><meta charset=utf-8><meta name=viewport content='width=device-width'><body style='background:#0b0d14;color:#edf1fa;font:17px/1.5 sans-serif;padding:32px 24px'><h2>Android System WebView ist zu alt</h2><p>SchichtWerk braucht Version 100 oder neuer, installiert ist " + m.group(1) + ". Aktualisiere die App \u201eAndroid System WebView\u201c im Play Store und starte SchichtWerk neu.</p><p><a style='color:#19e3ff;font-weight:bold' href='market://details?id=com.google.android.webview'>Play Store \u00f6ffnen</a></p></body></html>", "text/html", "utf-8", null); return; }
+    web.loadUrl("https://" + HOST + "/"); take(getIntent());
   }
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); take(i); }
   @Override protected void onDestroy() { pool.shutdownNow(); web.destroy(); super.onDestroy(); }
@@ -43,7 +45,7 @@ public final class MainActivity extends Activity {
   void reply(int id, boolean ok, String json) { js("window.__swReply(" + id + "," + ok + "," + (json == null ? "null" : json) + ")"); }
 
   private final class Client extends WebViewClient {
-    /* ab API 24 */ public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return !HOST.equals(r.getUrl().getHost()); }
+    /* ab API 24 */ public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { if ("market".equals(r.getUrl().getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (ActivityNotFoundException e) { /* kein Play Store */ } return !HOST.equals(r.getUrl().getHost()); }
     @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
       Uri u = r.getUrl(); if (!HOST.equals(u.getHost())) return null; String p = u.getPath(); Map<String, String> h = new HashMap<String, String>(); h.put("Content-Security-Policy", p.startsWith("/vendor/occt/") ? CSP.replace("'wasm-unsafe-eval'", "'unsafe-eval'") : CSP); // Der STEP-Leser braucht das, laeuft aber abgeschottet in einem eigenen Worker h.put("Cross-Origin-Opener-Policy", "same-origin"); h.put("Cross-Origin-Embedder-Policy", "require-corp"); h.put("Cross-Origin-Resource-Policy", "same-origin"); h.put("X-Content-Type-Options", "nosniff"); h.put("Cache-Control", "no-cache");
       try { InputStream in; if (p.startsWith("/_open/")) { Uri f = opened.get(p.substring(7)); if (f == null) throw new FileNotFoundException(); in = getContentResolver().openInputStream(f); } else in = getAssets().open("www" + ("/".equals(p) ? "/index.html" : p), AssetManagerMode.STREAMING); return new WebResourceResponse(type(p), text(p) ? "utf-8" : null, 200, "OK", h, in); }

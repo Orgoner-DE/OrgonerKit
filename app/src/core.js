@@ -75,7 +75,7 @@ export function t(s) {
 
 // ---- Kleine Oberflaechen-Bausteine ----------------------------------------------------------------
 export function toast(text, kind = 'info', ms = 4200) {
-  const el = h('div.toast.' + kind, { role: 'status' }, icon(kind === 'ok' ? 'check' : kind === 'info' ? 'info' : 'warn', 18), h('span', {}, text));
+  const el = h('div.toast.' + kind, { role: 'status', onclick: () => el.remove() }, icon(kind === 'ok' ? 'check' : kind === 'info' ? 'info' : 'warn', 18), h('span', {}, text));
   $('#toasts').append(el); setTimeout(() => el.classList.add('out'), ms); setTimeout(() => el.remove(), ms + 300);
 }
 /** Dialog; loest mit dem Wert des gedrueckten Knopfes auf (null bei Abbruch). */
