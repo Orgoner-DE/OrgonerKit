@@ -873,7 +873,7 @@ set /p TID=<"%D%\target.txt"
 set "LOG=%D%\autoinstall.log"
 set "T=%TEMP%"
 if not defined T set "T=X:\Windows\Temp"
-echo %date% %time% Start, gesuchte Kennung %TID%>>"%LOG%"
+>>"%LOG%" echo %date% %time% Start, gesuchte Kennung %TID%
 cls
 echo.
 echo   2H4Y // VOLLAUTOMATIK  -  2HARD4YOU // MITTELTHUERINGEN 777
@@ -889,11 +889,11 @@ for /L %%n in (0,1,15) do (
 )
 if not defined TN (
   echo   Nicht gefunden - das ist ein anderer PC. Es folgt das normale Setup ^(Partitionen von Hand^).
-  echo %date% %time% Zielplatte nicht gefunden - normales Setup>>"%LOG%"
+  >>"%LOG%" echo %date% %time% Zielplatte nicht gefunden - normales Setup
   ping -n 8 127.0.0.1 >nul
   exit /b 0
 )
-dism /English /? >nul 2>&1 || (echo   DISM fehlt - normales Setup.& echo %date% %time% DISM fehlt>>"%LOG%"& ping -n 8 127.0.0.1 >nul& exit /b 0)
+dism /English /? >nul 2>&1 || (echo   DISM fehlt - normales Setup.& >>"%LOG%" echo %date% %time% DISM fehlt& ping -n 8 127.0.0.1 >nul& exit /b 0)
 set "FW=UEFI"
 if not defined H4Y_TEST wpeutil UpdateBootInfo >nul 2>&1
 for /f "tokens=3" %%a in ('reg query HKLM\System\CurrentControlSet\Control /v PEFirmwareType 2^>nul ^| find "PEFirmwareType"') do if "%%a"=="0x1" set "FW=BIOS"
@@ -907,7 +907,7 @@ echo   ###############################################################
 set "W=20"
 if defined H4Y_TEST set "W=1"
 ping -n %W% 127.0.0.1 >nul
-echo %date% %time% Datentraeger %TN% gefunden, %FW%, loesche>>"%LOG%"
+>>"%LOG%" echo %date% %time% Datentraeger %TN% gefunden, %FW%, loesche
 set "SL="
 for %%l in (R Q P O N M) do if not defined SL if not exist %%l:\ set "SL=%%l"
 set "WL="
@@ -944,16 +944,16 @@ if exist "%S%\sources\install.swm" (
 ) else (
   dism /Apply-Image /ImageFile:"%S%\sources\install.wim" /Index:%IDX% /ApplyDir:%WL%:\
 )
-if errorlevel 1 (echo %date% %time% DISM Fehler !errorlevel!>>"%LOG%"& echo   FEHLER beim Entpacken - siehe Protokoll& ping -n 30 127.0.0.1 >nul& exit /b 0)
+if errorlevel 1 (>>"%LOG%" echo %date% %time% DISM Fehler !errorlevel!& echo   FEHLER beim Entpacken - siehe Protokoll& ping -n 30 127.0.0.1 >nul& exit /b 0)
 if not defined H4Y_TEST (
-  %WL%:\Windows\System32\bcdboot.exe %WL%:\Windows /s %SL%: /f %FW% /l de-DE >>"%LOG%" 2>&1 || (echo %date% %time% bcdboot Fehler>>"%LOG%"& echo   FEHLER beim Startbereich& ping -n 30 127.0.0.1 >nul& exit /b 0)
+  %WL%:\Windows\System32\bcdboot.exe %WL%:\Windows /s %SL%: /f %FW% /l de-DE >>"%LOG%" 2>&1 || (>>"%LOG%" echo %date% %time% bcdboot Fehler& echo   FEHLER beim Startbereich& ping -n 30 127.0.0.1 >nul& exit /b 0)
 )
 mkdir %WL%:\Windows\Panther 2>nul
 copy /y "%D%\postapply.xml" %WL%:\Windows\Panther\unattend.xml >nul
 rem Schleifenschutz: nur einmal pro Vorbereitung
 ren "%D%\target.txt" target.done
 del "%S%\2H4Y\WINLOAD\ready" 2>nul
-echo %date% %time% FERTIG Datentraeger %TN%>>"%LOG%"
+>>"%LOG%" echo %date% %time% FERTIG Datentraeger %TN%
 echo.
 echo   FERTIG.  Stick jetzt ABZIEHEN - der PC startet in 15 Sekunden neu
 echo   und richtet Windows 10 von allein ein.
