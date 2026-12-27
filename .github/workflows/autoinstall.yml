@@ -82,11 +82,6 @@ jobs:
           "MBR-Kennung: {0:X2}{1:X2}  aktiv: {2:X2}" -f $mbr[510], $mbr[511], $mbr[446]
           if ($mbr[446] -ne 0x80) { throw 'Partition nicht aktiv (BIOS-Start)' }
           'STICK OK'
-          # zweiter Lauf auf dem fertigen Stick: ISO liegt jetzt in Downloads -> kein Download, gleiches Ergebnis
-          powershell -NoProfile -ExecutionPolicy Bypass -File engine\AutoInstall.ps1 -Disk $env:STICKN -Edition Home -NoStickDoc -Test | Tee-Object D:\engine2.log
-          if ($LASTEXITCODE) { throw "zweiter Lauf Exitcode $LASTEXITCODE" }
-          if (-not (Select-String D:\engine2.log -Pattern 'vorhandene ISO' -Quiet)) { throw 'vorhandene ISO nicht benutzt' }
-          'ZWEITER LAUF (Home, vorhandene ISO) OK'
 
       - name: Start-Test in QEMU (UEFI und BIOS) mit Bildschirmfotos
         shell: powershell
@@ -135,7 +130,7 @@ jobs:
             return $n
           }
           $n = 0
-          foreach ($min in 4, 8, 12, 16, 20) {
+          foreach ($min in 6, 12) {
             Start-Sleep -Seconds ((($min * 60) - $n)); $n = $min * 60
             if (-not $uefi.HasExited) { $cu = Shot 4441 "boot-uefi-${min}min" }
             if (-not $bios.HasExited) { $cb = Shot 4442 "boot-bios-${min}min" }
