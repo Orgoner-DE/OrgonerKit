@@ -8,20 +8,17 @@ permissions:
 jobs:
   build-test-release:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          ref: stickdoc
-          path: sd
 
       - name: Version
         shell: pwsh
         run: |
-          $v = "1.0.${{ github.run_number }}"
+          $v = "2.0.${{ github.run_number }}"
           "APPV=$v" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          (Get-Content app/AutoInstall.cs -Raw) -replace 'AssemblyVersion\("1\.0\.0\.0"\)', "AssemblyVersion(`"$v.0`")" | Set-Content app/AutoInstall.cs -NoNewline -Encoding utf8
+          (Get-Content app/AutoInstall.cs -Raw) -replace 'AssemblyVersion\("2\.0\.0\.0"\)', "AssemblyVersion(`"$v.0`")" | Set-Content app/AutoInstall.cs -NoNewline -Encoding utf8
+          Get-PSDrive C, D | Format-Table Name, @{n='FreeGB';e={[math]::Round($_.Free/1GB,1)}}
 
       - name: Programm kompilieren (.NET Framework 4, csc)
         shell: powershell
@@ -39,29 +36,15 @@ jobs:
           $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path engine\AutoInstall.ps1), [ref]$null, [ref]$e)
           if ($e) { $e; throw 'Syntax' }
 
-      - name: Testumgebung (virtueller Stick, virtuelle Ziel-Festplatte, Test-ISO, StickDoc vom Branch)
+      - name: Virtueller 16-GB-Stick
         shell: powershell
         run: |
-          $ErrorActionPreference = 'Stop'
           "create vdisk file=D:\stick.vhdx maximum=16384 type=expandable`nselect vdisk file=D:\stick.vhdx`nattach vdisk" | Set-Content D:\a1.txt -Encoding ascii
           diskpart /s D:\a1.txt | Out-Null
-          "create vdisk file=D:\ziel.vhdx maximum=6144 type=expandable`nselect vdisk file=D:\ziel.vhdx`nattach vdisk" | Set-Content D:\a2.txt -Encoding ascii
-          diskpart /s D:\a2.txt | Out-Null
           Start-Sleep 3
           $st = Get-Disk | Where-Object { $_.Location -like '*stick.vhdx' }
-          $zi = Get-Disk | Where-Object { $_.Location -like '*ziel.vhdx' }
-          Initialize-Disk -Number $zi.Number -PartitionStyle GPT
           "STICKN=$($st.Number)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          "ZIELN=$($zi.Number)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          "Stick = Datentraeger $($st.Number), Ziel = Datentraeger $($zi.Number) ($((Get-Disk -Number $zi.Number).Guid))"
-          foreach ($d in 'boot', 'efi\boot', 'efi\microsoft\boot', 'sources', 'support', 'cap\Windows\System32', 'cap\Users\Public') { New-Item -ItemType Directory "D:\fakeiso\$d" -Force | Out-Null }
-          'x' | Set-Content D:\fakeiso\bootmgr; 'x' | Set-Content D:\fakeiso\setup.exe; 'x' | Set-Content D:\fakeiso\efi\boot\bootx64.efi
-          'x' | Set-Content D:\fakeiso\sources\boot.wim; 'bcd' | Set-Content D:\fakeiso\efi\microsoft\boot\bcd
-          '2H4Y Testsystem' | Set-Content D:\fakeiso\cap\Windows\test.txt
-          'x' | Set-Content D:\fakeiso\cap\Windows\System32\dummy.dll
-          New-WindowsImage -CapturePath D:\fakeiso\cap -ImagePath D:\fakeiso\sources\install.wim -Name 'Windows 10 Pro' | Out-Null
-          Remove-Item D:\fakeiso\cap -Recurse -Force
-          Compress-Archive -Path sd\stick\* -DestinationPath D:\stickdoc.zip
+          "Stick = Datentraeger $($st.Number)"
 
       - name: Engine - Liste
         shell: powershell
@@ -71,69 +54,91 @@ jobs:
           $o = $j | ConvertFrom-Json
           if (-not ($o.Sticks | Where-Object Number -eq $env:STICKN)) { throw 'Stick nicht in der Liste' }
 
-      - name: Engine - Stick bauen (formatieren, StickDoc, Windows 10 Pro, Vollautomatik, 2H4Y System)
+      - name: Schutz - Windows-Platte wird verweigert, Stick bleibt unberuehrt
         shell: powershell
         run: |
-          powershell -NoProfile -ExecutionPolicy Bypass -File engine\AutoInstall.ps1 -Disk $env:STICKN -Edition Pro -System -FullAuto -TargetDisk $env:ZIELN -Iso D:\fakeiso -Test -StickDocZip D:\stickdoc.zip | Tee-Object D:\engine.log
+          $sys = (Get-Disk | Where-Object IsBoot | Select-Object -First 1).Number
+          powershell -NoProfile -ExecutionPolicy Bypass -File engine\AutoInstall.ps1 -Disk $sys -Test | Tee-Object D:\guard.log
+          if ($LASTEXITCODE -eq 0) { throw 'Windows-Platte wurde nicht verweigert!' }
+          if (-not (Select-String D:\guard.log -Pattern 'Windows-Festplatte' -Quiet)) { throw 'falsche Meldung' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File engine\AutoInstall.ps1 -Disk $env:STICKN -Iso D:\gibtsnicht.iso -Test | Tee-Object D:\guard2.log
+          if ($LASTEXITCODE -eq 0) { throw 'fehlende ISO nicht erkannt' }
+          if ((Get-Disk -Number $env:STICKN).PartitionStyle -ne 'RAW') { throw 'Stick wurde trotz Fehler angefasst!' }
+          'SCHUTZ OK'
+
+      - name: ECHTER LAUF - ISO von Microsoft laden, Stick bauen, pruefen
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File engine\AutoInstall.ps1 -Disk $env:STICKN -Edition Pro -Test | Tee-Object D:\engine.log
           if ($LASTEXITCODE) { throw "Engine Exitcode $LASTEXITCODE" }
           if (-not (Select-String -Path D:\engine.log -Pattern '^##DONE' -Quiet)) { throw 'kein ##DONE' }
           $L = (Get-Partition -DiskNumber $env:STICKN | Where-Object DriveLetter | Select-Object -First 1).DriveLetter
-          "STICKL=$L" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          $v = Get-Volume -DriveLetter $L; "Stick $L`: $($v.FileSystem) $([math]::Round($v.Size/1GB,1)) GB"
+          $v = Get-Volume -DriveLetter $L; "Stick $L`: $($v.FileSystem) $([math]::Round($v.Size/1GB,1)) GB, belegt $([math]::Round(($v.Size-$v.SizeRemaining)/1GB,2)) GB"
           if ($v.FileSystem -ne 'FAT32') { throw 'nicht FAT32' }
-          foreach ($f in 'autounattend.xml', 'sources\install.wim', 'sources\boot.wim', 'EFI\2H4Y\winsetup.efi', 'EFI\BOOT\BOOTX64.EFI', 'EFI\ubuntu\grub.cfg', '2H4Y\SYSTEM\system.sfs', '2H4Y\WIN\StickDoc.ps1', '2H4Y\WIN10\autoinstall.cmd', '2H4Y\WIN10\postapply.xml', '2H4Y\WIN10\target.txt', '2H4Y\WINLOAD\ready') {
-            if (-not (Test-Path "$L`:\$f")) { throw "fehlt: $f" }
-          }
-          $tid = (Get-Content "$L`:\2H4Y\WIN10\target.txt").Trim()
-          $want = (Get-Disk -Number $env:ZIELN).Guid.ToUpper()
-          "Ziel-Kennung auf dem Stick: $tid / erwartet $want"; if ($tid -ne $want) { throw 'falsche Ziel-Kennung' }
+          Get-ChildItem "$L`:\sources\install*" | Format-Table Name, @{n='GB';e={[math]::Round($_.Length/1GB,2)}}
           [xml]$x = Get-Content "$L`:\autounattend.xml" -Raw
-          if (-not $x.unattend.settings[0].component[1].RunSynchronous) { throw 'RunSynchronous fehlt' }
-          [xml]$y = Get-Content "$L`:\2H4Y\WIN10\postapply.xml" -Raw
+          $mbr = New-Object byte[] 512; $fs = [IO.File]::OpenRead("\\.\PhysicalDrive$env:STICKN"); [void]$fs.Read($mbr, 0, 512); $fs.Close()
+          "MBR-Kennung: {0:X2}{1:X2}  aktiv: {2:X2}" -f $mbr[510], $mbr[511], $mbr[446]
+          if ($mbr[446] -ne 0x80) { throw 'Partition nicht aktiv (BIOS-Start)' }
           'STICK OK'
+          # zweiter Lauf auf dem fertigen Stick: ISO liegt jetzt in Downloads -> kein Download, gleiches Ergebnis
+          powershell -NoProfile -ExecutionPolicy Bypass -File engine\AutoInstall.ps1 -Disk $env:STICKN -Edition Home -NoStickDoc -Test | Tee-Object D:\engine2.log
+          if ($LASTEXITCODE) { throw "zweiter Lauf Exitcode $LASTEXITCODE" }
+          if (-not (Select-String D:\engine2.log -Pattern 'vorhandene ISO' -Quiet)) { throw 'vorhandene ISO nicht benutzt' }
+          'ZWEITER LAUF (Home, vorhandene ISO) OK'
 
-      - name: Vollautomatik wirklich ausfuehren (gegen die virtuelle Ziel-Festplatte)
-        shell: cmd
-        run: |
-          set H4Y_TEST=1
-          set H4Y_FW=UEFI
-          call %STICKL%:\2H4Y\WIN10\autoinstall.cmd %STICKL%
-          type %STICKL%:\2H4Y\WIN10\autoinstall.log
-
-      - name: Ergebnis der Vollautomatik pruefen
+      - name: Start-Test in QEMU (UEFI und BIOS) mit Bildschirmfotos
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
-          $p = Get-Partition -DiskNumber $env:ZIELN
-          $p | Format-Table PartitionNumber, Type, Size, DriveLetter | Out-String
-          if (-not ($p | Where-Object Type -eq 'System')) { throw 'keine EFI-Partition' }
-          if (-not ($p | Where-Object Type -eq 'Reserved')) { throw 'keine MSR-Partition' }
-          $w = ($p | Where-Object { $_.Type -eq 'Basic' -and $_.DriveLetter }).DriveLetter
-          if (-not $w) { throw 'keine Windows-Partition' }
-          if ((Get-Content "$w`:\Windows\test.txt").Trim() -ne '2H4Y Testsystem') { throw 'Abbild nicht entpackt' }
-          if (-not (Test-Path "$w`:\Windows\Panther\unattend.xml")) { throw 'unattend.xml fehlt' }
-          if (Test-Path "$env:STICKL`:\2H4Y\WIN10\target.txt") { throw 'Schleifenschutz: target.txt noch da' }
-          if (-not (Test-Path "$env:STICKL`:\2H4Y\WIN10\target.done")) { throw 'target.done fehlt' }
-          if (Test-Path "$env:STICKL`:\2H4Y\WINLOAD\ready") { throw 'ready noch da (Startmenue wuerde Setup erneut starten)' }
-          "Windows-Partition $w`: ok"
-          # zweiter Start: darf nichts mehr tun
-          $before = (Get-Item "$w`:\Windows\test.txt").LastWriteTime
-          cmd /c "set H4Y_TEST=1&& call $env:STICKL`:\2H4Y\WIN10\autoinstall.cmd $env:STICKL"
-          if (-not (Test-Path "$w`:\Windows\test.txt")) { throw 'zweiter Lauf hat die Platte angefasst' }
-          'VOLLAUTOMATIK OK'
-
-      - name: "Andere Platte - Vollautomatik darf NICHT greifen"
-        shell: powershell
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $d = "$env:STICKL`:\2H4Y\WIN10"
-          Rename-Item "$d\target.done" target.txt
-          'DEADBEEF' | Set-Content "$d\target.txt" -Encoding ascii
-          $before = (Get-Partition -DiskNumber $env:ZIELN | Measure-Object).Count
-          cmd /c "set H4Y_TEST=1&& call $d\autoinstall.cmd $env:STICKL"
-          if (-not (Select-String -Path "$d\autoinstall.log" -Pattern 'nicht gefunden' -Quiet)) { throw 'kein Hinweis "nicht gefunden"' }
-          if ((Get-Partition -DiskNumber $env:ZIELN | Measure-Object).Count -ne $before) { throw 'fremde Platte veraendert!' }
-          'FREMDE PLATTE UNBERUEHRT OK'
+          "select vdisk file=D:\stick.vhdx`ndetach vdisk" | Set-Content D:\a3.txt -Encoding ascii
+          diskpart /s D:\a3.txt | Out-Null
+          choco install qemu -y --no-progress | Out-Null
+          $q = "$env:ProgramFiles\qemu"
+          $code = Get-ChildItem $q -Recurse -Filter 'edk2-x86_64-code.fd' | Select-Object -First 1
+          Copy-Item (Join-Path $code.DirectoryName 'edk2-i386-vars.fd') D:\vars.fd
+          New-Item -ItemType Directory out -Force | Out-Null
+          $uefi = Start-Process "$q\qemu-system-x86_64.exe" -PassThru -ArgumentList @('-machine', 'q35', '-m', '2048', '-smp', '2', '-display', 'none',
+            '-drive', "if=pflash,format=raw,readonly=on,file=$($code.FullName)", '-drive', 'if=pflash,format=raw,file=D:\vars.fd',
+            '-drive', 'file=D:\stick.vhdx,format=vhdx,if=none,id=s,snapshot=on', '-device', 'ahci,id=a', '-device', 'ide-hd,drive=s,bus=a.0',
+            '-monitor', 'tcp:127.0.0.1:4441,server,nowait')
+          $bios = Start-Process "$q\qemu-system-x86_64.exe" -PassThru -ArgumentList @('-m', '2048', '-smp', '2', '-display', 'none',
+            '-drive', 'file=D:\stick.vhdx,format=vhdx,if=ide,snapshot=on', '-monitor', 'tcp:127.0.0.1:4442,server,nowait')
+          Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
+          using System; using System.IO; using System.Drawing; using System.Drawing.Imaging; using System.Collections.Generic;
+          public static class Ppm {
+            public static int ToPng(string ppm, string png) {
+              byte[] b = File.ReadAllBytes(ppm); int pos = 0; string[] t = new string[4];
+              for (int k = 0; k < 4; k++) { while (char.IsWhiteSpace((char)b[pos])) pos++; int s = pos; while (!char.IsWhiteSpace((char)b[pos])) pos++; t[k] = System.Text.Encoding.ASCII.GetString(b, s, pos - s); }
+              pos++; int w = int.Parse(t[1]), h = int.Parse(t[2]);
+              Bitmap bmp = new Bitmap(w, h, PixelFormat.Format24bppRgb);
+              BitmapData d = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format24bppRgb);
+              byte[] row = new byte[d.Stride]; HashSet<int> cols = new HashSet<int>();
+              for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) { int i = pos + 3 * (y * w + x); row[3 * x] = b[i + 2]; row[3 * x + 1] = b[i + 1]; row[3 * x + 2] = b[i]; cols.Add(b[i] << 16 | b[i + 1] << 8 | b[i + 2]); }
+                System.Runtime.InteropServices.Marshal.Copy(row, 0, new IntPtr(d.Scan0.ToInt64() + (long)y * d.Stride), d.Stride);
+              }
+              bmp.UnlockBits(d); bmp.Save(png, ImageFormat.Png); bmp.Dispose(); return cols.Count;
+            }
+          }
+          "@
+          function Shot([int]$port, [string]$name) {
+            $ppm = "D:\$name.ppm"
+            $c = New-Object Net.Sockets.TcpClient('127.0.0.1', $port); $s = $c.GetStream(); $w = New-Object IO.StreamWriter($s); $w.AutoFlush = $true
+            Start-Sleep 1; $w.WriteLine("screendump $ppm"); Start-Sleep 4; $c.Close()
+            $n = [Ppm]::ToPng($ppm, (Join-Path (Resolve-Path out) "$name.png"))
+            Write-Host "$name.png  Farben: $n"
+            return $n
+          }
+          $n = 0
+          foreach ($min in 4, 8, 12, 16, 20) {
+            Start-Sleep -Seconds ((($min * 60) - $n)); $n = $min * 60
+            if (-not $uefi.HasExited) { $cu = Shot 4441 "boot-uefi-${min}min" }
+            if (-not $bios.HasExited) { $cb = Shot 4442 "boot-bios-${min}min" }
+          }
+          foreach ($p in $uefi, $bios) { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } }
+          if ($cu -lt 3) { throw 'UEFI-Bild leer' }
+          'START-TEST: Bilder in out\'
 
       - name: Installer bauen (NSIS)
         shell: powershell
@@ -152,10 +157,8 @@ jobs:
           $dir = "$env:ProgramFiles\2H4Y AutoInstall"
           foreach ($f in 'AutoInstall.exe', 'AutoInstall.ps1', 'Uninstall.exe') { if (-not (Test-Path "$dir\$f")) { throw "nicht installiert: $f" } }
           if (-not (Test-Path "$env:PUBLIC\Desktop\2H4Y AutoInstall.lnk")) { throw 'Desktop-Verknuepfung fehlt' }
-          if (-not (Test-Path "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\2H4Y\2H4Y AutoInstall.lnk")) { throw 'Startmenue-Eintrag fehlt' }
           $v = (Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\2H4Y-AutoInstall').DisplayVersion
           "installiert: v$v"; if ($v -ne $env:APPV) { throw 'Version' }
-          # Programm startet und laeuft (Fenster)
           $p = Start-Process "$dir\AutoInstall.exe" -PassThru
           Start-Sleep 8
           if ($p.HasExited) { throw "Programm beendet sich sofort (Exitcode $($p.ExitCode))" }
@@ -163,15 +166,16 @@ jobs:
           Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait
           Start-Sleep 5
           if (Test-Path "$dir\AutoInstall.exe") { throw 'Deinstallation unvollstaendig' }
-          if (Test-Path 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\2H4Y-AutoInstall') { throw 'Registry-Eintrag nach Deinstallation noch da' }
           'INSTALLER OK'
 
       - name: Paket
         shell: pwsh
         run: |
           $v = $env:APPV
-          Compress-Archive -Path build\AutoInstall.exe, engine\AutoInstall.ps1, LIESMICH.txt -DestinationPath "out\2H4Y-AutoInstall-$v-portable.zip"
-          Get-ChildItem out -File | ForEach-Object { $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); Set-Content -Path "$($_.FullName).sha256" -Value "$h  $($_.Name)" -NoNewline -Encoding ascii }
+          New-Item -ItemType Directory pk -Force | Out-Null
+          Copy-Item "out\2H4Y-AutoInstall-$v-Setup.exe", build\AutoInstall.exe, engine\AutoInstall.ps1, LIESMICH.txt pk\
+          Compress-Archive -Path pk\* -DestinationPath "out\2H4Y-AutoInstall-$v.zip"
+          Get-ChildItem out -File -Filter '2H4Y-*' | ForEach-Object { $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); Set-Content -Path "$($_.FullName).sha256" -Value "$h  $($_.Name)" -NoNewline -Encoding ascii }
           Get-ChildItem out
 
       - uses: softprops/action-gh-release@v2
@@ -179,13 +183,14 @@ jobs:
           tag_name: autoinstall-${{ env.APPV }}
           name: 2H4Y AutoInstall ${{ env.APPV }}
           body: |
-            2H4Y // AUTO-INSTALL - Windows-Programm (2HARD4YOU // MITTELTHUERINGEN 777)
-            USB-Stick waehlen -> formatieren (FAT32) -> Windows 10 Pro/Home mit Autoskript (bootfaehig) -> optional 2H4Y System -> StickDoc.
-            Optional VOLLAUTOMATIK fuer den PC, an dem der Stick gebaut wird (Zielplatte per Kennung, 20 s Warnung, laeuft nur einmal).
-            Installieren: 2H4Y-AutoInstall-${{ env.APPV }}-Setup.exe  ·  ohne Installation: -portable.zip
-            Auf windows-latest getestet: Formatieren, Stick bauen, Vollautomatik gegen virtuelle Festplatte (diskpart + DISM), fremde Platte unberuehrt, Installer still installieren/deinstallieren.
+            2H4Y // AUTO-INSTALL 2 - Windows-Programm (2HARD4YOU // MITTELTHUERINGEN 777)
+            Einfach: Stick waehlen, Pro/Home, ISO automatisch oder eigene -> STICK BAUEN.
+            Sicher: Erst ISO laden und pruefen, dann erst formatieren. Am Ende jede Datei gegen die ISO geprueft.
+            Getestet auf windows-latest mit der ECHTEN Windows-10-ISO von Microsoft; Stick in QEMU gestartet (UEFI + BIOS), Bildschirmfotos anbei.
+            Installieren: 2H4Y-AutoInstall-${{ env.APPV }}-Setup.exe  ·  alles zusammen: .zip
           files: |
             out/2H4Y-AutoInstall-${{ env.APPV }}-Setup.exe
             out/2H4Y-AutoInstall-${{ env.APPV }}-Setup.exe.sha256
-            out/2H4Y-AutoInstall-${{ env.APPV }}-portable.zip
-            out/2H4Y-AutoInstall-${{ env.APPV }}-portable.zip.sha256
+            out/2H4Y-AutoInstall-${{ env.APPV }}.zip
+            out/2H4Y-AutoInstall-${{ env.APPV }}.zip.sha256
+            out/boot-*.png

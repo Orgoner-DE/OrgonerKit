@@ -1,5 +1,5 @@
 // 2H4Y // AUTO-INSTALL  -  2HARD4YOU // MITTELTHUERINGEN 777
-// Windows-Programm: USB-Stick waehlen -> formatieren -> Windows 10 (Autoskript) + 2H4Y System + StickDoc.
+// Windows-Programm: USB-Stick waehlen -> Windows-10-ISO -> bootfaehiger Installationsstick mit Autoskript.
 // Die Arbeit macht AutoInstall.ps1 (gleicher Ordner); dieses Fenster startet es und zeigt den Fortschritt.
 // C# 5 (csc aus .NET Framework 4) - keine neueren Sprachmittel.
 using System;
@@ -19,7 +19,7 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("2H4Y AutoInstall")]
 [assembly: AssemblyProduct("2H4Y AutoInstall")]
 [assembly: AssemblyCompany("2HARD4YOU // Mittelthueringen 777")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
 
 namespace H4Y
 {
@@ -53,9 +53,9 @@ namespace H4Y
 
         readonly string version, engine;
         ComboBox cbStick; Button btRefresh, btGo, btCancel, btIso, btUpdate;
-        CheckBox chWin, chSys, chAuto; RadioButton rbPro, rbHome, rbIsoAuto, rbIsoFile;
-        TextBox tbIso; Label lbAuto, lbStatus, lbUpdate; ProgressBar pb; RichTextBox log;
-        Process proc; string bootDiskText = "";
+        RadioButton rbPro, rbHome, rbIsoAuto, rbIsoFile;
+        TextBox tbIso; Label lbStatus, lbUpdate; ProgressBar pb; RichTextBox log;
+        Process proc; bool busy;
 
         public MainForm()
         {
@@ -63,7 +63,7 @@ namespace H4Y
             engine = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "AutoInstall.ps1");
             Text = "2H4Y // AUTO-INSTALL  v" + version;
             BackColor = BG; ForeColor = TXT; Font = new Font("Segoe UI", 9.5f);
-            ClientSize = new Size(820, 700); MinimumSize = new Size(760, 640);
+            ClientSize = new Size(820, 620); MinimumSize = new Size(760, 580);
             StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             Build();
@@ -93,11 +93,6 @@ namespace H4Y
             b.Cursor = Cursors.Hand; Controls.Add(b); return b;
         }
 
-        CheckBox C(string t, int x, int y, bool on, Color c)
-        {
-            CheckBox k = new CheckBox(); k.Text = t; k.Left = x; k.Top = y; k.AutoSize = true; k.Checked = on; k.ForeColor = c; Controls.Add(k); return k;
-        }
-
         RadioButton R(string t, int x, int y, bool on, Control parent)
         {
             RadioButton r = new RadioButton(); r.Text = t; r.Left = x; r.Top = y; r.AutoSize = true; r.Checked = on; r.ForeColor = TXT; parent.Controls.Add(r); return r;
@@ -106,27 +101,21 @@ namespace H4Y
         void Build()
         {
             L("2H4Y // AUTO-INSTALL", 18, 12, MAG, 20f, true);
-            L("2HARD4YOU // MITTELTHUERINGEN 777  ·  Stick bootfaehig machen + Windows 10 mit Autoskript", 20, 50, CYAN, 9f, false);
+            L("2HARD4YOU // MITTELTHUERINGEN 777  ·  Windows-10-Installationsstick mit Autoskript", 20, 50, CYAN, 9f, false);
 
             L("1 · USB-Stick", 20, 84, CYAN, 10.5f, true);
             cbStick = new ComboBox(); cbStick.Left = 20; cbStick.Top = 110; cbStick.Width = 640; cbStick.DropDownStyle = ComboBoxStyle.DropDownList;
             cbStick.BackColor = PANEL; cbStick.ForeColor = TXT; cbStick.FlatStyle = FlatStyle.Flat; Controls.Add(cbStick);
             btRefresh = B("NEU LADEN", 670, 108, 130, 28, CYAN); btRefresh.Click += delegate { RefreshSticks(); };
-            L("Alles auf dem gewaehlten Stick wird GELOESCHT.", 20, 140, YEL, 9f, false);
+            L("Mind. 8 GB. Alles auf dem Stick wird GELOESCHT - aber erst, wenn die ISO fertig da ist.", 20, 140, YEL, 9f, false);
 
-            L("2 · Was soll drauf?", 20, 170, CYAN, 10.5f, true);
-            chWin = C("Windows 10 Installation (bootfaehig, Autoskript: Sprache, Lizenzvertrag, Edition, Datenschutz automatisch)", 24, 198, true, TXT);
-            Panel pEd = new Panel(); pEd.Left = 44; pEd.Top = 222; pEd.Width = 400; pEd.Height = 26; Controls.Add(pEd);
+            L("2 · Edition", 20, 172, CYAN, 10.5f, true);
+            Panel pEd = new Panel(); pEd.Left = 24; pEd.Top = 198; pEd.Width = 400; pEd.Height = 26; Controls.Add(pEd);
             rbPro = R("Windows 10 Pro", 0, 2, true, pEd); rbHome = R("Windows 10 Home", 150, 2, false, pEd);
-            chSys = C("2H4Y System dazu (eigenes Linux mit Menue: Boot-Doktor, Virenscan, Daten retten ...) - ab 16 GB", 24, 252, true, TXT);
-            chAuto = C("VOLLAUTOMATIK fuer DIESEN PC (ohne jeden Klick - Festplatte wird komplett geloescht)", 24, 278, false, RED);
-            lbAuto = L("", 44, 300, DIM, 8.5f, false);
-            chAuto.CheckedChanged += delegate { if (chAuto.Checked && !ConfirmAuto()) chAuto.Checked = false; };
-            chWin.CheckedChanged += delegate { pEd.Enabled = chWin.Checked; chAuto.Enabled = chWin.Checked; if (!chWin.Checked) chAuto.Checked = false; };
 
-            L("3 · Windows-10-ISO", 20, 330, CYAN, 10.5f, true);
-            Panel pIso = new Panel(); pIso.Left = 24; pIso.Top = 356; pIso.Width = 780; pIso.Height = 56; Controls.Add(pIso);
-            rbIsoAuto = R("automatisch direkt von Microsoft laden (ca. 6 GB)", 0, 0, true, pIso);
+            L("3 · Windows-10-ISO", 20, 234, CYAN, 10.5f, true);
+            Panel pIso = new Panel(); pIso.Left = 24; pIso.Top = 260; pIso.Width = 780; pIso.Height = 56; Controls.Add(pIso);
+            rbIsoAuto = R("automatisch (vorhandene Win10-ISO in Downloads, sonst direkt von Microsoft, ca. 6 GB)", 0, 0, true, pIso);
             rbIsoFile = R("eigene ISO-Datei:", 0, 28, false, pIso);
             tbIso = new TextBox(); tbIso.Left = 150; tbIso.Top = 26; tbIso.Width = 480; tbIso.BackColor = PANEL; tbIso.ForeColor = TXT; tbIso.BorderStyle = BorderStyle.FixedSingle; pIso.Controls.Add(tbIso);
             btIso = new Button(); btIso.Text = "..."; btIso.Left = 640; btIso.Top = 24; btIso.Width = 40; btIso.FlatStyle = FlatStyle.Flat; btIso.ForeColor = CYAN; pIso.Controls.Add(btIso);
@@ -135,21 +124,22 @@ namespace H4Y
                 OpenFileDialog d = new OpenFileDialog(); d.Filter = "Windows-ISO (*.iso)|*.iso"; d.Title = "Windows-10-ISO waehlen";
                 if (d.ShowDialog(this) == DialogResult.OK) { tbIso.Text = d.FileName; rbIsoFile.Checked = true; }
             };
+            tbIso.TextChanged += delegate { if (tbIso.Focused) rbIsoFile.Checked = true; };
 
-            btGo = B("STICK BAUEN", 20, 420, 360, 44, MAG); btGo.Font = new Font("Consolas", 14f, FontStyle.Bold);
+            btGo = B("STICK BAUEN", 20, 326, 360, 44, MAG); btGo.Font = new Font("Consolas", 14f, FontStyle.Bold);
             btGo.Click += delegate { Go(); };
-            btCancel = B("ABBRECHEN", 392, 420, 140, 44, RED); btCancel.Enabled = false;
+            btCancel = B("ABBRECHEN", 392, 326, 140, 44, RED); btCancel.Enabled = false;
             btCancel.Click += delegate { if (MessageBox.Show(this, "Wirklich abbrechen? Der Stick ist dann unvollstaendig.", "2H4Y", MessageBoxButtons.YesNo) == DialogResult.Yes) KillTree(); };
 
-            pb = new ProgressBar(); pb.Left = 20; pb.Top = 474; pb.Width = 780; pb.Height = 14; pb.Maximum = 100; Controls.Add(pb);
-            lbStatus = L("bereit", 20, 492, DIM, 9f, false);
+            pb = new ProgressBar(); pb.Left = 20; pb.Top = 380; pb.Width = 780; pb.Height = 14; pb.Maximum = 100; Controls.Add(pb);
+            lbStatus = L("bereit", 20, 398, DIM, 9f, false);
 
-            log = new RichTextBox(); log.Left = 20; log.Top = 514; log.Width = 780; log.Height = 140; log.ReadOnly = true;
+            log = new RichTextBox(); log.Left = 20; log.Top = 420; log.Width = 780; log.Height = 154; log.ReadOnly = true;
             log.BackColor = PANEL; log.ForeColor = TXT; log.BorderStyle = BorderStyle.None; log.Font = new Font("Consolas", 9f);
             log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right; Controls.Add(log);
 
-            lbUpdate = L("", 20, 664, DIM, 8.5f, false); lbUpdate.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btUpdate = B("UPDATE SUCHEN", 660, 660, 140, 28, CYAN); btUpdate.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            lbUpdate = L("", 20, 586, DIM, 8.5f, false); lbUpdate.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btUpdate = B("UPDATE SUCHEN", 660, 582, 140, 28, CYAN); btUpdate.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btUpdate.Click += delegate { CheckUpdate(true); };
         }
 
@@ -159,19 +149,26 @@ namespace H4Y
             log.SelectionStart = log.TextLength; log.SelectionColor = c; log.AppendText(t + "\r\n"); log.ScrollToCaret();
         }
 
-        // ---------------------------------------------------------------- Sticks laden
+        // ---------------------------------------------------------------- Sticks laden (im Hintergrund, Fenster bleibt bedienbar)
         void RefreshSticks()
         {
-            cbStick.Items.Clear();
-            string json = RunCapture("-List");
-            if (json == null) { Log("Liste der Sticks nicht lesbar (AutoInstall.ps1 fehlt?)", RED); return; }
+            btRefresh.Enabled = false; btGo.Enabled = false; cbStick.Items.Clear(); lbStatus.Text = "suche USB-Sticks ...";
+            Thread t = new Thread(delegate ()
+            {
+                string json = RunCapture("-List");
+                BeginInvoke(new Action(delegate { FillSticks(json); }));
+            });
+            t.IsBackground = true; t.Start();
+        }
+
+        void FillSticks(string json)
+        {
+            btRefresh.Enabled = !busy; btGo.Enabled = !busy; lbStatus.Text = busy ? lbStatus.Text : "bereit";
+            if (json == null) { Log("Liste der Sticks nicht lesbar (AutoInstall.ps1 fehlt neben dem Programm?)", RED); return; }
             try
             {
-                JavaScriptSerializer js = new JavaScriptSerializer();
-                Dictionary<string, object> o = (Dictionary<string, object>)js.DeserializeObject(json);
-                ArrayList sticks = o["Sticks"] as ArrayList;
-                object[] arr = o["Sticks"] as object[];
-                IEnumerable list = (IEnumerable)sticks ?? (IEnumerable)arr ?? new object[0];
+                Dictionary<string, object> o = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(json);
+                IEnumerable list = (o["Sticks"] as IEnumerable) ?? new object[0];
                 foreach (object x in list)
                 {
                     Dictionary<string, object> d = (Dictionary<string, object>)x;
@@ -180,13 +177,9 @@ namespace H4Y
                     s.SizeGB = Convert.ToDouble(d["SizeGB"]); s.Letters = Convert.ToString(d["Letters"]);
                     cbStick.Items.Add(s);
                 }
-                if (o.ContainsKey("Edition") && Convert.ToString(o["Edition"]) == "Home") rbHome.Checked = true;
-                Dictionary<string, object> bd = o.ContainsKey("BootDisk") ? o["BootDisk"] as Dictionary<string, object> : null;
-                if (bd != null)
-                {
-                    bootDiskText = string.Format("{0} ({1} GB, Datentraeger {2})", bd["Name"], bd["SizeGB"], bd["Number"]);
-                    lbAuto.Text = "Zielplatte waere: " + bootDiskText + " - nur an diesem PC, nur einmal. Andere PCs: normales Setup.";
-                }
+                if (Convert.ToString(o["Edition"]) == "Home") rbHome.Checked = true;
+                string iso = Convert.ToString(o["Iso"]);
+                if (!string.IsNullOrEmpty(iso) && rbIsoAuto.Checked) Log("ISO gefunden, wird benutzt: " + iso, GREEN);
             }
             catch (Exception e) { Log("Liste: " + e.Message, RED); }
             if (cbStick.Items.Count > 0) cbStick.SelectedIndex = 0;
@@ -198,8 +191,7 @@ namespace H4Y
             if (!File.Exists(engine)) return null;
             try
             {
-                ProcessStartInfo si = Psi(args);
-                using (Process p = Process.Start(si))
+                using (Process p = Process.Start(Psi(args)))
                 {
                     string o = p.StandardOutput.ReadToEnd(); p.WaitForExit(60000);
                     int i = o.IndexOf('{'); return i >= 0 ? o.Substring(i) : null;
@@ -217,45 +209,30 @@ namespace H4Y
             return si;
         }
 
-        bool ConfirmAuto()
-        {
-            string t = "VOLLAUTOMATIK\r\n\r\nWenn dieser PC vom Stick startet, wird OHNE weitere Frage die Festplatte\r\n\r\n   " + bootDiskText +
-                "\r\n\r\nKOMPLETT GELOESCHT und Windows 10 neu installiert. Alle Dateien darauf sind dann weg.\r\n\r\n" +
-                "Das gilt nur fuer diesen PC (die Platte wird an ihrer Kennung erkannt) und nur einmal.\r\nAn anderen PCs laeuft das normale Setup mit Auswahl von Hand.\r\n\r\nVorher Daten sichern! Einschalten?";
-            return MessageBox.Show(this, t, "2H4Y - Vollautomatik", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
-        }
-
         // ---------------------------------------------------------------- Bauen
         void Go()
         {
             Stick s = cbStick.SelectedItem as Stick;
-            if (s == null) { MessageBox.Show(this, "Erst einen USB-Stick waehlen.", "2H4Y"); return; }
-            if (!chWin.Checked && !chSys.Checked) { MessageBox.Show(this, "Mindestens Windows 10 oder das 2H4Y System waehlen.", "2H4Y"); return; }
-            if (chWin.Checked && rbIsoFile.Checked && !File.Exists(tbIso.Text)) { MessageBox.Show(this, "ISO-Datei nicht gefunden.", "2H4Y"); return; }
-            double need = chWin.Checked && chSys.Checked ? 14 : chWin.Checked ? 7.4 : 3.5;
-            if (s.SizeGB < need) { MessageBox.Show(this, string.Format("Der Stick ist zu klein ({0:0.0} GB). Noetig: mind. {1} GB.", s.SizeGB, Math.Ceiling(need)), "2H4Y"); return; }
-            string q = "ALLES auf\r\n\r\n   " + s + "\r\n\r\nwird geloescht. Weiter?";
+            if (s == null) { MessageBox.Show(this, "Erst einen USB-Stick waehlen (einstecken, NEU LADEN).", "2H4Y"); return; }
+            if (s.SizeGB < 7) { MessageBox.Show(this, string.Format("Der Stick ist zu klein ({0:0.0} GB). Noetig: mind. 8 GB.", s.SizeGB), "2H4Y"); return; }
+            if (rbIsoFile.Checked && !File.Exists(tbIso.Text)) { MessageBox.Show(this, "ISO-Datei nicht gefunden.", "2H4Y"); return; }
+            string q = "ALLES auf\r\n\r\n   " + s + "\r\n\r\nwird geloescht (erst wenn die ISO bereit ist). Weiter?";
             if (MessageBox.Show(this, q, "2H4Y - Stick loeschen", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
 
-            StringBuilder a = new StringBuilder();
-            a.Append("-Disk ").Append(s.Number);
-            if (chWin.Checked) a.Append(" -Edition ").Append(rbHome.Checked ? "Home" : "Pro"); else a.Append(" -NoWin10");
-            if (chSys.Checked) a.Append(" -System");
-            if (chWin.Checked && chAuto.Checked) a.Append(" -FullAuto");
-            if (chWin.Checked && rbIsoFile.Checked) a.Append(" -Iso \"").Append(tbIso.Text).Append("\"");
+            string a = "-Disk " + s.Number + " -Edition " + (rbHome.Checked ? "Home" : "Pro");
+            if (rbIsoFile.Checked) a += " -Iso \"" + tbIso.Text + "\"";
 
-            log.Clear(); pb.Value = 0;
+            log.Clear(); pb.Value = 0; lbStatus.ForeColor = CYAN;
             SetBusy(true);
             Log("Start: " + s, CYAN);
-            ProcessStartInfo si = Psi(a.ToString());
-            try { proc = Process.Start(si); }
+            try { proc = Process.Start(Psi(a)); }
             catch (Exception e) { Log("Start fehlgeschlagen: " + e.Message, RED); SetBusy(false); return; }
             Thread t = new Thread(delegate () { Pump(proc); }); t.IsBackground = true; t.Start();
         }
 
         void Pump(Process p)
         {
-            bool done = false, fail = false;
+            bool done = false, fail = false; string lastFail = "";
             p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e) { if (!string.IsNullOrEmpty(e.Data)) Log(e.Data, DIM); };
             p.BeginErrorReadLine();
             string line;
@@ -263,52 +240,45 @@ namespace H4Y
             {
                 if (line.StartsWith("##STEP "))
                 {
-                    string rest = line.Substring(7); int sp = rest.IndexOf(' ');
-                    string[] nm = rest.Substring(0, sp).Split('/');
-                    int n = int.Parse(nm[0]), m = int.Parse(nm[1]);
-                    string txt = rest.Substring(sp + 1);
-                    BeginInvoke(new Action(delegate { pb.Value = Math.Min(100, (n - 1) * 100 / m); lbStatus.Text = string.Format("Schritt {0}/{1}: {2}", n, m, txt); }));
-                    Log(">> " + txt, MAG);
+                    try
+                    {
+                        string rest = line.Substring(7); int sp = rest.IndexOf(' ');
+                        string[] nm = rest.Substring(0, sp).Split('/');
+                        int n = int.Parse(nm[0]), m = int.Parse(nm[1]);
+                        string txt = rest.Substring(sp + 1);
+                        BeginInvoke(new Action(delegate { pb.Value = Math.Max(0, Math.Min(100, (n - 1) * 100 / m)); lbStatus.Text = string.Format("Schritt {0}/{1}: {2}", n, m, txt); }));
+                        Log(">> " + txt, MAG);
+                    }
+                    catch { Log(line, TXT); }
                 }
                 else if (line.StartsWith("##OK ")) Log("[OK] " + line.Substring(5), GREEN);
                 else if (line.StartsWith("##WARN ")) Log("[!!] " + line.Substring(7), YEL);
-                else if (line.StartsWith("##FAIL ")) { fail = true; Log("[XX] " + line.Substring(7), RED); }
+                else if (line.StartsWith("##FAIL ")) { fail = true; lastFail = line.Substring(7); Log("[XX] " + lastFail, RED); }
                 else if (line.StartsWith("##DONE")) done = true;
-                else Log(line, line.Contains("[XX]") ? RED : line.Contains("[OK]") ? GREEN : line.Contains("[!!]") ? YEL : TXT);
+                else Log(line, TXT);
             }
             p.WaitForExit();
             bool ok = done && !fail && p.ExitCode == 0;
             BeginInvoke(new Action(delegate
             {
                 SetBusy(false);
-                pb.Value = ok ? 100 : pb.Value;
-                lbStatus.Text = ok ? "FERTIG" : "abgebrochen / Fehler - siehe Protokoll";
+                if (ok) pb.Value = 100;
+                lbStatus.Text = ok ? "FERTIG" : "nicht fertig - siehe Protokoll";
                 lbStatus.ForeColor = ok ? GREEN : RED;
-                SaveLog();
                 if (ok)
-                    MessageBox.Show(this, "Der Stick ist fertig.\r\n\r\nPC neu starten, beim Einschalten das Boot-Menue (F12 / F11 / Esc / F8) oeffnen und den Stick (UEFI) waehlen.\r\n" +
-                        (chAuto.Checked ? "\r\nVOLLAUTOMATIK: an diesem PC laeuft dann alles von allein (Festplatte wird geloescht).\r\n" : "\r\nIm Setup bei der Partitionsauswahl die Partitionen der internen Platte loeschen, dann Weiter.\r\n"),
-                        "2H4Y - fertig", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    MessageBox.Show(this, "Der Stick ist fertig und geprueft.\r\n\r\nPC neu starten, beim Einschalten das Boot-Menue (F12 / F11 / Esc / F8) oeffnen und den Stick waehlen.\r\n" +
+                        "\r\nIm Setup bei der Partitionsauswahl die Partitionen der internen Platte loeschen, dann Weiter - der Rest laeuft von allein.", "2H4Y - fertig", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                else if (lastFail != "")
+                    MessageBox.Show(this, lastFail, "2H4Y - nicht fertig", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 RefreshSticks();
             }));
         }
 
-        void SaveLog()
-        {
-            try
-            {
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "2H4Y", "AutoInstall");
-                Directory.CreateDirectory(dir);
-                File.WriteAllText(Path.Combine(dir, "AutoInstall-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".log"), log.Text, Encoding.UTF8);
-            }
-            catch { }
-        }
-
         void SetBusy(bool b)
         {
-            btGo.Enabled = !b; btCancel.Enabled = b; btRefresh.Enabled = !b; cbStick.Enabled = !b;
-            chWin.Enabled = !b; chSys.Enabled = !b; chAuto.Enabled = !b && chWin.Checked; btUpdate.Enabled = !b;
-            lbStatus.ForeColor = b ? CYAN : DIM;
+            busy = b;
+            btGo.Enabled = !b; btCancel.Enabled = b; btRefresh.Enabled = !b; cbStick.Enabled = !b; btUpdate.Enabled = !b;
+            rbPro.Enabled = rbHome.Enabled = rbIsoAuto.Enabled = rbIsoFile.Enabled = tbIso.Enabled = btIso.Enabled = !b;
             if (b) lbStatus.Text = "laeuft ...";
         }
 
@@ -318,8 +288,8 @@ namespace H4Y
             {
                 if (proc != null && !proc.HasExited)
                 {
-                    Process k = Process.Start(new ProcessStartInfo("taskkill.exe", "/T /F /PID " + proc.Id) { CreateNoWindow = true, UseShellExecute = false });
-                    k.WaitForExit(10000);
+                    ProcessStartInfo si = new ProcessStartInfo("taskkill.exe", "/T /F /PID " + proc.Id); si.CreateNoWindow = true; si.UseShellExecute = false;
+                    Process.Start(si).WaitForExit(10000);
                     Log("abgebrochen.", YEL);
                 }
             }
@@ -366,7 +336,9 @@ namespace H4Y
                     {
                         lbUpdate.Text = "NEUE VERSION v" + nv + " verfuegbar"; lbUpdate.ForeColor = YEL;
                         if (MessageBox.Show(this, "Neue Version v" + nv + " ist da. Jetzt installieren? (Einstellungen bleiben, das Programm startet neu)", "2H4Y - Update", MessageBoxButtons.YesNo) == DialogResult.Yes)
-                            InstallUpdate(url, sha, nv);
+                        {
+                            Thread th = new Thread(delegate () { InstallUpdate(url, sha, nv); }); th.IsBackground = true; th.Start();
+                        }
                     }));
                 }
                 catch (Exception e) { if (loud) Log("Update-Pruefung: " + e.Message, YEL); }
@@ -390,7 +362,7 @@ namespace H4Y
                     if (want != have) { File.Delete(f); Log("Update: Pruefsumme falsch - verworfen", RED); return; }
                 }
                 Process.Start(new ProcessStartInfo(f, "/S /RUN") { UseShellExecute = true });
-                Application.Exit();
+                BeginInvoke(new Action(delegate { Application.Exit(); }));
             }
             catch (Exception e) { Log("Update: " + e.Message, RED); }
         }
