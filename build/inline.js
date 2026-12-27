@@ -4,7 +4,10 @@
 // (base64 can never contain "</script") inside type="text/plain" blocks and
 // decode+execute them at runtime via TextDecoder (correct UTF-8 for äöü/emoji).
 const fs=require("fs");
-const dir="/home/claude/tandem/src/";
+const path=require("path");
+// Resolve the source folder relative to THIS script (build/inline.js -> ../src),
+// so the build works in CI and on any machine, not just one fixed path.
+const dir=path.join(__dirname,"..","src")+path.sep;
 let html=fs.readFileSync(dir+"index.html","utf8");
 const threeB64=fs.readFileSync(dir+"three.min.js").toString("base64");
 const appB64  =fs.readFileSync(dir+"app.js").toString("base64");
@@ -26,6 +29,6 @@ const loader=`<script id="b64-three" type="text/plain">${threeB64}</script>
 
 html=html.replace('<script src="./three.min.js"></script>\n<script src="./app.js"></script>', loader);
 if(html.indexOf("b64-three")<0){ console.error("ERROR: script tags not replaced"); process.exit(1); }
-const out=process.argv[2]||"/home/claude/tandem/out/2H4Y-RC-TANDEM.html";
+const out=process.argv[2]||path.join(process.cwd(),"2H4Y-RC-TANDEM.html");
 fs.writeFileSync(out,html);
 console.log("written",out,(html.length/1024/1024).toFixed(2)+"MB");

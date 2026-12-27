@@ -1,0 +1,13 @@
+# Build-Ausgaben (werden im CI erzeugt, nicht einchecken)
+dist/
+out/
+android/gen/
+android/build/
+android/assets/game.html
+win/game.html
+win/*.res
+win/*.exe
+
+# Signatur-Keystores NIE einchecken (privat halten)
+*.keystore
+*.jks

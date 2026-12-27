@@ -3,27 +3,11 @@ on:
   push:
     branches: [rc-tandem]
   workflow_dispatch:
+permissions:
+  contents: write
 
 jobs:
-  web:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: '20' }
-      - name: Validate JS
-        run: node --check src/app.js
-      - name: Build offline single-file
-        run: |
-          mkdir -p out
-          node build/inline.js out/2H4Y-RC-TANDEM.html
-          ls -la out
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rc-tandem-web
-          path: out/2H4Y-RC-TANDEM.html
-
-  android:
+  build-release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,25 +15,110 @@ jobs:
         with: { node-version: '20' }
       - uses: actions/setup-java@v4
         with: { distribution: 'temurin', java-version: '17' }
-      - name: Install Android build tools (Debian)
+
+      - name: Version bestimmen
+        run: |
+          V="8.2.${{ github.run_number }}"
+          echo "APPV=$V" >> "$GITHUB_ENV"
+          echo "VCODE=$((900 + ${{ github.run_number }}))" >> "$GITHUB_ENV"
+          echo "Version: $V"
+
+      - name: Build-Werkzeuge installieren (mingw, NSIS, Android)
         run: |
           sudo apt-get update
-          sudo apt-get install -y aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
-      - name: Build game asset
-        run: node build/inline.js android/assets/game.html
-      - name: Build unsigned APK (CI artifact)
+          sudo apt-get install -y \
+            gcc-mingw-w64-x86-64 binutils-mingw-w64-x86-64 nsis \
+            aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
+
+      - name: JS prüfen
+        run: node --check src/app.js
+
+      - name: Offline-Einzeldatei (Web) + Spiel-Asset bauen
+        run: |
+          mkdir -p dist out
+          node build/inline.js dist/2H4Y-RC-TANDEM.html
+          node build/inline.js android/assets/game.html
+          cp android/assets/game.html win/game.html
+          ls -la dist
+
+      - name: Windows-Launcher cross-kompilieren (mingw)
+        run: |
+          cd win
+          x86_64-w64-mingw32-windres launcher.rc -O coff -o launcher.res
+          x86_64-w64-mingw32-gcc -O2 -s launcher.c launcher.res -o TandemLauncher.exe -lws2_32 -lshlwapi -mwindows
+          file TandemLauncher.exe
+
+      - name: Windows-Setup bauen (NSIS)
+        run: |
+          cd win
+          makensis -V2 -DVERSION=$APPV setup.nsi
+          ls -la ../out
+
+      - name: Version im Android-Manifest setzen
+        run: |
+          sed -i "s/android:versionName=\"[^\"]*\"/android:versionName=\"$APPV\"/" android/AndroidManifest.xml
+          sed -i "s/android:versionCode=\"[^\"]*\"/android:versionCode=\"$VCODE\"/" android/AndroidManifest.xml
+          grep -E "versionName|versionCode" android/AndroidManifest.xml
+
+      - name: Signatur-Schluessel erzeugen (im CI, nichts Geheimes im Repo)
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/rc.keystore" -alias rctandem \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass 2h4ytandem -keypass 2h4ytandem \
+            -dname "CN=2HARD4YOU RC TANDEM, O=2HARD4YOU Mittelthueringen 777, L=Mittelthueringen, C=DE"
+
+      - name: APK bauen + signieren
         run: |
           cd android
           AJ=/usr/lib/android-sdk/platforms/android-23/android.jar
-          mkdir -p gen build/classes out
+          rm -rf gen build; mkdir -p gen build/classes
           aapt package -f -m -J gen -S res -M AndroidManifest.xml -A assets -I $AJ -F build/app.ap_
           javac -source 8 -target 8 -bootclasspath $AJ -classpath $AJ -d build/classes gen/de/orgoner/rctandem/R.java src/de/orgoner/rctandem/MainActivity.java
           dalvik-exchange --dex --output=build/classes.dex build/classes
           cp build/app.ap_ build/unsigned.apk
           ( cd build && aapt add -k unsigned.apk classes.dex )
-          zipalign -f 4 build/unsigned.apk out/2H4Y-RC-TANDEM-unsigned.apk
-      - uses: actions/upload-artifact@v4
+          zipalign -f 4 build/unsigned.apk build/aligned.apk
+          apksigner sign --ks "$RUNNER_TEMP/rc.keystore" --ks-key-alias rctandem \
+            --ks-pass pass:2h4ytandem --key-pass pass:2h4ytandem \
+            --out ../out/2H4Y-RC-TANDEM-$APPV.apk build/aligned.apk
+          apksigner verify --print-certs ../out/2H4Y-RC-TANDEM-$APPV.apk | grep -iE "signer|SHA-256" | head -2
+
+      - name: Paket, version.json und Prüfsummen
+        run: |
+          cd out
+          mv 2H4Y-RC-TANDEM-Setup.exe 2H4Y-RC-TANDEM-Setup-$APPV.exe
+          cp ../dist/2H4Y-RC-TANDEM.html .
+          BASE="https://github.com/Orgoner-DE/OrgonerKit/releases/download/rc-tandem-$APPV"
+          jq -n --arg v "$APPV" --arg base "$BASE" \
+            '{name:"2H4Y RC TANDEM", version:$v, tag:("rc-tandem-"+$v),
+              android:($base+"/2H4Y-RC-TANDEM-"+$v+".apk"),
+              windows:($base+"/2H4Y-RC-TANDEM-Setup-"+$v+".exe"),
+              web:($base+"/2H4Y-RC-TANDEM.html")}' > version.json
+          for f in *.apk *.exe *.html *.json; do sha256sum "$f" > "$f.sha256"; done
+          ls -la
+
+      - name: Release veröffentlichen
+        uses: softprops/action-gh-release@v2
         with:
-          name: rc-tandem-apk-unsigned
-          path: android/out/2H4Y-RC-TANDEM-unsigned.apk
-# Release-APK wird lokal mit dem festen Keystore signiert (nicht im CI, Schlüssel bleibt privat).
+          tag_name: rc-tandem-${{ env.APPV }}
+          name: 2H4Y RC TANDEM ${{ env.APPV }}
+          body: |
+            2H4Y // RC TANDEM ${{ env.APPV }} — 2HARD4YOU // MITTELTHUERINGEN 777
+            Three.js RC-Drift-/Tandem-Simulation mit Lenkrad-/Gamepad-Support.
+
+            Drei Formate (fester Link + Update-Quelle version.json):
+            • Android: 2H4Y-RC-TANDEM-${{ env.APPV }}.apk  (signiert, direkt installierbar)
+            • Windows: 2H4Y-RC-TANDEM-Setup-${{ env.APPV }}.exe  (startet als App-Fenster in Edge/Chrome, lokaler Server für dauerhaften Spielstand)
+            • Web/offline: 2H4Y-RC-TANDEM.html  (eine Datei, überall lauffähig)
+
+            Zu jeder Datei eine .sha256-Prüfsumme. version.json zeigt immer auf den neuesten Release.
+          files: |
+            out/2H4Y-RC-TANDEM-${{ env.APPV }}.apk
+            out/2H4Y-RC-TANDEM-Setup-${{ env.APPV }}.exe
+            out/2H4Y-RC-TANDEM.html
+            out/version.json
+            out/2H4Y-RC-TANDEM-${{ env.APPV }}.apk.sha256
+            out/2H4Y-RC-TANDEM-Setup-${{ env.APPV }}.exe.sha256
+            out/2H4Y-RC-TANDEM.html.sha256
+            out/version.json.sha256
+          fail_on_unmatched_files: false

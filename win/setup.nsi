@@ -5,7 +5,9 @@ Unicode true
 
 !define APPNAME "2H4Y RC TANDEM"
 !define COMPANY "2HARD4YOU // Mittelthueringen 777"
-!define VERSION "8.2.1"
+!ifndef VERSION
+  !define VERSION "8.2.1"
+!endif
 !define SLUG "2H4Y RC TANDEM"
 
 Name "${APPNAME}"
