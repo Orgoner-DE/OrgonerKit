@@ -1,0 +1,1 @@
+{ "name": "deskblick", "productName": "DeskBlick", "version": "1.0.0", "description": "DeskBlick - sehen, was auf dem HP Mini los ist", "author": "2HARD4YOU // Mittelthueringen 777", "license": "MIT", "main": "main.js", "type": "commonjs" }

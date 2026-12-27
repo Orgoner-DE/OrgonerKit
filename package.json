@@ -1,0 +1,19 @@
+{
+  "name": "deskblick",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "2H4Y // DeskBlick - sehen, was auf dem HP Mini los ist",
+  "scripts": {
+    "test": "node --test test/unit/*.test.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.0.0",
+    "qrcode-generator": "^2.0.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "resedit": "^3.1.1"
+  }
+}

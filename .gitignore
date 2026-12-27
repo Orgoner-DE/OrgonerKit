@@ -1,0 +1,11 @@
+node_modules/
+dist/
+android/build/
+android/build-native/
+android/libs/
+windows/build/
+www/vendor/
+www/js/version.js
+test/out/
+*.p12
+*.keystore
