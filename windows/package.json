@@ -1,0 +1,1 @@
+{ "name": "schichtwerk", "productName": "SchichtWerk", "version": "1.0.0", "description": "SchichtWerk - G-Code-Slicer fuer Bambu Lab", "author": "2HARD4YOU // Mittelthueringen 777", "license": "AGPL-3.0-only", "main": "main.js", "type": "commonjs" }

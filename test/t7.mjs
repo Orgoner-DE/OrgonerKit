@@ -1,0 +1,4 @@
+import { app } from './lib.mjs';
+const a = await app({ width: 412, height: 892, mobile: true, iso: false, port: 8107 }); const { pg } = a; await a.load('wuerfel20.stl', 't_ueberhang.stl'); await pg.evaluate(() => { __sw.M.addSlot(); __sw.S.objects[1].filament = 1; __sw.M.arrange(); __sw.S.sel = 2; __sw.M.touch(); }); await pg.waitForTimeout(300); await a.shot('n1');
+await pg.click('#topr .ib:last-child'); await pg.waitForTimeout(300); await a.shot('n2'); await pg.click('.dlg .lst button:last-child'); await pg.waitForTimeout(500); await a.shot('n3'); await pg.evaluate(() => __swBack());
+await a.slice(); await pg.waitForTimeout(500); await a.shot('n4'); await pg.evaluate(() => __swBack()); await pg.evaluate(() => { window.SWfake = 1; }); await pg.waitForTimeout(300); await a.shot('n5'); await a.end();

@@ -1,0 +1,11 @@
+import * as esbuild from 'esbuild'; import fs from 'node:fs';
+const v = JSON.parse(fs.readFileSync('package.json')).version, out = 'www';
+await esbuild.build({ entryPoints: { app: 'app/src/main.js', gparse: 'app/src/gparse.worker.js' }, bundle: true, minify: true, format: 'esm', target: 'chrome100', outdir: out, define: { __VERSION__: JSON.stringify(v) }, legalComments: 'eof', logLevel: 'info' });
+for (const f of fs.readdirSync('app/public')) fs.copyFileSync('app/public/' + f, out + '/' + f);
+fs.mkdirSync(out + '/fonts', { recursive: true }); const F = 'node_modules/@fontsource/';
+fs.copyFileSync(F + 'chakra-petch/files/chakra-petch-latin-600-normal.woff2', out + '/fonts/chakra-600.woff2'); for (const w of [400, 500, 600]) fs.copyFileSync(F + `barlow/files/barlow-latin-${w}-normal.woff2`, out + `/fonts/barlow-${w}.woff2`);
+fs.mkdirSync(out + '/vendor/occt', { recursive: true }); const O = 'node_modules/occt-import-js/dist/'; for (const f of ['occt-import-js.js', 'occt-import-js.wasm', 'license.occt.txt', 'license.occt-import-js.txt']) fs.copyFileSync(O + f, out + '/vendor/occt/' + f);
+fs.writeFileSync(out + '/vendor/occt/step-worker.js', `importScripts('occt-import-js.js');
+onmessage=async({data})=>{try{const o=await occtimportjs({locateFile:p=>p});const r=o.ReadStepFile(data,{linearUnit:'millimeter',linearDeflectionType:'bounding_box_ratio',linearDeflection:0.0005,angularDeflection:0.25});if(!r.success||!r.meshes.length)throw new Error('Die STEP-Datei enthält keinen lesbaren Körper.');let n=0;for(const m of r.meshes)n+=m.index.array.length;const p=new Float32Array(n*3);let k=0;for(const m of r.meshes)for(const i of m.index.array){p[k++]=m.attributes.position.array[i*3];p[k++]=m.attributes.position.array[i*3+1];p[k++]=m.attributes.position.array[i*3+2]}postMessage({positions:p},[p.buffer])}catch(e){postMessage({error:e.message||String(e)})}};
+`);
+fs.writeFileSync(out + '/version.json', JSON.stringify({ version: v }));

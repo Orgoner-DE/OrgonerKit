@@ -1,0 +1,3 @@
+'use strict';
+const { contextBridge, ipcRenderer } = require('electron'), msg = (p) => p.catch((e) => { throw new Error(String(e.message).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')); });
+contextBridge.exposeInMainWorld('swDesktop', { save: (n, b) => msg(ipcRenderer.invoke('save', n, b)), openUrl: (u) => ipcRenderer.invoke('open-url', u), discover: () => msg(ipcRenderer.invoke('discover')), send: (j, b) => msg(ipcRenderer.invoke('send', j, b)), install: (i) => msg(ipcRenderer.invoke('install', i)), ready: () => ipcRenderer.send('ready'), onEvent: (f) => ipcRenderer.on('event', (_e, n, d) => f(n, d)) });

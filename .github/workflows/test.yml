@@ -1,0 +1,35 @@
+name: SchichtWerk testen
+on:
+  push: { branches: [schichtwerk], paths-ignore: ['README.md', 'CHANGELOG.md'] }
+  workflow_dispatch:
+permissions: { contents: write }
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { api: [30, 34] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq android-sdk-platform-23 aapt apksigner zipalign dalvik-exchange
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          bash tools/fetch-engine.sh engine-dl
+          python3 tools/build-data.py engine-dl/x vendor/orca/OrcaSlicer_de.po vendor/orca/settings-catalogue.json www
+          node tools/build-web.mjs
+          node test/unit.mjs
+      - name: Test-APK bauen (eigener Wegwerf-Schluessel)
+        run: |
+          export KSPASS=nurfuertests; keytool -genkeypair -keystore /tmp/t.p12 -storetype PKCS12 -storepass $KSPASS -alias schichtwerk -keyalg RSA -keysize 2048 -validity 30 -dname CN=Test
+          TESTBUILD=1 KEY=/tmp/t.p12 bash android/build.sh
+      - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Im Emulator starten, slicen, speichern, senden
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: "${{ matrix.api }}", target: google_apis, arch: x86_64, ram-size: 4096M, heap-size: 1024M, disk-size: 6G, emulator-options: "-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none", script: bash test/emulator.sh }
+      - name: Ergebnis ablegen
+        if: always()
+        run: |
+          mkdir -p /tmp/r && cp -r test/out/emu/. /tmp/r/ 2>/dev/null || true; cd /tmp/r && git init -q -b r && git config user.name ci && git config user.email ci@users.noreply.github.com
+          echo "SchichtWerk-Test, Android API ${{ matrix.api }}, Commit ${{ github.sha }}, Status ${{ job.status }}" > README.md; git add -A && git commit -qm "Testergebnis API ${{ matrix.api }}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:refs/heads/schichtwerk-tests-api${{ matrix.api }}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0d14"><title>SchichtWerk</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="app.css"></head>
+<body>
+<header id="top">
+  <div id="brand"><img src="icon.svg" width="28" height="28" alt=""><b>SchichtWerk</b><span>2H4Y</span></div>
+  <nav id="modes" role="tablist"><button data-mode="edit" role="tab">Vorbereiten</button><button data-mode="preview" role="tab">Vorschau</button></nav>
+  <div id="topr"></div>
+</header>
+<main>
+  <section id="stage"><canvas id="gl" aria-label="Druckplatte in 3D"></canvas>
+    <div id="hint"></div><div id="tools"></div><div id="objbar"></div>
+    <div id="legend"></div><div id="layerbox"></div><div id="busy" hidden></div>
+  </section>
+  <aside id="panel"><div id="grab"></div><nav id="ptabs"></nav><div id="pbody"></div></aside>
+</main>
+<footer id="dock"></footer>
+<div id="toasts" aria-live="polite"></div>
+<input id="file" type="file" multiple hidden>
+<script type="module" src="app.js"></script>
+</body></html>

@@ -1,0 +1,10 @@
+node_modules/
+www/
+dist/
+engine-dl/
+android/build/
+windows/build/
+test/out/
+test/models/
+*.p12
+*.keystore

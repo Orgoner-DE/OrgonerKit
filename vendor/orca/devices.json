@@ -1,0 +1,92 @@
+{
+ "BL-P001": {
+  "name": "Bambu Lab X1 Carbon",
+  "bedMax": null,
+  "enclosed": true,
+  "nozzleMax": 300
+ },
+ "BL-P002": {
+  "name": "Bambu Lab X1",
+  "bedMax": null,
+  "enclosed": true,
+  "nozzleMax": 300
+ },
+ "C11": {
+  "name": "Bambu Lab P1P",
+  "bedMax": 100,
+  "enclosed": false,
+  "nozzleMax": 300
+ },
+ "C12": {
+  "name": "Bambu Lab P1S",
+  "bedMax": 100,
+  "enclosed": true,
+  "nozzleMax": 300
+ },
+ "C13": {
+  "name": "Bambu Lab X1E",
+  "bedMax": 110,
+  "enclosed": true,
+  "nozzleMax": 320
+ },
+ "N1": {
+  "name": "Bambu Lab A1 mini",
+  "bedMax": 80,
+  "enclosed": false,
+  "nozzleMax": 300
+ },
+ "N2S": {
+  "name": "Bambu Lab A1",
+  "bedMax": 100,
+  "enclosed": false,
+  "nozzleMax": 300
+ },
+ "N6": {
+  "name": "Bambu Lab X2D",
+  "bedMax": null,
+  "enclosed": true,
+  "nozzleMax": 300
+ },
+ "N7": {
+  "name": "Bambu Lab P2S",
+  "bedMax": null,
+  "enclosed": true,
+  "nozzleMax": 300
+ },
+ "N9": {
+  "name": "Bambu Lab A2L",
+  "bedMax": 80,
+  "enclosed": false,
+  "nozzleMax": 300
+ },
+ "O1C": {
+  "name": "Bambu Lab H2C",
+  "bedMax": null,
+  "enclosed": true,
+  "nozzleMax": 350
+ },
+ "O1C2": {
+  "name": "Bambu Lab H2C",
+  "bedMax": null,
+  "enclosed": true,
+  "nozzleMax": 350
+ },
+ "O1D": {
+  "name": "Bambu Lab H2D",
+  "bedMax": null,
+  "enclosed": true,
+  "nozzleMax": 350
+ },
+ "O1E": {
+  "name": "Bambu Lab H2D Pro",
+  "bedMax": null,
+  "enclosed": true,
+  "nozzleMax": 350
+ },
+ "O1S": {
+  "name": "Bambu Lab H2S",
+  "bedMax": null,
+  "enclosed": true,
+  "nozzleMax": 350
+ }
+}
