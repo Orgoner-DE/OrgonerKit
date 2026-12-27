@@ -267,6 +267,38 @@ public final class Jobs {
                 + ",\n  \"Built\": \"" + new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).format(new Date()) + "\",\n  \"By\": \"2H4Y StickFlash (Handy)\"\n}\n", true);
         ui.log("Autoskript autounattend.xml geschrieben (" + editionName + ")", 1);
         if (wl) { s.writeText("2H4Y/WINLOAD/ready", "vom Handy gebaut\n", true); ui.log("WinLoader-Startmenue startet jetzt automatisch das Windows-Setup", 1); }
+        verifyWin10(s, iso, wl, ui);
+    }
+
+    // Endpruefung: jede Datei mit der ISO vergleichen (vorhanden + gleiche Groesse), Abbild-Teile < 4 GB, Startdateien da
+    static void verifyWin10(Saf s, IsoInfo iso, boolean wl, Ui ui) throws IOException {
+        ui.log("Pruefe den Stick gegen die ISO ...", 0);
+        int bad = 0, n = 0;
+        for (Udf.Node f : iso.files) {
+            if (f == iso.install && iso.split) continue;
+            String target = f.path;
+            if (wl && f.path.equalsIgnoreCase("efi/boot/bootx64.efi")) target = "EFI/2H4Y/winsetup.efi";
+            Saf.Entry e = s.find(target);
+            if (e == null || e.size != f.size) { bad++; if (bad <= 5) ui.log("falsch/fehlt: " + f.path, 3); }
+            n++;
+            if ((n & 63) == 0) ui.progress(n, iso.files.size(), "Pruefung");
+        }
+        if (iso.split) {
+            Saf.Entry src = s.find("sources");
+            int parts = 0;
+            if (src != null) for (Saf.Entry e : s.list(src.id)) {
+                if (e.name.toLowerCase(Locale.ROOT).matches("install\\d*\\.swm")) {
+                    parts++;
+                    if (e.size >= FAT32_MAX) { bad++; ui.log(e.name + " ist groesser als 4 GB", 3); }
+                    if (e.size <= 0) { bad++; ui.log(e.name + " ist leer", 3); }
+                }
+            }
+            if (parts == 0) { bad++; ui.log("Windows-Abbild (install.swm) fehlt", 3); }
+        }
+        if (s.find("autounattend.xml") == null) { bad++; ui.log("autounattend.xml fehlt", 3); }
+        if (s.find("sources/boot.wim") == null) { bad++; ui.log("sources/boot.wim fehlt", 3); }
+        if (bad > 0) throw new IOException(bad + " Fehler auf dem Stick - Stick oder OTG-Adapter defekt? Bitte anderen Stick/Adapter nehmen und neu bauen.");
+        ui.log("Alles geprueft: " + n + " Dateien stimmen mit der ISO ueberein - Stick ist startklar", 1);
     }
 
     public static String removeWin10(Saf s, Ui ui) throws IOException {
