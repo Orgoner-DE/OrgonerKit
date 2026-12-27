@@ -4,7 +4,7 @@
    Single-file RC Drift & Tandem Simulation (Three.js)
    ============================================================ */
 'use strict';
-const VERSION = "8.1.0";
+const VERSION = "8.2.0";
 const BUILD_DATE = "2026-12-27";
 const UPDATE_URL = "https://orgoner-de.github.io/rc-tandem/version.json";
 const DOWNLOAD_PAGE = "https://orgoner-de.github.io/rc-tandem/";
@@ -25,7 +25,7 @@ function toast(msg,ms=1900){const t=$("toast");t.innerHTML=msg;t.classList.add("
    ============================================================ */
 const DEFAULT_SETTINGS = {
   gfx:"hoch",            // niedrig|mittel|hoch
-  shadows:true, smoke:true, skid:true, bloomy:true,
+  shadows:true, smoke:true, skid:true, bloomy:true, gloss:true,
   audio:true, master:0.7, engineVol:0.8, tireVol:0.7,
   applause:false,
   camera:"chase",        // chase|near|top|hood
@@ -67,17 +67,32 @@ function save(){try{localStorage.setItem("rc_tandem_save",JSON.stringify(S));}ca
    ============================================================ */
 // Bodies: id, name, dims (L,W,H meters @1:10), style accent, roofColor, class
 const BODIES = [
-  {id:"roninrs", name:"RONIN RS",  L:.300,W:.185,H:.092, cab:.52, wing:"swan",  cls:"JDM Coupé"},
-  {id:"kazesr",  name:"KAZE SR",   L:.305,W:.188,H:.090, cab:.50, wing:"gt",    cls:"Fastback"},
-  {id:"tsubametx",name:"TSUBAME TX",L:.298,W:.186,H:.096, cab:.54, wing:"ducktail",cls:"Sedan Drift"},
-  {id:"onir",    name:"ONI R",     L:.296,W:.190,H:.088, cab:.48, wing:"gt",    cls:"Widebody"},
-  {id:"kitsunes",name:"KITSUNE S", L:.302,W:.184,H:.090, cab:.51, wing:"swan",  cls:"Silhouette"},
-  {id:"raijingt",name:"RAIJIN GT", L:.308,W:.192,H:.094, cab:.49, wing:"bigwing",cls:"Time Attack"},
-  {id:"shogun",  name:"SHOGUN",    L:.310,W:.189,H:.100, cab:.55, wing:"ducktail",cls:"Cruiser"},
-  {id:"sakura",  name:"SAKURA",    L:.295,W:.182,H:.088, cab:.50, wing:"lip",   cls:"Street"},
-  {id:"arashi",  name:"ARASHI",    L:.303,W:.187,H:.091, cab:.51, wing:"swan",  cls:"Pro Spec"},
-  {id:"kamotora",name:"KAMO TORA", L:.312,W:.194,H:.098, cab:.53, wing:"bigwing",cls:"Monster"},
+  {id:"roninrs", name:"RONIN RS",  L:.300,W:.185,H:.092, cab:.52, wing:"swan",  cls:"JDM Coupé",  sil:"coupe"},
+  {id:"kazesr",  name:"KAZE SR",   L:.305,W:.188,H:.090, cab:.50, wing:"gt",    cls:"Fastback",   sil:"fastback"},
+  {id:"tsubametx",name:"TSUBAME TX",L:.298,W:.186,H:.096, cab:.54, wing:"ducktail",cls:"Sedan Drift",sil:"sedan"},
+  {id:"onir",    name:"ONI R",     L:.296,W:.190,H:.088, cab:.48, wing:"gt",    cls:"Widebody",   sil:"wide"},
+  {id:"kitsunes",name:"KITSUNE S", L:.302,W:.184,H:.090, cab:.51, wing:"swan",  cls:"Silhouette", sil:"coupe"},
+  {id:"raijingt",name:"RAIJIN GT", L:.308,W:.192,H:.094, cab:.49, wing:"bigwing",cls:"Time Attack",sil:"wide"},
+  {id:"shogun",  name:"SHOGUN",    L:.310,W:.189,H:.100, cab:.55, wing:"ducktail",cls:"Cruiser",   sil:"cruiser"},
+  {id:"sakura",  name:"SAKURA",    L:.295,W:.182,H:.088, cab:.50, wing:"lip",   cls:"Street",     sil:"coupe"},
+  {id:"arashi",  name:"ARASHI",    L:.303,W:.187,H:.091, cab:.51, wing:"swan",  cls:"Pro Spec",   sil:"fastback"},
+  {id:"kamotora",name:"KAMO TORA", L:.312,W:.194,H:.098, cab:.53, wing:"bigwing",cls:"Monster",   sil:"cruiser"},
 ];
+// Per-body side-profile silhouettes (x,y as fractions of L,H). pts: front(+x)->roof->tail (bottom auto-closes).
+// ws/rg: windshield & rear-glass segments. side: {cx,len,y} side-window. roofY: roofline top.
+const SILHOUETTES={
+  coupe:   {pts:[[0.50,0.05],[0.50,0.22],[0.33,0.30],[0.14,0.34],[0.02,0.66],[-0.08,0.98],[-0.24,0.98],[-0.33,0.62],[-0.44,0.48],[-0.50,0.42],[-0.50,0.08]],
+            ws:[[0.12,0.40],[-0.06,0.95]], rg:[[-0.26,0.95],[-0.34,0.60]], side:{cx:-0.09,len:0.26,y:0.76}, roofY:0.98},
+  fastback:{pts:[[0.50,0.05],[0.50,0.20],[0.34,0.27],[0.12,0.33],[0.00,0.60],[-0.10,0.95],[-0.20,0.95],[-0.42,0.50],[-0.50,0.38],[-0.50,0.08]],
+            ws:[[0.10,0.38],[-0.08,0.92]], rg:[[-0.20,0.92],[-0.44,0.52]], side:{cx:-0.12,len:0.32,y:0.70}, roofY:0.95},
+  sedan:   {pts:[[0.50,0.06],[0.50,0.23],[0.34,0.31],[0.16,0.37],[0.07,0.70],[-0.04,1.00],[-0.28,1.00],[-0.36,0.70],[-0.40,0.53],[-0.50,0.50],[-0.50,0.09]],
+            ws:[[0.14,0.44],[-0.02,0.97]], rg:[[-0.28,0.97],[-0.37,0.70]], side:{cx:-0.12,len:0.30,y:0.80}, roofY:1.00},
+  wide:    {pts:[[0.50,0.04],[0.50,0.18],[0.30,0.24],[0.10,0.28],[0.00,0.55],[-0.10,0.86],[-0.26,0.86],[-0.34,0.55],[-0.46,0.45],[-0.50,0.41],[-0.50,0.06]],
+            ws:[[0.08,0.32],[-0.08,0.83]], rg:[[-0.26,0.83],[-0.34,0.55]], side:{cx:-0.09,len:0.26,y:0.66}, roofY:0.86},
+  cruiser: {pts:[[0.50,0.07],[0.50,0.27],[0.33,0.35],[0.15,0.41],[0.07,0.72],[-0.03,1.02],[-0.31,1.02],[-0.38,0.72],[-0.44,0.57],[-0.50,0.55],[-0.50,0.10]],
+            ws:[[0.15,0.46],[-0.01,0.99]], rg:[[-0.31,0.99],[-0.38,0.72]], side:{cx:-0.14,len:0.32,y:0.82}, roofY:1.02},
+};
+function bodyProfile(b){ return SILHOUETTES[b.sil]||SILHOUETTES.coupe; }
 // Tunable parts. Each affects physics modifiers.
 const PARTS = {
   motor:[
@@ -688,7 +703,10 @@ const R={
     const grp=new THREE.Group(); const edges=new THREE.Group(); grp.add(edges);
     const L=b.L, W=b.W, H=b.H, y0=0.030;
     const shadowOn=this.renderer.shadowMap.enabled;
-    const paintMat=(c,rough,met)=>new THREE.MeshStandardMaterial({color:c,roughness:rough==null?0.46:rough,metalness:met==null?0.3:met,flatShading:true,envMapIntensity:0.6});
+    const paintMat=(c,rough,met)=>{
+      if(S.settings.gloss) return new THREE.MeshPhysicalMaterial({color:c,roughness:rough==null?0.42:rough,metalness:met==null?0.28:met,flatShading:true,envMapIntensity:0.6,clearcoat:0.6,clearcoatRoughness:0.32});
+      return new THREE.MeshStandardMaterial({color:c,roughness:rough==null?0.46:rough,metalness:met==null?0.3:met,flatShading:true,envMapIntensity:0.6});
+    };
     const bodyMat=paintMat(paint.body); const roofMat=paintMat(paint.body,0.4,0.4);
     const trimMat=new THREE.MeshStandardMaterial({color:0x0c0d12,roughness:0.55,metalness:0.4,flatShading:true});
     const carbMat=new THREE.MeshStandardMaterial({color:0x101016,roughness:0.42,metalness:0.5,flatShading:true,envMapIntensity:0.9});
@@ -697,33 +715,29 @@ const R={
 
     // chassis
     const chassis=new THREE.Mesh(new THREE.BoxGeometry(L*0.9,0.016,W*0.7),carbMat); chassis.position.y=y0; grp.add(chassis);
-    // ---- body from extruded side profile (crisp low-poly car silhouette) ----
-    const P=[
-      [ 0.50*L,0.05*H],[ 0.50*L,0.22*H],[ 0.33*L,0.30*H],[ 0.14*L,0.34*H],
-      [ 0.02*L,0.66*H],[-0.08*L,0.98*H],[-0.24*L,0.98*H],[-0.33*L,0.62*H],
-      [-0.44*L,0.48*H],[-0.50*L,0.42*H],[-0.50*L,0.08*H]
-    ];
-    const shape=new THREE.Shape(); shape.moveTo(P[0][0],P[0][1]);
-    for(let i=1;i<P.length;i++)shape.lineTo(P[i][0],P[i][1]); shape.closePath();
+    // ---- body from per-model extruded side profile (crisp low-poly silhouette) ----
+    const prof=bodyProfile(b), PP=prof.pts;
+    const shape=new THREE.Shape(); shape.moveTo(PP[0][0]*L,PP[0][1]*H);
+    for(let i=1;i<PP.length;i++)shape.lineTo(PP[i][0]*L,PP[i][1]*H); shape.closePath();
     const bodyW=W*0.9;
     const exGeo=new THREE.ExtrudeGeometry(shape,{depth:bodyW,bevelEnabled:true,bevelThickness:0.005,bevelSize:0.005,bevelSegments:1,steps:1});
     exGeo.translate(0,0,-bodyW/2);
     const body=new THREE.Mesh(exGeo,bodyMat); body.position.y=y0; body.castShadow=shadowOn; grp.add(body);
     { const be=this._edgesFor(body,0x05060a,32); if(be){be.position.y=y0; edges.add(be);} }
-    // roof accent strip (reads the greenhouse top)
-    const cl=new THREE.Mesh(new THREE.BoxGeometry(L*0.16,0.006,bodyW*0.5),roofMat); cl.position.set(-L*0.16,y0+H*0.985,0); grp.add(cl);
+    // roof accent strip
+    const cl=new THREE.Mesh(new THREE.BoxGeometry(L*0.16,0.006,bodyW*0.5),roofMat); cl.position.set(-L*0.16,y0+H*prof.roofY*0.995,0); grp.add(cl);
     // front splitter
     const splitter=new THREE.Mesh(new THREE.BoxGeometry(L*0.12,0.012,W*1.0),carbMat); splitter.position.set(L*0.47,y0+0.006,0); grp.add(splitter);
     // rear diffuser (finned)
     for(let i=-2;i<=2;i++){ const fin=new THREE.Mesh(new THREE.BoxGeometry(L*0.08,0.03,0.012),carbMat); fin.position.set(-L*0.49,y0+0.02,i*W*0.14); grp.add(fin); }
-    // ---- glass panels (proud of body surface) ----
+    // ---- glass panels from profile (proud of body surface) ----
     const glassW=bodyW*0.82;
-    const panel=(ax,ay,bx,by,w,proud)=>{ const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx),nx=-dy/len,ny=dx/len;
+    const panel=(seg,w,proud)=>{ const ax=seg[0][0]*L,ay=seg[0][1]*H,bx=seg[1][0]*L,by=seg[1][1]*H;
+      const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy),ang=Math.atan2(dy,dx),nx=-dy/len,ny=dx/len;
       const m=new THREE.Mesh(new THREE.BoxGeometry(len*0.95,0.005,w),glassMat);
       m.position.set((ax+bx)/2+nx*proud, y0+(ay+by)/2+ny*proud, 0); m.rotation.z=ang; grp.add(m); return m; };
-    panel(0.13*L,0.40*H,-0.05*L,0.95*H,glassW,0.008);   // windshield
-    panel(-0.25*L,0.95*H,-0.34*L,0.60*H,glassW,0.008);  // rear glass
-    for(const s of[-1,1]){ const sw=new THREE.Mesh(new THREE.BoxGeometry(L*0.26,H*0.22,0.004),glassMat); sw.position.set(-L*0.09,y0+H*0.76,s*bodyW*0.5); grp.add(sw); }
+    panel(prof.ws,glassW,0.008); panel(prof.rg,glassW,0.008);
+    for(const s of[-1,1]){ const sw=new THREE.Mesh(new THREE.BoxGeometry(L*prof.side.len,H*0.2,0.004),glassMat); sw.position.set(L*prof.side.cx,y0+H*prof.side.y,s*bodyW*0.5); grp.add(sw); }
     // ---- subtle wheel-arch lips + side skirts ----
     { const wbh=cfg.wheelbase/2, twh=cfg.trackW/2;
       for(const sx of[1,-1]) for(const sz of[1,-1]){
@@ -734,10 +748,10 @@ const R={
     for(const s of[-1,1]){ const stalk=new THREE.Mesh(new THREE.BoxGeometry(0.012,0.012,0.03),trimMat); stalk.position.set(L*0.08,y0+H*0.6,s*W*0.4); grp.add(stalk);
       const mir=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.02,0.015),bodyMat); mir.position.set(L*0.08,y0+H*0.62,s*W*0.46); grp.add(mir); }
     // ---- lights ----
-    const hl=new THREE.MeshStandardMaterial({color:0xeaf6ff,emissive:0xbfe4ff,emissiveIntensity:1.0});
+    const hl=new THREE.MeshStandardMaterial({color:0xbfe0ff,emissive:0xa9d6ff,emissiveIntensity:0.7});
     const tl=new THREE.MeshStandardMaterial({color:0xff2a44,emissive:0xff1830,emissiveIntensity:1.1});
     for(const s of[-1,1]){
-      const f=new THREE.Mesh(new THREE.BoxGeometry(0.018,0.026,0.045),hl); f.position.set(L*0.5,y0+H*0.3,s*W*0.3); grp.add(f);
+      const f=new THREE.Mesh(new THREE.BoxGeometry(0.016,0.022,0.034),hl); f.position.set(L*0.5,y0+H*0.28,s*W*0.33); grp.add(f);
       const r=new THREE.Mesh(new THREE.BoxGeometry(0.018,0.03,0.055),tl); r.position.set(-L*0.51,y0+H*0.38,s*W*0.3); grp.add(r);
     }
     const rbar=new THREE.Mesh(new THREE.BoxGeometry(0.014,0.016,W*0.46),tl); rbar.position.set(-L*0.51,y0+H*0.44,0); grp.add(rbar);
@@ -1090,6 +1104,7 @@ function renderSettings(){
     card.appendChild(sw("Schatten","",st.shadows,v=>st.shadows=v));
     card.appendChild(sw("Reifenrauch","",st.smoke,v=>st.smoke=v));
     card.appendChild(sw("Driftspuren","",st.skid,v=>st.skid=v));
+    card.appendChild(sw("Lack-Glanz","Clearcoat-Reflexion",st.gloss,v=>st.gloss=v));
     card.appendChild(seg("Kamera",[["chase","Chase"],["near","Nah"],["top","Top"],["hood","Haube"]],st.camera,v=>st.camera=v));
   } else if(setTab==="audio"){
     card.innerHTML="<h3>AUDIO</h3>";

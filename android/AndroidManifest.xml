@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="de.orgoner.rctandem"
-    android:versionCode="810" android:versionName="8.1.0">
+    android:versionCode="820" android:versionName="8.2.0">
   <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="23"/>
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
