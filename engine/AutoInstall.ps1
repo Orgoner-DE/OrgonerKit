@@ -1,4 +1,4 @@
-﻿﻿<#
+﻿<#
   2H4Y // AUTO-INSTALL 2  -  2HARD4YOU // MITTELTHUERINGEN 777
   Macht von Windows aus einen USB-Stick zum bootfaehigen Windows-10-Installationsstick mit Autoskript.
   Eigenstaendig: laedt waehrend der Arbeit keinen Programmcode nach (nur die Windows-ISO).

@@ -34,7 +34,7 @@ jobs:
         shell: powershell
         run: |
           $e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path engine\AutoInstall.ps1), [ref]$null, [ref]$e)
-          if ($e) { $e; throw 'Syntax' }
+          if ($e) { $e | ForEach-Object { "Zeile $($_.Extent.StartLineNumber): $($_.Message)" }; throw "Syntax" }
 
       - name: Virtueller 16-GB-Stick
         shell: powershell
