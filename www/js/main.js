@@ -26,7 +26,7 @@ async function startHp() {
   shell([{ id: 'cockpit', name: 'Übersicht', el: cock.el }, { id: 'an', name: 'Anschluss', el: an.el, show: () => pf.call('ask', 'usb') }, { id: 'teil', name: 'Im WLAN zeigen', short: 'WLAN', el: teil.el, show: () => teil.show() }, { id: 'set', name: 'Einstellungen', short: 'Mehr', el: () => setHp() }], [updBadge(), full]);
   show(ctx.s, ctx.h); pf.on('state', ({ s, h: row }) => { ctx.s = s; if (s.sys && !ctx.model) pf.call('init').then((i) => (ctx.model = i.model)); show(s, row ? [row] : []); }); pf.on('share', (s) => { ctx.share = s; teil.draw(s); }); pf.on('screens', (s) => { ctx.screens = s; if (cur === pages.set) go('set'); }); pf.on('go', (id) => go(id));
   const setFull = (on) => { document.body.classList.toggle('full', on); if (on) go('cockpit'); }; pf.on('full', setFull); const exit = h('button.exit', { type: 'button', onclick: () => pf.call('full', false) }, 'Vollbild beenden'); root.append(exit); let t; addEventListener('pointermove', () => { document.body.classList.add('mouse'); clearTimeout(t); t = setTimeout(() => document.body.classList.remove('mouse'), 2500); });
-  go('cockpit'); if (ctx.full) setFull(true);
+  go('cockpit'); setFull((await pf.call('init')).full); // erst jetzt fragen: beim Autostart kann das Vollbild schon vorher angegangen sein
 }
 function setHp() {
   const c = ctx.cfg, put = async (o) => { ctx.cfg = await pf.call('set', o); }, sel = h('select', { onchange: () => put({ screen: sel.value }) }, h('option', { value: 'auto' }, 'Automatisch (zweiter Bildschirm, sonst der einzige)'), ctx.screens.map((s) => h('option', { value: s.id }, s.label + ', ' + s.w + ' × ' + s.h + (s.primary ? ' (Hauptbildschirm)' : '')))); sel.value = ctx.screens.some((s) => s.id === c.screen) ? c.screen : 'auto';

@@ -68,6 +68,11 @@ Section
       ${ExitDo}
     ${EndIf}
     IntOp $1 $1 + 1
+    ; laeuft es nach 3 Sekunden noch (Symbol unten rechts), selbst beenden: Einstellungen sind immer schon gespeichert
+    ${If} $1 == 6
+      nsExec::Exec 'taskkill /F /IM DeskBlick.exe'
+      Pop $2
+    ${EndIf}
     ${If} $1 > 24
       MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Bitte beende DeskBlick (Symbol unten rechts, Rechtsklick, Beenden) und klicke dann auf „Wiederholen“." /SD IDCANCEL IDRETRY +2
       Abort
@@ -105,6 +110,9 @@ Section "Uninstall"
   ${IfNot} ${FileExists} "$INSTDIR\DeskBlick.exe"
     Abort
   ${EndIf}
+  nsExec::Exec 'taskkill /F /IM DeskBlick.exe'
+  Pop $2
+  Sleep 1500
   RMDir /r "$INSTDIR\resources"
   RMDir /r "$INSTDIR\locales"
   Delete "$INSTDIR\*.*"

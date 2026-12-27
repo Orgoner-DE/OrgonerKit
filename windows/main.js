@@ -128,7 +128,7 @@ else {
     share = new Share(WWW, { hello, status: (since) => ({ s: state.s, h: state.since(since), screens: screens(), model: model(), viewers: sessions.size, version: app.getVersion() }), rtc, closeRtc, shot, devices: () => cfg.get('devices'), saveDevices: (l) => cfg.set({ devices: l }), changed: shareChanged });
     const hp = cfg.get('role') === 'hp', quiet = AUTO && hp && !cfg.get('startFull');
     if (hp && cfg.get('share')) await share.start(cfg.get('port')).catch(() => {});
-    createWindow(!quiet && !(AUTO && hp)); buildTray(); startProbe(); if (AUTO && hp && cfg.get('startFull')) win.once('ready-to-show', () => setFull(true)); if (UPDATED) win.webContents.once('did-finish-load', () => emit('updated', app.getVersion()));
+    createWindow(!quiet && !(AUTO && hp)); buildTray(); startProbe(); if (AUTO && hp && cfg.get('startFull')) win.webContents.once('did-finish-load', () => setFull(true)); if (UPDATED) win.webContents.once('did-finish-load', () => emit('updated', app.getVersion()));
     screen.on('display-added', screensChanged); screen.on('display-removed', screensChanged); screen.on('display-metrics-changed', (_e, _d, w) => { if (w.includes('bounds')) screensChanged(); });
     setInterval(() => { setRate(); if (share.running) shareChanged(); }, 5000);
   });
