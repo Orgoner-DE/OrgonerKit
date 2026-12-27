@@ -1,6 +1,6 @@
 node_modules/
-www/
-dist/
+/www/
+/dist/
 engine-dl/
 android/build/
 windows/build/
