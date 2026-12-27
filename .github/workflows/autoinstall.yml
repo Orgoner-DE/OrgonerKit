@@ -65,6 +65,7 @@ jobs:
           if ($LASTEXITCODE -eq 0) { throw 'fehlende ISO nicht erkannt' }
           if ((Get-Disk -Number $env:STICKN).PartitionStyle -ne 'RAW') { throw 'Stick wurde trotz Fehler angefasst!' }
           'SCHUTZ OK'
+          exit 0
 
       - name: ECHTER LAUF - ISO von Microsoft laden, Stick bauen, pruefen
         shell: powershell
