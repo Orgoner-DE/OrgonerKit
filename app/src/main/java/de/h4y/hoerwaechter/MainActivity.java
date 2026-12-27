@@ -993,13 +993,15 @@ public class MainActivity extends Activity {
             {"9", "GEGENPROBE & AKUSTIKER", "Hörgeräte an einem zweiten Handy testen. Klappt es dort, liegt es am Handy. Versagen sie überall oder immer auf derselben Seite → KIND-Hörakustiker. Das Protokoll aus dem Hör-Wächter mitnehmen."}
     };
 
+    private String openStep = "1";
+
     private void renderFix() {
         int pf = Prefs.platform(this);
         LinearLayout head = Ui.card(this, Ui.MAGENTA);
         title(head, "FEHLERBEHEBUNG", Ui.MAGENTA);
         dim(head, "Von schnell zu gründlich. Erst zur nächsten Stufe, wenn die vorige nicht geholfen hat. Steuer-App: " + Actions.P_NAME[pf]);
         if (pf == 2) para(head, "⚠ KINDwings: unter Android gibt es grundsätzlich kein Audio-Streaming – das ist kein Fehler.");
-        fullButton(head, "HAKEN ZURÜCKSETZEN", Ui.DIM, v -> { Prefs.resetChecklist(this); render(false); });
+        head.addView(Ui.button(this, "Haken zurücksetzen", Ui.DIM, v -> { Prefs.resetChecklist(this); render(false); }));
         add(head);
 
         for (String[] s : STEPS) {
@@ -1013,8 +1015,15 @@ public class MainActivity extends Activity {
             cb.setChecked(done);
             cb.setOnCheckedChangeListener((b, v) -> { Prefs.setChecked(this, key, v); render(false); });
             c.addView(cb);
-            para(c, s[2]);
-            addStepActions(c, key, pf);
+            if (key.equals(openStep)) {
+                para(c, s[2]);
+                addStepActions(c, key, pf);
+            } else {
+                TextView more = Ui.text(this, "Antippen für Anleitung", 12, Ui.DIM, false);
+                more.setPadding(Ui.dp(this, 32), 0, 0, 0);
+                c.addView(more);
+            }
+            c.setOnClickListener(v -> { openStep = key.equals(openStep) ? null : key; render(false); });
             add(c);
         }
     }
@@ -1067,7 +1076,6 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ HILFE (einfach) + Erweitert
 
     private void renderHelp() {
-        renderFix();
 
         LinearLayout s = Ui.card(this, Ui.DIM);
         title(s, "EINSTELLUNGEN", Ui.DIM);
@@ -1093,6 +1101,8 @@ public class MainActivity extends Activity {
         dim(s, "Version " + BuildConfig.VERSION_NAME);
         s.addView(Ui.button(this, "Nach Updates suchen", Ui.ACCENT, v -> checkUpdate(true)));
         add(s);
+
+        renderFix();
 
         add(Ui.button(this, advanced ? "Erweitert ausblenden" : "Erweitert (Tune-up, Diagnose, Systemrechte …)", Ui.DIM, v -> { advanced = !advanced; render(false); }));
         if (advanced) { renderStatus(); renderInfo(); }
