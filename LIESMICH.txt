@@ -1,0 +1,29 @@
+2H4Y // AUTO-INSTALL  -  2HARD4YOU // MITTELTHUERINGEN 777
+=========================================================
+
+Macht von Windows aus einen USB-Stick zum bootfaehigen Windows-10-Installationsstick.
+
+  1. USB-Stick einstecken, "2H4Y AutoInstall" starten (fragt nach Administratorrechten).
+  2. Stick waehlen. ALLES darauf wird geloescht.
+  3. Haken setzen:
+       - Windows 10 Pro (oder Home) - mit Autoskript
+       - 2H4Y System (eigenes Linux mit Menue)  - Stick ab 16 GB
+       - VOLLAUTOMATIK fuer DIESEN PC (optional, siehe unten)
+  4. ISO: "automatisch von Microsoft laden" oder eigene ISO-Datei.
+  5. STICK BAUEN. Dauert je nach Internet und Stick 20-60 Minuten.
+
+Danach: PC neu starten, Boot-Menue (F12 / F11 / Esc / F8), Stick (UEFI) waehlen.
+
+Autoskript (immer): Sprache Deutsch, Tastatur, Lizenzvertrag, Edition, Datenschutzfragen
+und Online-Konto laufen von allein. Die Partitionsauswahl kommt von Hand
+(Partitionen der INTERNEN Platte loeschen, "Nicht zugewiesener Speicher" > Weiter).
+
+VOLLAUTOMATIK: Nur fuer den PC, an dem du den Stick baust. Seine Windows-Platte wird
+an ihrer Kennung erkannt. Startet dieser PC vom Stick, wird sie nach 20 Sekunden Warnung
+ohne Klick geloescht und Windows 10 installiert. Abbrechen: in den 20 Sekunden ausschalten.
+Laeuft nur einmal. An jedem anderen PC kommt das normale Setup.
+
+Hinweis: Windows formatiert FAT32 nur bis 32 GB - bei groesseren Sticks bleibt der Rest frei.
+Windows 10 bekommt Sicherheitsupdates nur mit ESU (Windows Update > anmelden).
+Protokolle: C:\ProgramData\2H4Y\AutoInstall\
+Updates: Knopf "UPDATE SUCHEN" (GitHub, Orgoner-DE/OrgonerKit, Tags autoinstall-...)
