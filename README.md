@@ -8,7 +8,7 @@ G-Code-Slicer für Bambu Lab Drucker (Windows und Android), offline, auf Deutsch
 
 ## Download
 
-[Version 1.0.0](https://github.com/Orgoner-DE/OrgonerKit/releases/tag/schichtwerk-v1.0.0): `SchichtWerk-Setup-1.0.0.exe` (Windows 10/11, 64 Bit) und `SchichtWerk-1.0.0.apk` (ab Android 8).
+Unter [Releases](https://github.com/Orgoner-DE/OrgonerKit/releases) mit dem Tag `schichtwerk-v…`: `SchichtWerk-Setup-….exe` (Windows 10/11, 64 Bit) und `SchichtWerk-….apk` (ab Android 8).
 
 ## Bauen
 
