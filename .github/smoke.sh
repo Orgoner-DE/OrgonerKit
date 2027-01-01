@@ -22,8 +22,9 @@ tap "Autoverbindung"; sleep 2; shot 02_auto_aus
 tap "Autoverbindung"; sleep 2; shot 03_auto_an
 adb shell am start -n $P/.MainActivity --ei tab 1; sleep 3; shot 04_einfach
 tap "Profi"; sleep 2; shot 05_profi
-tap "Verlauf"; sleep 2; shot 06_verlauf
-tap "Tune-up"; sleep 3; shot 07_tools
+adb shell input swipe 160 560 160 100 300; sleep 1; adb shell input swipe 160 560 160 100 300; sleep 1
+tap "Verlauf & Bericht"; sleep 2; shot 06_verlauf
+tap "Verlauf & Bericht"; sleep 1; tap "Tune-up, Eingriffe & Systemrechte"; sleep 3; shot 07_tools
 adb shell cmd uimode night yes; sleep 2; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity; sleep 6; shot 08_dunkel
 adb shell cmd uimode night no
 adb shell dumpsys batterystats --charged $P 2>/dev/null | grep -iE "wake|bluetooth|scan" | head -30 > $OUT/akku.txt
