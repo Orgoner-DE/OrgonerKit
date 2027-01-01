@@ -30,6 +30,7 @@ adb shell settings get global bluetooth_on >> $OUT/steps.txt
 adb shell input swipe 500 1600 500 500 400; sleep 2; shot 06_status_unten
 adb shell input swipe 500 1600 500 500 400; sleep 2; shot 07_system_karte
 adb shell am start -n $P/.MainActivity --ei tab 0; sleep 3; shot 00_uebersicht
+adb shell cmd uimode night yes; sleep 2; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --ei tab 0; sleep 5; shot 00b_dunkel; adb shell cmd uimode night no; sleep 2; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity --ei tab 0; sleep 5
 adb shell am start -n $P/.MainActivity --ei tab 1; sleep 3; shot 08_protokoll
 adb shell am start -n $P/.MainActivity --ei tab 2; sleep 3; shot 09_fix
 adb shell input swipe 160 560 160 100 300; sleep 1; adb shell input swipe 160 560 160 100 300; sleep 1; adb shell input swipe 160 560 160 100 300; sleep 1; tap "Erweitert"; sleep 3; shot 10_info

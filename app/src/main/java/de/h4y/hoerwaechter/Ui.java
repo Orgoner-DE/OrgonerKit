@@ -2,59 +2,127 @@ package de.h4y.hoerwaechter;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
+import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Ruhiges, modernes Design: dunkles Grau, ein Akzent-Blau, Statusfarben nur wo sie etwas bedeuten. */
+/**
+ * Liquid-Glass-Design (ab 1.8): weicher Farbverlauf als Hintergrund, Milchglas-Karten mit hellem Rand.
+ * Hell (Vorschlag 2A) oder Dunkel (2B) – automatisch nach Handy-Einstellung.
+ */
 public final class Ui {
     private Ui() {}
 
-    public static final int BG = Color.parseColor("#0F1115");
-    public static final int CARD = Color.parseColor("#181B21");
-    public static final int LINE = Color.parseColor("#262A33");
-    public static final int ACCENT = Color.parseColor("#4F8CFF");
-    // Alte Namen bleiben für bestehenden Code – jetzt dezent statt Neon
-    public static final int CYAN = ACCENT;
-    public static final int MAGENTA = Color.parseColor("#8A94A8");
-    public static final int TEXT = Color.parseColor("#F1F3F7");
-    public static final int DIM = Color.parseColor("#8E96A6");
-    public static final int OK = Color.parseColor("#22C55E");
-    public static final int BAD = Color.parseColor("#EF4444");
-    public static final int WARN = Color.parseColor("#F59E0B");
+    public static boolean DARK;
+    public static int BG, CARD, LINE, ACCENT, CYAN, MAGENTA, TEXT, DIM, OK, BAD, WARN, ON_PRIMARY, PRIMARY_BG;
+
+    static { apply(true); }
+
+    /** Einmal pro Activity-Start aufrufen. */
+    public static void init(Context c) {
+        int m = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+        apply(m == Configuration.UI_MODE_NIGHT_YES);
+    }
+
+    private static void apply(boolean dark) {
+        DARK = dark;
+        TEXT = Color.WHITE;
+        if (dark) {
+            BG = Color.parseColor("#070A14");
+            CARD = 0x14FFFFFF;
+            LINE = 0x2EFFFFFF;
+            DIM = 0xB3FFFFFF;
+            OK = Color.parseColor("#34D399");
+            ACCENT = Color.parseColor("#8FB4FF");
+            PRIMARY_BG = 0x29FFFFFF;
+            ON_PRIMARY = Color.WHITE;
+        } else {
+            BG = Color.parseColor("#5B7CFA");
+            CARD = 0x2EFFFFFF;
+            LINE = 0x73FFFFFF;
+            DIM = 0xE6FFFFFF;
+            OK = Color.parseColor("#C6FFE1");
+            ACCENT = Color.WHITE;
+            PRIMARY_BG = 0xEBFFFFFF;
+            ON_PRIMARY = Color.parseColor("#3347C9");
+        }
+        CYAN = ACCENT;
+        MAGENTA = DIM;
+        BAD = Color.parseColor(dark ? "#FF8A8A" : "#FFD6D6");
+        WARN = Color.parseColor(dark ? "#FCD34D" : "#FFEBAD");
+    }
 
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private static final Typeface BOLD = Typeface.create("sans-serif", Typeface.BOLD);
 
     public static int dp(Context c, float v) { return Math.round(v * c.getResources().getDisplayMetrics().density); }
 
     public static int alpha(int color, int a) { return (color & 0x00FFFFFF) | (a << 24); }
+
+    /** Farbverlauf hinter allem – hell: Blau/Violett/Grün, dunkel: Nacht mit Blau/Violett/Türkis. */
+    public static Drawable background() {
+        final boolean dark = DARK;
+        final int base = BG;
+        return new Drawable() {
+            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(Canvas cv) {
+                Rect b = getBounds();
+                float w = b.width(), h = b.height(), r = Math.max(w, h) * 0.55f;
+                cv.drawColor(base);
+                int[][] blobs = dark
+                        ? new int[][]{{80, 8, 0xFF2C6BFF}, {10, 58, 0xFF7B2CFF}, {92, 92, 0xFF00B3A4}}
+                        : new int[][]{{20, 14, 0xFF7FD1FF}, {86, 40, 0xFFB794FF}, {30, 86, 0xFF6EE7B7}};
+                for (int[] bl : blobs) {
+                    float x = w * bl[0] / 100f, y = h * bl[1] / 100f;
+                    p.setShader(new RadialGradient(x, y, r, bl[2], bl[2] & 0x00FFFFFF, Shader.TileMode.CLAMP));
+                    cv.drawCircle(x, y, r, p);
+                }
+            }
+            @Override public void setAlpha(int a) {}
+            @Override public void setColorFilter(ColorFilter cf) {}
+            @Override public int getOpacity() { return PixelFormat.OPAQUE; }
+        };
+    }
 
     public static TextView text(Context c, CharSequence s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);
-        if (bold) t.setTypeface(MEDIUM);
+        if (bold) t.setTypeface(sp >= 20 ? BOLD : MEDIUM);
         t.setLineSpacing(0, 1.2f);
         return t;
     }
 
-    /** Überschriften (früher Monospace) – jetzt klare Sans-Schrift. */
-    public static TextView mono(Context c, CharSequence s, float sp, int color) {
-        TextView t = text(c, s, sp, color, true);
-        t.setLetterSpacing(0.01f);
-        return t;
+    public static TextView mono(Context c, CharSequence s, float sp, int color) { return text(c, s, sp, color, true); }
+
+    public static GradientDrawable glass(Context c, float radiusDp) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(CARD);
+        g.setCornerRadius(dp(c, radiusDp));
+        g.setStroke(dp(c, 1), LINE);
+        return g;
     }
 
     public static GradientDrawable frame(Context c, int fill, int stroke, float radiusDp) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(fill);
-        g.setCornerRadius(dp(c, Math.max(radiusDp, 10)));
+        g.setCornerRadius(dp(c, Math.max(radiusDp, 12)));
         if (stroke != 0) g.setStroke(dp(c, 1), stroke);
         return g;
     }
@@ -64,22 +132,21 @@ public final class Ui {
         l.setOrientation(LinearLayout.VERTICAL);
         int p = dp(c, 18);
         l.setPadding(p, p, p, p);
-        l.setBackground(frame(c, CARD, LINE, 18));
+        l.setBackground(glass(c, 26));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, 0, 0, dp(c, 12));
         l.setLayoutParams(lp);
         return l;
     }
 
-    /** Sanfter Button: getönte Fläche, Ripple beim Antippen. */
     public static TextView button(Context c, String label, int color, View.OnClickListener on) {
-        TextView b = text(c, label, 14, color, true);
+        TextView b = text(c, label, 14, TEXT, true);
         b.setAllCaps(false);
         if (label.equals(label.toUpperCase()) && label.length() > 3) { b.setTextSize(13); b.setLetterSpacing(0.04f); }
         b.setGravity(Gravity.CENTER);
-        int ph = dp(c, 16), pv = dp(c, 12);
+        int ph = dp(c, 16), pv = dp(c, 11);
         b.setPadding(ph, pv, ph, pv);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(alpha(color, 0x40)), frame(c, alpha(color, 0x1F), 0, 12), null));
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), glass(c, 18), null));
         b.setOnClickListener(on);
         b.setClickable(true);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
@@ -88,16 +155,16 @@ public final class Ui {
         return b;
     }
 
-    /** Hauptaktion: gefüllt in Akzentfarbe. */
     public static TextView primary(Context c, String label, View.OnClickListener on) {
-        TextView b = text(c, label, 15, Color.WHITE, true);
+        TextView b = text(c, label, 16, ON_PRIMARY, true);
         b.setGravity(Gravity.CENTER);
-        int ph = dp(c, 18), pv = dp(c, 14);
+        int ph = dp(c, 18), pv = dp(c, 16);
         b.setPadding(ph, pv, ph, pv);
-        b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), frame(c, ACCENT, 0, 14), null));
+        GradientDrawable g = frame(c, PRIMARY_BG, DARK ? LINE : 0, 22);
+        b.setBackground(new RippleDrawable(ColorStateList.valueOf(DARK ? 0x40FFFFFF : 0x333347C9), g, null));
         b.setOnClickListener(on);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(0, dp(c, 14), 0, 0);
+        lp.setMargins(0, dp(c, 4), 0, dp(c, 12));
         b.setLayoutParams(lp);
         return b;
     }
@@ -115,23 +182,19 @@ public final class Ui {
         return v;
     }
 
-    /** Kleine Status-Pille. */
-    public static TextView chip(Context c, String label, boolean on) {
-        return pill(c, label, on ? OK : DIM);
-    }
+    public static TextView chip(Context c, String label, boolean on) { return pill(c, label, on ? OK : DIM); }
 
     public static TextView pill(Context c, String label, int color) {
-        TextView t = text(c, label, 12, color, true);
+        TextView t = text(c, label, 13, color, true);
         int p = dp(c, 10);
         t.setPadding(p, dp(c, 4), p, dp(c, 4));
-        t.setBackground(frame(c, alpha(color, 0x22), 0, 20));
+        t.setBackground(frame(c, alpha(color, 0x2A), 0, 20));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(0, dp(c, 6), dp(c, 6), 0);
         t.setLayoutParams(lp);
         return t;
     }
 
-    /** Farbiger Punkt. */
     public static View dot(Context c, int color, int sizeDp) {
         View v = new View(c);
         GradientDrawable g = new GradientDrawable();
@@ -140,8 +203,29 @@ public final class Ui {
         v.setBackground(g);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp));
         lp.gravity = Gravity.CENTER_VERTICAL;
-        lp.setMargins(0, 0, dp(c, 12), 0);
+        lp.setMargins(0, 0, dp(c, 10), 0);
         v.setLayoutParams(lp);
         return v;
+    }
+
+    /** Statuskreis wie im Entwurf 2B. */
+    public static TextView badge(Context c, String symbol, int color, int sizeDp) {
+        TextView t = text(c, symbol, sizeDp * 0.42f, color, true);
+        t.setGravity(Gravity.CENTER);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColor(alpha(color, 0x40));
+        g.setStroke(dp(c, 1.5f), alpha(color, 0x99));
+        t.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp));
+        lp.gravity = Gravity.CENTER_VERTICAL;
+        lp.setMargins(0, 0, dp(c, 16), 0);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    public static void check(CheckBox cb) {
+        cb.setButtonTintList(ColorStateList.valueOf(Color.WHITE));
+        cb.setTextColor(TEXT);
     }
 }

@@ -57,47 +57,49 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        getWindow().setStatusBarColor(Ui.BG);
-        getWindow().setNavigationBarColor(Ui.BG);
+        Ui.init(this);
+        // Farbverlauf bis hinter Status- und Navigationsleiste
+        getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
         WatchService.createChannels(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Ui.BG);
+        root.setBackground(Ui.background());
+        root.setFitsSystemWindows(true);
 
         // Kopf
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.VERTICAL);
         int p = Ui.dp(this, 16);
         int p20 = Ui.dp(this, 20);
-        head.setPadding(p20, Ui.dp(this, 22), p20, Ui.dp(this, 12));
-        head.addView(Ui.text(this, "Hör-Wächter", 26, Ui.TEXT, true));
-        head.addView(Ui.text(this, "Verbindungsschutz für Hörgeräte", 14, Ui.DIM, false));
+        head.setPadding(p20, Ui.dp(this, 14), p20, Ui.dp(this, 10));
+        head.addView(Ui.text(this, "Hör-Wächter", 30, Ui.TEXT, true));
         root.addView(head);
 
         // Reiter
         LinearLayout tabs = new LinearLayout(this);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
-        tlp.setMargins(Ui.dp(this, 16), 0, Ui.dp(this, 16), Ui.dp(this, 10));
+        tlp.setMargins(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 14));
         tabs.setLayoutParams(tlp);
-        int tp = Ui.dp(this, 4);
+        int tp = Ui.dp(this, 5);
         tabs.setPadding(tp, tp, tp, tp);
-        tabs.setBackground(Ui.frame(this, Ui.CARD, 0, 14));
+        tabs.setBackground(Ui.glass(this, 26));
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
-            TextView t = Ui.text(this, TABS[i], 13, Ui.DIM, true);
+            TextView t = Ui.text(this, TABS[i], 15, Ui.DIM, true);
             t.setSingleLine(true);
             t.setGravity(Gravity.CENTER);
-            t.setPadding(0, Ui.dp(this, 9), 0, Ui.dp(this, 9));
+            t.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
             t.setLayoutParams(lp);
             t.setOnClickListener(v -> { tab = idx; render(true); });
             tabViews[i] = t;
             tabs.addView(t);
         }
-        root.addView(tabs);
-
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         body = new LinearLayout(this);
@@ -105,6 +107,7 @@ public class MainActivity extends Activity {
         body.setPadding(Ui.dp(this, 16), Ui.dp(this, 4), Ui.dp(this, 16), Ui.dp(this, 28));
         scroll.addView(body, new FrameLayout.LayoutParams(-1, -2));
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(tabs);
 
         setContentView(root);
         tab = Math.min(getIntent().getIntExtra("tab", 0), TABS.length - 1);
@@ -226,8 +229,8 @@ public class MainActivity extends Activity {
     private void render(boolean resetScroll) {
         for (int i = 0; i < tabViews.length; i++) {
             boolean on = i == tab;
-            tabViews[i].setTextColor(on ? Ui.TEXT : Ui.DIM);
-            tabViews[i].setBackground(on ? Ui.frame(this, Ui.LINE, 0, 11) : null);
+            tabViews[i].setTextColor(on ? (Ui.DARK ? Ui.TEXT : Ui.ON_PRIMARY) : Ui.DIM);
+            tabViews[i].setBackground(on ? Ui.frame(this, Ui.DARK ? 0x33FFFFFF : 0xF2FFFFFF, 0, 20) : null);
         }
         int y = scroll.getScrollY();
         body.removeAllViews();
@@ -326,7 +329,7 @@ public class MainActivity extends Activity {
     private String signature() {
         StringBuilder sb = new StringBuilder();
         sb.append(tab).append(WatchService.running).append(BtState.get(this).btOn()).append(Healer.busy()).append(Sys.ready());
-        if (tab == 0) for (BtState.Dev d : BtState.get(this).snapshot()) sb.append(d.addr).append(d.connected()).append(d.side);
+        if (tab == 0) { sb.append(System.currentTimeMillis() / 60000); for (BtState.Dev d : BtState.get(this).snapshot()) sb.append(d.addr).append(d.connected()).append(d.side); }
         if (tab == 1) sb.append(EventLog.version(this));
         return sb.toString();
     }
@@ -355,45 +358,81 @@ public class MainActivity extends Activity {
         else if (con == 0) { head = "Nicht verbunden"; sub = Prefs.rangeGuard(this) ? "Verbindet automatisch, sobald die Hörgeräte in Reichweite sind." : "Hörgeräte einschalten oder neu verbinden."; col = Ui.BAD; }
         else { head = "Nur eine Seite verbunden"; sub = Prefs.autoHeal(this) ? "Automatische Wiederverbindung läuft." : "Jetzt neu verbinden."; col = Ui.WARN; }
 
+        // Status-Karte (Entwurf 2B): Kreis + Zustand + seit wann
         LinearLayout hero = Ui.card(this, col);
+        int hp = Ui.dp(this, 22);
+        hero.setPadding(hp, hp, hp, hp);
         LinearLayout hr = Ui.row(this);
         hr.setGravity(Gravity.CENTER_VERTICAL);
-        hr.addView(Ui.dot(this, col, 14));
+        String sym = col == Ui.OK ? "✓" : col == Ui.BAD ? "✕" : col == Ui.WARN ? "!" : "…";
+        hr.addView(Ui.badge(this, sym, col == Ui.DIM ? Ui.TEXT : col, 64));
         LinearLayout ht = new LinearLayout(this);
         ht.setOrientation(LinearLayout.VERTICAL);
-        ht.addView(Ui.text(this, head, 22, Ui.TEXT, true));
-        ht.addView(Ui.text(this, sub, 14, Ui.DIM, false));
+        ht.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        ht.addView(Ui.text(this, head, 24, Ui.TEXT, true));
+        String since = con == devs.size() && !devs.isEmpty() ? connectedSince() : "";
+        ht.addView(Ui.text(this, since.isEmpty() ? sub : since, 15, Ui.DIM, false));
         hr.addView(ht);
         hero.addView(hr);
-
-        for (BtState.Dev d : devs) hero.addView(simpleDeviceRow(d));
-        if (bt.btOn() && !devs.isEmpty() && con < devs.size()) {
-            hero.addView(Ui.primary(this, Healer.busy() ? "Verbindet …" : "Jetzt neu verbinden", v -> reconnectNow()));
-        }
-        if (devs.isEmpty()) hero.addView(Ui.primary(this, "Hörgerät hinzufügen", v -> pickDevices()));
         add(hero);
 
-        // Automatik-Zeile
-        LinearLayout ac = Ui.card(this, Ui.DIM);
+        // Links / Rechts als Liste
+        if (!devs.isEmpty()) {
+            LinearLayout lc = Ui.card(this, Ui.DIM);
+            lc.setPadding(Ui.dp(this, 20), Ui.dp(this, 6), Ui.dp(this, 20), Ui.dp(this, 6));
+            for (int i = 0; i < devs.size(); i++) {
+                BtState.Dev d = devs.get(i);
+                LinearLayout r = Ui.row(this);
+                r.setGravity(Gravity.CENTER_VERTICAL);
+                r.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+                String side = "L".equals(d.side) ? "Links" : "R".equals(d.side) ? "Rechts" : d.name;
+                TextView nm = Ui.text(this, side, 17, Ui.TEXT, false);
+                nm.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+                r.addView(nm);
+                int sc = d.connected() ? Ui.OK : Ui.BAD;
+                r.addView(Ui.dot(this, sc, 10));
+                r.addView(Ui.text(this, d.connected() ? "Verbunden" : "Getrennt", 17, sc, false));
+                r.setOnClickListener(v -> deviceMenu(d));
+                lc.addView(r);
+                if (i < devs.size() - 1) {
+                    View ln = new View(this);
+                    ln.setBackgroundColor(Ui.LINE);
+                    lc.addView(ln, new LinearLayout.LayoutParams(-1, Ui.dp(this, 1)));
+                }
+            }
+            add(lc);
+        }
+
+        // Zwei Kacheln: Abbrüche heute · Automatik
         boolean auto = WatchService.running && Prefs.autoHeal(this) && Prefs.rangeGuard(this);
-        LinearLayout ar = Ui.row(this);
-        ar.setGravity(Gravity.CENTER_VERTICAL);
-        ar.addView(Ui.dot(this, auto ? Ui.OK : Ui.WARN, 10));
-        LinearLayout at = new LinearLayout(this);
-        at.setOrientation(LinearLayout.VERTICAL);
-        at.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        at.addView(Ui.text(this, auto ? "Automatik aktiv" : "Automatik aus", 16, Ui.TEXT, true));
-        at.addView(Ui.text(this, auto ? "Überwacht im Hintergrund und verbindet selbstständig neu." : "Tippen, um Überwachung und automatische Wiederverbindung einzuschalten.", 13, Ui.DIM, false));
-        ar.addView(at);
-        ac.addView(ar);
-        ac.setOnClickListener(v -> {
+        LinearLayout tiles = Ui.row(this);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
+        tl.setMargins(0, 0, Ui.dp(this, 6), Ui.dp(this, 12));
+        LinearLayout.LayoutParams tr = new LinearLayout.LayoutParams(0, -2, 1);
+        tr.setMargins(Ui.dp(this, 6), 0, 0, Ui.dp(this, 12));
+        LinearLayout t1 = Ui.card(this, Ui.DIM);
+        t1.setLayoutParams(tl);
+        t1.addView(Ui.text(this, "Abbrüche heute", 14, Ui.DIM, false));
+        t1.addView(Ui.text(this, String.valueOf(EventLog.stats(EventLog.all(this)).drops24h), 30, Ui.TEXT, true));
+        t1.setOnClickListener(v -> { tab = 1; render(true); });
+        LinearLayout t2 = Ui.card(this, Ui.DIM);
+        t2.setLayoutParams(tr);
+        t2.addView(Ui.text(this, "Automatik", 14, Ui.DIM, false));
+        t2.addView(Ui.text(this, auto ? "An" : "Aus", 30, auto ? Ui.TEXT : Ui.WARN, true));
+        t2.setOnClickListener(v -> {
             if (!auto) {
                 Prefs.setAutoHeal(this, true);
                 Prefs.setRangeGuard(this, true);
                 if (!WatchService.running) toggleMonitor(); else render(false);
             } else { tab = 2; render(true); }
         });
-        add(ac);
+        tiles.addView(t1);
+        tiles.addView(t2);
+        add(tiles);
+
+        // Eine Hauptaktion
+        if (devs.isEmpty()) add(Ui.primary(this, "Hörgerät hinzufügen", v -> pickDevices()));
+        else if (bt.btOn()) add(Ui.primary(this, Healer.busy() ? "Verbindet …" : "Neu verbinden", v -> reconnectNow()));
 
         // Nur echte Hinweise, höchstens drei
         if (lastTune != null) {
@@ -421,6 +460,21 @@ public class MainActivity extends Activity {
             TextView more = Ui.button(this, "Hörgerät hinzufügen oder ändern", Ui.ACCENT, v -> pickDevices());
             add(more);
         }
+    }
+
+    /** „seit 3 Std. 12 Min.“ – ab dem letzten Abbruch/Wiederverbinden bzw. Wächter-Start. */
+    private String connectedSince() {
+        long t = WatchService.running ? WatchService.startedAt : 0;
+        List<EventLog.Ev> ev = EventLog.all(this);
+        for (int i = ev.size() - 1; i >= 0; i--) {
+            String ty = ev.get(i).type;
+            if (EventLog.BACK.equals(ty) || EventLog.DROP.equals(ty) || EventLog.BT_ON.equals(ty)) { t = Math.max(t, ev.get(i).t); break; }
+        }
+        if (t <= 0) return "";
+        long m = (System.currentTimeMillis() - t) / 60000;
+        if (m < 1) return "gerade eben verbunden";
+        if (m < 60) return "seit " + m + " Min.";
+        return "seit " + (m / 60) + " Std. " + (m % 60) + " Min.";
     }
 
     private View simpleDeviceRow(BtState.Dev d) {
@@ -663,12 +717,14 @@ public class MainActivity extends Activity {
 
     private void automationToggles(LinearLayout c) {
         CheckBox a = new CheckBox(this);
+        Ui.check(a);
         a.setText("Nach jedem Neustart automatisch starten");
         a.setTextColor(Ui.TEXT);
         a.setChecked(Prefs.autoSys(this));
         a.setOnCheckedChangeListener((b, v) -> Prefs.setAutoSys(this, v));
         c.addView(a);
         CheckBox d = new CheckBox(this);
+        Ui.check(d);
         d.setText("Kabelloses Debugging nach dem Start wieder ausschalten (niemand im WLAN kann sich verbinden)");
         d.setTextColor(Ui.TEXT);
         d.setChecked(Prefs.debugOff(this));
@@ -731,6 +787,8 @@ public class MainActivity extends Activity {
         });
 
         CheckBox ah = new CheckBox(this);
+
+        Ui.check(ah);
         ah.setText("Auto-Reparatur: bei Abbruch Bluetooth automatisch neu starten");
         ah.setTextColor(auto ? Ui.OK : Ui.TEXT);
         ah.setChecked(auto);
@@ -742,6 +800,7 @@ public class MainActivity extends Activity {
         c.addView(ah);
         if (auto) {
             CheckBox one = new CheckBox(this);
+            Ui.check(one);
             one.setText("Nur wenn eine Seite fehlt (empfohlen – Ladegerät löst dann keinen Neustart aus)");
             one.setTextColor(Ui.TEXT);
             one.setChecked(Prefs.healOneSide(this));
@@ -867,6 +926,7 @@ public class MainActivity extends Activity {
         LinearLayout lc = Ui.card(this, Ui.DIM);
         boolean raw = Prefs.showRaw(this);
         CheckBox cb = new CheckBox(this);
+        Ui.check(cb);
         cb.setText("Alle Einzelmeldungen anzeigen (ACL/ASHA/LE)");
         cb.setTextColor(Ui.DIM);
         cb.setChecked(raw);
@@ -1009,6 +1069,7 @@ public class MainActivity extends Activity {
             boolean done = Prefs.checked(this, key);
             LinearLayout c = Ui.card(this, done ? Ui.OK : Ui.CYAN);
             CheckBox cb = new CheckBox(this);
+            Ui.check(cb);
             cb.setText("Schritt " + s[0] + " · " + s[1].charAt(0) + s[1].substring(1).toLowerCase(Locale.GERMANY).replace("akustiker", "Akustiker").replace("bluetooth", "Bluetooth").replace("app", "App"));
             cb.setTextColor(done ? Ui.OK : Ui.CYAN);
             cb.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
@@ -1081,18 +1142,21 @@ public class MainActivity extends Activity {
         title(s, "EINSTELLUNGEN", Ui.DIM);
         boolean auto = Prefs.autoHeal(this) && Prefs.rangeGuard(this);
         CheckBox a = new CheckBox(this);
+        Ui.check(a);
         a.setText("Automatisch neu verbinden");
         a.setTextColor(Ui.TEXT);
         a.setChecked(auto);
         a.setOnCheckedChangeListener((b, v) -> { Prefs.setAutoHeal(this, v); Prefs.setRangeGuard(this, v); if (v && !WatchService.running) toggleMonitor(); });
         s.addView(a);
         CheckBox n = new CheckBox(this);
+        Ui.check(n);
         n.setText("Benachrichtigen, wenn ein Hörgerät die Verbindung verliert");
         n.setTextColor(Ui.TEXT);
         n.setChecked(Prefs.alarmOn(this));
         n.setOnCheckedChangeListener((b, v) -> Prefs.setAlarmOn(this, v));
         s.addView(n);
         CheckBox u = new CheckBox(this);
+        Ui.check(u);
         u.setText("Updates automatisch suchen");
         u.setTextColor(Ui.TEXT);
         u.setChecked(Prefs.autoUpdate(this));
@@ -1114,6 +1178,7 @@ public class MainActivity extends Activity {
         para(u, "Hör-Wächter " + BuildConfig.VERSION_NAME + " (Code " + BuildConfig.VERSION_CODE + ")");
         fullButton(u, "JETZT NACH UPDATES SUCHEN", Ui.CYAN, v -> checkUpdate(true));
         CheckBox au = new CheckBox(this);
+        Ui.check(au);
         au.setText("Beim Start automatisch nach Updates suchen");
         au.setTextColor(Ui.TEXT);
         au.setChecked(Prefs.autoUpdate(this));
@@ -1126,6 +1191,7 @@ public class MainActivity extends Activity {
         LinearLayout a = Ui.card(this, Ui.MAGENTA);
         title(a, "ALARM", Ui.MAGENTA);
         CheckBox al = new CheckBox(this);
+        Ui.check(al);
         al.setText("Benachrichtigung bei Verbindungsabbruch");
         al.setTextColor(Ui.TEXT);
         al.setChecked(Prefs.alarmOn(this));
