@@ -378,7 +378,11 @@ public class MainActivity extends Activity {
     private void continueSetup() {
         setupStep = 2;
         if (!WatchService.running && BtState.get(this).hasConnectPerm()) { Prefs.setMonitorOn(this, true); WatchService.start(this); }
-        if (!Actions.selfBatteryFree(this)) Actions.requestSelfBatteryFree(this); // System fragt einmal nach
+        if (!Actions.selfBatteryFree(this) && !battRequested) { // System fragt genau einmal nach
+            battRequested = true;
+            Prefs.setBattAsked(this, BuildConfig.VERSION_CODE);
+            Actions.requestSelfBatteryFree(this);
+        }
         else { setupStep = 3; setupAfterBattery(); }
     }
 
@@ -398,8 +402,11 @@ public class MainActivity extends Activity {
     }
 
     /** Wurde die Akku-Ausnahme abgelehnt, fragt die App pro Version höchstens einmal erneut. */
+    private static boolean battRequested;
+
     private void batteryOncePerVersion() {
-        if (Actions.selfBatteryFree(this) || Prefs.battAsked(this) >= BuildConfig.VERSION_CODE) return;
+        if (battRequested || Actions.selfBatteryFree(this) || Prefs.battAsked(this) >= BuildConfig.VERSION_CODE) return;
+        battRequested = true;
         Prefs.setBattAsked(this, BuildConfig.VERSION_CODE);
         Actions.requestSelfBatteryFree(this);
     }
