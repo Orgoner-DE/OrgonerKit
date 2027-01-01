@@ -6,7 +6,7 @@ import android.content.pm.PackageManager;
 import android.provider.Settings;
 
 /**
- * Einmal-Einrichtung: Nach der ersten Shizuku-Freigabe erhält der Hör-Wächter WRITE_SECURE_SETTINGS.
+ * Einmal-Einrichtung: Nach der ersten Shizuku-Freigabe erhält der Simple Device Connect WRITE_SECURE_SETTINGS.
  * Damit schaltet er „Kabelloses Debugging“ selbst ein (Neustart → Shizuku startet automatisch)
  * und nach dem Start wieder aus (niemand im WLAN kann sich verbinden).
  */

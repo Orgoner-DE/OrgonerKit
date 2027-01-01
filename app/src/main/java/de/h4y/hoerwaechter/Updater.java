@@ -97,7 +97,7 @@ public class Updater {
 
     private static void download(Activity act, Info inf) {
         if (Build.VERSION.SDK_INT >= 26 && !act.getPackageManager().canRequestPackageInstalls()) {
-            Toast.makeText(act, "Bitte \"Unbekannte Apps installieren\" für Hör-Wächter erlauben, dann erneut auf Update tippen.", Toast.LENGTH_LONG).show();
+            Toast.makeText(act, "Bitte \"Unbekannte Apps installieren\" für Simple Device Connect erlauben, dann erneut auf Update tippen.", Toast.LENGTH_LONG).show();
             try {
                 act.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                         Uri.parse("package:" + act.getPackageName())));
@@ -106,10 +106,10 @@ public class Updater {
         }
         DownloadManager dm = (DownloadManager) act.getSystemService(Context.DOWNLOAD_SERVICE);
         DownloadManager.Request rq = new DownloadManager.Request(Uri.parse(inf.apkUrl));
-        rq.setTitle("Hör-Wächter Update");
+        rq.setTitle("Simple Device Connect Update");
         rq.setMimeType("application/vnd.android.package-archive");
         rq.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-        rq.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "HoerWaechter-" + inf.code + ".apk");
+        rq.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "SimpleDeviceConnect-" + inf.code + ".apk");
         final long id = dm.enqueue(rq);
         Toast.makeText(act, "Update wird geladen …", Toast.LENGTH_SHORT).show();
         BroadcastReceiver rc = new BroadcastReceiver() {

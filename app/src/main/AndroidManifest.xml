@@ -47,7 +47,7 @@
     </queries>
 
     <application
-        android:label="Hör-Wächter"
+        android:label="Simple Device Connect"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
         android:theme="@android:style/Theme.Material.NoActionBar">

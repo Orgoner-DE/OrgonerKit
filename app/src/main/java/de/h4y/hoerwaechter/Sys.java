@@ -12,7 +12,7 @@ import rikka.shizuku.Shizuku;
 
 /**
  * System-Modus über Shizuku: verbindet den SysService (Shell-Rechte) und stellt Aufrufe bereit.
- * Alles ist optional – ohne Shizuku arbeitet der Hör-Wächter wie bisher.
+ * Alles ist optional – ohne Shizuku arbeitet der Simple Device Connect wie bisher.
  */
 public final class Sys {
     private Sys() {}
@@ -161,9 +161,15 @@ public final class Sys {
             EventLog.add(c, EventLog.HEAL, addr, name, "System: " + res.replace('\n', ' '), 0);
             if (r != null) r.done(res);
         }, s -> {
-            String a = s.profileAction(addr, ASHA, action);
-            String b = s.profileAction(addr, LE, action);
-            return a + "\n" + b;
+            // Profile passend zum Gerätetyp (Hörgeräte: ASHA/LE, Audio: A2DP/Headset, Eingabe: HID …)
+            StringBuilder sb = new StringBuilder();
+            for (int p : DevType.profiles(DevType.of(c, addr))) {
+                String res = s.profileAction(addr, p, action);
+                if (res.contains("nicht verfügbar") && !"state".equals(action)) continue;
+                if (sb.length() > 0) sb.append('\n');
+                sb.append(res);
+            }
+            return sb.length() == 0 ? "Kein passendes Profil auf diesem Handy" : sb.toString();
         });
     }
 

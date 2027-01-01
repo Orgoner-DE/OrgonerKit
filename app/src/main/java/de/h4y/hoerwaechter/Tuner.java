@@ -64,7 +64,7 @@ public final class Tuner {
         out.add(free
                 ? new Item(OK, "Akku-Optimierung aus", "Android beendet den Wächter nicht.", FIX_NONE)
                 : new Item(WARN, "Akku-Optimierung an", "Android/HyperOS kann den Wächter beenden – mit einem Tipp freigeben.", FIX_BATTERY));
-        if (hyperOs()) out.add(new Item(INFO, "Xiaomi/Poco: Autostart", "Autostart für den Hör-Wächter und die Hörgeräte-App erlauben (lässt sich nur von Hand setzen).", FIX_AUTOSTART));
+        if (hyperOs()) out.add(new Item(INFO, "Xiaomi/Poco: Autostart", "Autostart für den Simple Device Connect und die Hörgeräte-App erlauben (lässt sich nur von Hand setzen).", FIX_AUTOSTART));
 
         // 4) Unsichtbar (Stealth)
         out.add(stealth(a));

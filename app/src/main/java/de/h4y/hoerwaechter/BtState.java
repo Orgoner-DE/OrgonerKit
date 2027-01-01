@@ -178,6 +178,7 @@ public final class BtState {
             try {
                 BluetoothDevice d = ad.getRemoteDevice(addr);
                 v.name = name(d);
+                Prefs.setDevTypeGuess(app, addr, DevType.guess(d, v.name));
                 if (hasConnectPerm()) {
                     Boolean r = reflectConnected(d);
                     v.acl = r != null ? r : Boolean.TRUE.equals(aclMap.get(addr));

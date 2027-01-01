@@ -134,6 +134,35 @@ public final class Prefs {
         if (!profileDev(c, addr)) sp(c).edit().putBoolean("prof_" + addr, true).apply();
     }
 
+    // ---- Simple Device Connect 2.0 ----
+    public static int devType(Context c, String addr) { return sp(c).getInt("type_" + addr, DevType.AUTO); }
+    public static void setDevType(Context c, String addr, int t) { sp(c).edit().putInt("type_" + addr, t).apply(); }
+    public static int devTypeGuess(Context c, String addr) { return sp(c).getInt("tguess_" + addr, DevType.OTHER); }
+    public static void setDevTypeGuess(Context c, String addr, int t) { if (devTypeGuess(c, addr) != t) sp(c).edit().putInt("tguess_" + addr, t).apply(); }
+
+    /** Aktives Wiederverbinden nach einem Abbruch (Sekunden). */
+    public static int windowSec(Context c) { return sp(c).getInt("win_sec", 30); }
+    public static void setWindowSec(Context c, int v) { sp(c).edit().putInt("win_sec", v).apply(); }
+    /** Abstand der Versuche im Fenster (Sekunden). */
+    public static int gapSec(Context c) { return sp(c).getInt("gap_sec", 10); }
+    public static void setGapSec(Context c, int v) { sp(c).edit().putInt("gap_sec", v).apply(); }
+    /** Passives Warten nach dem Fenster (Minuten, 0 = aus) – danach kein Funkaufwand mehr. */
+    public static int passiveMin(Context c) { return sp(c).getInt("passive_min", 30); }
+    public static void setPassiveMin(Context c, int v) { sp(c).edit().putInt("passive_min", v).apply(); }
+    /** Sicherheits-Prüfung im Hintergrund (Minuten). */
+    public static int pollMin(Context c) { return sp(c).getInt("poll_min", 15); }
+    public static void setPollMin(Context c, int v) { sp(c).edit().putInt("poll_min", v).apply(); }
+    /** Bluetooth-Neustart als letzter Versuch nach dem Fenster. */
+    public static boolean restartLast(Context c) { return sp(c).getBoolean("restart_last", true); }
+    public static void setRestartLast(Context c, boolean v) { sp(c).edit().putBoolean("restart_last", v).apply(); }
+    /** Beim Einschalten des Bildschirms erneut kurz versuchen. */
+    public static boolean screenRetry(Context c) { return sp(c).getBoolean("screen_retry", true); }
+    public static void setScreenRetry(Context c, boolean v) { sp(c).edit().putBoolean("screen_retry", v).apply(); }
+    public static int battAsked(Context c) { return sp(c).getInt("batt_asked", 0); }
+    public static void setBattAsked(Context c, int v) { sp(c).edit().putInt("batt_asked", v).apply(); }
+    public static boolean introDone(Context c) { return sp(c).getBoolean("intro2_done", false); }
+    public static void setIntroDone(Context c) { sp(c).edit().putBoolean("intro2_done", true).apply(); }
+
     // ---- Checkliste ----
     public static boolean checked(Context c, String key) { return sp(c).getBoolean("chk_" + key, false); }
     public static void setChecked(Context c, String key, boolean v) { sp(c).edit().putBoolean("chk_" + key, v).apply(); }

@@ -33,26 +33,27 @@ jobs:
           set -e
           N=${{ github.run_number }}
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/HoerWaechter-1.8.$N.apk
-          cp app/build/outputs/apk/release/app-release.apk out/HoerWaechter.apk
+          cp app/build/outputs/apk/release/app-release.apk out/SimpleDeviceConnect-2.0.$N.apk
+          cp app/build/outputs/apk/release/app-release.apk out/SimpleDeviceConnect.apk
           ls -la out
       - uses: actions/upload-artifact@v4
         with:
           name: apk-test
-          path: out/HoerWaechter.apk
+          path: out/SimpleDeviceConnect.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: HoerWaechter-1.8.${{ github.run_number }}
-          path: out/HoerWaechter-1.8.${{ github.run_number }}.apk
+          name: SimpleDeviceConnect-2.0.${{ github.run_number }}
+          path: out/SimpleDeviceConnect-2.0.${{ github.run_number }}.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: hoer-waechter-${{ github.run_number }}
-          name: Hör-Wächter 1.8.${{ github.run_number }}
+          name: Simple Device Connect 2.0.${{ github.run_number }}
           body: |
             2H4Y // HÖR-WÄCHTER – Bluetooth-Monitor für Hörgeräte (KINDconnect, KINDiLink, KINDwings u. a.).
-            Download: **HoerWaechter.apk** (immer gleicher Name) oder die versionierte APK.
+            Download: **SimpleDeviceConnect.apk** (immer gleicher Name) oder die versionierte APK.
             Zeigt den Verbindungsstatus live, protokolliert Abbrüche mit Ausfallzeit, führt durch die Fix-Checkliste.
-            Neu in 1.8: Liquid-Glass-Design – hell oder dunkel automatisch, Reiter unten, Status wie im Entwurf 2A/2B.
+            Neu in 2.0: Simple Device Connect – Bluetooth-Verbindungs-Monitor für jedes Gerät (Hörgeräte, Kopfhörer, Maus, Tastatur, Auto, TV, Uhr). Start-Intro, ein Schalter „Autoverbindung“ (30 s Wiederverbinden), akkuschonend ohne Dauer-Scan, Einstellungen Einfach/Profi.
+            Seit 1.8: Liquid-Glass-Design – hell oder dunkel automatisch, Reiter unten, Status wie im Entwurf 2A/2B.
             Seit 1.7: einfacher und stabiler – 3 Reiter, Expertenfunktionen unter „Erweitert“, kein Eingriff während Telefonaten, „Bluetooth bleibt an“ und WLAN-Boost entfernt.
             Seit 1.6: neues, ruhiges Design – klare Übersicht, Expertenfunktionen unter „Mehr“, flüssigere Anzeige.
             Seit 1.5: „Bluetooth bleibt an“ und WLAN-Boost.
@@ -62,8 +63,8 @@ jobs:
             Seit 1.1: Eingreifen – Bluetooth neu starten (auch automatisch bei Abbruch), Verbindung anstoßen, Kopplung entfernen und neu koppeln.
             Steuert keine Hörgeräte-Funktionen (Lautstärke, Programme).
           files: |
-            out/HoerWaechter.apk
-            out/HoerWaechter-1.8.${{ github.run_number }}.apk
+            out/SimpleDeviceConnect.apk
+            out/SimpleDeviceConnect-2.0.${{ github.run_number }}.apk
 
   # Rauchtest: echte Android-Emulatoren, ohne Shizuku – Screenshots landen im Branch hoer-waechter-tests-apiNN
   smoketest:
@@ -91,7 +92,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash .github/smoke.sh ${{ matrix.api }} out/HoerWaechter.apk
+          script: bash .github/smoke.sh ${{ matrix.api }} out/SimpleDeviceConnect.apk
       - name: Ergebnisse veröffentlichen
         if: always()
         run: |

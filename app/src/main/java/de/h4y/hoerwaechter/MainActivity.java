@@ -31,7 +31,10 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private static final String[] TABS = {"Übersicht", "Verlauf", "Hilfe"};
+    private static final String[] TABS = {"Start", "Einstellungen"};
+    private boolean pro;
+    private String openSec;
+    private int setupStep;
     private boolean advanced;
     private String lastSig = "";
     private int tab = 0;
@@ -76,7 +79,7 @@ public class MainActivity extends Activity {
         int p = Ui.dp(this, 16);
         int p20 = Ui.dp(this, 20);
         head.setPadding(p20, Ui.dp(this, 14), p20, Ui.dp(this, 10));
-        head.addView(Ui.text(this, "Hör-Wächter", 30, Ui.TEXT, true));
+        head.addView(Ui.text(this, "Simple Device Connect", 26, Ui.TEXT, true));
         root.addView(head);
 
         // Reiter
@@ -109,14 +112,17 @@ public class MainActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         root.addView(tabs);
 
-        setContentView(root);
+        FrameLayout stage = new FrameLayout(this);
+        stage.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(stage);
+        showSplash(stage);
         tab = Math.min(getIntent().getIntExtra("tab", 0), TABS.length - 1);
         askPermissions();
         BtState.get(this).connectProxies();
         Sys.init(this);
         Sys.setOnChange(() -> { if (visible && tab == 0) render(false); });
         Sys.tryBind();
-        if (Prefs.firstStart(this)) { tuneShown = true; showIntro(); }
+        tuneShown = true;
     }
 
     @Override protected void onNewIntent(Intent i) {
@@ -132,11 +138,9 @@ public class MainActivity extends Activity {
         h.removeCallbacks(tick);
         h.postDelayed(tick, 1200);
         if (!updateChecked && Prefs.autoUpdate(this)) { updateChecked = true; checkUpdate(false); }
-        // Automatisches Tune-up nach der Installation (sobald die Einführung durch ist)
-        if (!tuneShown && !Prefs.tuneDone(this) && !Prefs.firstStart(this) && BtState.get(this).hasConnectPerm()) {
-            tuneShown = true;
-            h.postDelayed(() -> runTuneUp(true), 900);
-        }
+        // Tune-up still im Hintergrund (Ergebnisse nur unter Profi)
+        if (lastTune == null && BtState.get(this).hasConnectPerm()) h.postDelayed(() -> { if (!isFinishing()) lastTune = Tuner.run(this); }, 1500);
+        if (setupStep == 2) { setupStep = 3; h.postDelayed(this::setupAfterBattery, 400); }
     }
 
     private boolean tuneShown;
@@ -150,12 +154,11 @@ public class MainActivity extends Activity {
         render(false);
         if (!dialog) { toastLong("Tune-up fertig: " + Tuner.okCount(lastTune) + " OK, " + Tuner.warnCount(lastTune) + " Hinweis(e)"); return; }
         StringBuilder b = new StringBuilder();
-        for (Tuner.Item i : lastTune) b.append(i.state == Tuner.OK ? "✓ " : i.state == Tuner.WARN ? "⚠ " : "• ").append(i.title).append('\n');
+        for (Tuner.Item i : lastTune) if (i.fix != Tuner.FIX_BATTERY) b.append(i.state == Tuner.OK ? "✓ " : i.state == Tuner.WARN ? "⚠ " : "• ").append(i.title).append('\n');
         AlertDialog.Builder d = new AlertDialog.Builder(this)
                 .setTitle("Tune-up erledigt")
                 .setMessage("Automatisch eingerichtet – getrennte Hörgeräte verbinden sich von selbst wieder, sobald sie in Reichweite sind.\n\n" + b)
                 .setPositiveButton("OK", null);
-        if (!Actions.selfBatteryFree(this)) d.setNeutralButton("Akku freigeben", (x, y) -> Actions.requestSelfBatteryFree(this));
         d.show();
     }
 
@@ -173,14 +176,13 @@ public class MainActivity extends Activity {
         c.addView(st);
         if (lastTune != null && tab != 2) {
             for (Tuner.Item i : lastTune) {
-                if (i.state == Tuner.OK) continue;
+                if (i.state == Tuner.OK || i.fix == Tuner.FIX_BATTERY) continue;
                 int col = i.state == Tuner.WARN ? Ui.WARN : Ui.DIM;
                 TextView t = Ui.mono(this, (i.state == Tuner.WARN ? "⚠ " : "• ") + i.title.toUpperCase(Locale.GERMANY), 11, col);
                 t.setPadding(0, Ui.dp(this, 10), 0, 0);
                 c.addView(t);
                 dim(c, i.detail);
                 switch (i.fix) {
-                    case Tuner.FIX_BATTERY: fullButton(c, "AKKU FREIGEBEN", Ui.WARN, v -> Actions.requestSelfBatteryFree(this)); break;
                     case Tuner.FIX_AUTOSTART: fullButton(c, "AUTOSTART ÖFFNEN", Ui.CYAN, v -> Actions.autostart(this)); break;
                     case Tuner.FIX_BT: fullButton(c, "BLUETOOTH-EINSTELLUNGEN", Ui.CYAN, v -> Actions.bluetooth(this)); break;
                     case Tuner.FIX_WIFI: fullButton(c, "WLAN-EINSTELLUNGEN", Ui.CYAN, v -> {
@@ -221,7 +223,7 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int rc, String[] perms, int[] res) {
         super.onRequestPermissionsResult(rc, perms, res);
         BtState.get(this).connectProxies();
-        h.postDelayed(() -> render(true), 800);
+        h.postDelayed(() -> { render(true); if (setupStep == 1) continueSetup(); }, 800);
     }
 
     // ------------------------------------------------------------------ Darstellung
@@ -237,8 +239,7 @@ public class MainActivity extends Activity {
         lastSig = signature();
         switch (tab) {
             case 0: renderOverview(); break;
-            case 1: renderLog(); break;
-            default: renderHelp(); break;
+            default: renderSettings(); break;
         }
         if (resetScroll) scroll.scrollTo(0, 0);
         else scroll.post(() -> scroll.scrollTo(0, y));
@@ -314,11 +315,10 @@ public class MainActivity extends Activity {
         String le = bt.leAudioSupport();
         line(sb, "LE Audio", le, le.startsWith("ja") ? Ui.OK : Ui.DIM);
         boolean free = Actions.selfBatteryFree(this);
-        line(sb, "Akku-Optimierung Hör-Wächter", free ? "aus (gut)" : "AN – Wächter kann beendet werden", free ? Ui.OK : Ui.WARN);
+        line(sb, "Akku-Schonung", "fest eingebaut", Ui.OK);
         TextView dt = Ui.text(this, sb, 13, Ui.TEXT, false);
         dt.setPadding(0, Ui.dp(this, 6), 0, 0);
         dc.addView(dt);
-        if (!free) fullButton(dc, "AKKU-OPTIMIERUNG FÜR HÖR-WÄCHTER AUS", Ui.WARN, v -> Actions.requestSelfBatteryFree(this));
         dim(dc, "Eingriffe laufen über Bluetooth-Neustart, Anstoßen und Kopplung. Profile direkt schalten oder Hörgeräte steuern kann eine normale App unter Android nicht (dafür bräuchte sie Systemrechte).");
         add(dc);
     }
@@ -334,12 +334,84 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
+    // ------------------------------------------------------------------ INTRO + EINRICHTUNG
+
+    /** Start-Intro: aus dem Dunkeln wird es hell, währenddessen lädt alles im Hintergrund. */
+    private void showSplash(FrameLayout stage) {
+        FrameLayout sp = new FrameLayout(this);
+        sp.setBackgroundColor(android.graphics.Color.BLACK);
+        sp.setClickable(true);
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.setGravity(Gravity.CENTER);
+        TextView logo = Ui.badge(this, "ᛒ", android.graphics.Color.WHITE, 96);
+        ((LinearLayout.LayoutParams) logo.getLayoutParams()).setMargins(0, 0, 0, Ui.dp(this, 22));
+        mid.addView(logo);
+        TextView name = Ui.text(this, "Simple Device Connect", 26, android.graphics.Color.WHITE, true);
+        name.setGravity(Gravity.CENTER);
+        mid.addView(name);
+        TextView sub = Ui.text(this, "Bluetooth. Verbunden bleiben.", 15, 0xCCFFFFFF, false);
+        sub.setGravity(Gravity.CENTER);
+        mid.addView(sub);
+        mid.setAlpha(0f);
+        sp.addView(mid, new FrameLayout.LayoutParams(-1, -1));
+        stage.addView(sp, new FrameLayout.LayoutParams(-1, -1));
+        mid.animate().alpha(1f).setDuration(500).start();
+        // Schwarz → Glas-Verlauf
+        sp.animate().alpha(0f).setStartDelay(900).setDuration(700).withEndAction(() -> {
+            stage.removeView(sp);
+            if (!Prefs.introDone(this)) firstRunSetup();
+            else batteryOncePerVersion();
+        }).start();
+    }
+
+    /** Einmalige Einrichtung – Akku ist fest eingebaut, nicht wählbar. */
+    private void firstRunSetup() {
+        Prefs.setIntroDone(this);
+        Prefs.setSeenIntro(this);
+        Prefs.setAutoHeal(this, true);
+        Prefs.setRangeGuard(this, true);
+        setupStep = 1;
+        if (BtState.get(this).hasConnectPerm()) continueSetup(); else askPermissions();
+    }
+
+    private void continueSetup() {
+        setupStep = 2;
+        if (!WatchService.running && BtState.get(this).hasConnectPerm()) { Prefs.setMonitorOn(this, true); WatchService.start(this); }
+        if (!Actions.selfBatteryFree(this)) Actions.requestSelfBatteryFree(this); // System fragt einmal nach
+        else { setupStep = 3; setupAfterBattery(); }
+    }
+
+    private void setupAfterBattery() {
+        setupStep = 0;
+        Prefs.setBattAsked(this, BuildConfig.VERSION_CODE);
+        boolean xiaomi = Build.MANUFACTURER.toLowerCase(Locale.ROOT).contains("xiaomi") || !sysProp("ro.miui.ui.version.name").isEmpty();
+        Runnable next = () -> { if (Prefs.watched(this).isEmpty()) pickDevices(); };
+        if (xiaomi) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Noch ein Schritt für Xiaomi/Poco")
+                    .setMessage("Damit die Verbindung auch im Hintergrund gehalten wird: Autostart für Simple Device Connect einschalten.")
+                    .setPositiveButton("Autostart öffnen", (d, w) -> Actions.autostart(this))
+                    .setOnDismissListener(d -> next.run())
+                    .show();
+        } else next.run();
+    }
+
+    /** Wurde die Akku-Ausnahme abgelehnt, fragt die App pro Version höchstens einmal erneut. */
+    private void batteryOncePerVersion() {
+        if (Actions.selfBatteryFree(this) || Prefs.battAsked(this) >= BuildConfig.VERSION_CODE) return;
+        Prefs.setBattAsked(this, BuildConfig.VERSION_CODE);
+        Actions.requestSelfBatteryFree(this);
+    }
+
+    // ------------------------------------------------------------------ START
+
     private void renderOverview() {
         BtState bt = BtState.get(this);
         if (!bt.hasConnectPerm()) {
             LinearLayout c = Ui.card(this, Ui.WARN);
-            c.addView(Ui.text(this, "Berechtigung benötigt", 17, Ui.TEXT, true));
-            para(c, "Damit der Hör-Wächter die Verbindung sehen kann, braucht er „Geräte in der Nähe“.");
+            c.addView(Ui.text(this, "Berechtigung benötigt", 18, Ui.TEXT, true));
+            para(c, "Damit die App sehen kann, ob deine Geräte verbunden sind, braucht sie „Geräte in der Nähe“.");
             c.addView(Ui.primary(this, "Erlauben", v -> askPermissions()));
             add(c);
             return;
@@ -348,24 +420,24 @@ public class MainActivity extends Activity {
         int con = 0;
         for (BtState.Dev d : devs) if (d.connected()) con++;
 
-        // Status-Karte
         String head, sub;
         int col;
-        if (!bt.btOn()) { head = "Bluetooth ist aus"; sub = Prefs.btKeepOn(this) ? "Wird automatisch wieder eingeschaltet …" : "Bitte Bluetooth einschalten."; col = Ui.BAD; }
-        else if (Healer.busy()) { head = "Verbindet neu …"; sub = "Bluetooth wird neu gestartet."; col = Ui.ACCENT; }
-        else if (devs.isEmpty()) { head = "Kein Hörgerät zugeordnet"; sub = "Verbundene Hörgeräte erscheinen automatisch."; col = Ui.DIM; }
-        else if (con == devs.size()) { head = devs.size() == 1 ? "Verbunden" : "Beide verbunden"; sub = "Alles in Ordnung."; col = Ui.OK; }
-        else if (con == 0) { head = "Nicht verbunden"; sub = Prefs.rangeGuard(this) ? "Verbindet automatisch, sobald die Hörgeräte in Reichweite sind." : "Hörgeräte einschalten oder neu verbinden."; col = Ui.BAD; }
-        else { head = "Nur eine Seite verbunden"; sub = Prefs.autoHeal(this) ? "Automatische Wiederverbindung läuft." : "Jetzt neu verbinden."; col = Ui.WARN; }
+        boolean auto = Prefs.autoHeal(this) && WatchService.running;
+        if (!bt.btOn()) { head = "Bluetooth ist aus"; sub = "Bitte Bluetooth einschalten."; col = Ui.BAD; }
+        else if (Healer.busy()) { head = "Verbindet neu …"; sub = "Einen Moment."; col = Ui.TEXT; }
+        else if (devs.isEmpty()) { head = "Kein Gerät gewählt"; sub = "Wähle, was verbunden bleiben soll."; col = Ui.TEXT; }
+        else if (con == devs.size()) { head = devs.size() == 1 ? "Verbunden" : "Alle verbunden"; sub = "Alles in Ordnung."; col = Ui.OK; }
+        else if (con == 0) { head = "Getrennt"; sub = auto ? "Verbindet automatisch, sobald möglich." : "Autoverbindung ist aus."; col = Ui.BAD; }
+        else { head = con + " von " + devs.size() + " verbunden"; sub = auto ? "Verbindet automatisch neu …" : "Autoverbindung ist aus."; col = Ui.WARN; }
 
-        // Status-Karte (Entwurf 2B): Kreis + Zustand + seit wann
+        // Status
         LinearLayout hero = Ui.card(this, col);
         int hp = Ui.dp(this, 22);
         hero.setPadding(hp, hp, hp, hp);
         LinearLayout hr = Ui.row(this);
         hr.setGravity(Gravity.CENTER_VERTICAL);
-        String sym = col == Ui.OK ? "✓" : col == Ui.BAD ? "✕" : col == Ui.WARN ? "!" : "…";
-        hr.addView(Ui.badge(this, sym, col == Ui.DIM ? Ui.TEXT : col, 64));
+        String sym = col == Ui.OK ? "✓" : col == Ui.BAD ? "✕" : col == Ui.WARN ? "!" : "ᛒ";
+        hr.addView(Ui.badge(this, sym, col, 64));
         LinearLayout ht = new LinearLayout(this);
         ht.setOrientation(LinearLayout.VERTICAL);
         ht.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
@@ -376,7 +448,7 @@ public class MainActivity extends Activity {
         hero.addView(hr);
         add(hero);
 
-        // Links / Rechts als Liste
+        // Geräte
         if (!devs.isEmpty()) {
             LinearLayout lc = Ui.card(this, Ui.DIM);
             lc.setPadding(Ui.dp(this, 20), Ui.dp(this, 6), Ui.dp(this, 20), Ui.dp(this, 6));
@@ -385,13 +457,16 @@ public class MainActivity extends Activity {
                 LinearLayout r = Ui.row(this);
                 r.setGravity(Gravity.CENTER_VERTICAL);
                 r.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
-                String side = "L".equals(d.side) ? "Links" : "R".equals(d.side) ? "Rechts" : d.name;
-                TextView nm = Ui.text(this, side, 17, Ui.TEXT, false);
+                int t = DevType.of(this, d.addr);
+                String label = t == DevType.HEARING && !d.side.isEmpty() ? BtState.sideName(d.side) : d.name;
+                TextView nm = Ui.text(this, label, 17, Ui.TEXT, false);
+                nm.setSingleLine(true);
+                nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 nm.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
                 r.addView(nm);
                 int sc = d.connected() ? Ui.OK : Ui.BAD;
                 r.addView(Ui.dot(this, sc, 10));
-                r.addView(Ui.text(this, d.connected() ? "Verbunden" : "Getrennt", 17, sc, false));
+                r.addView(Ui.text(this, d.connected() ? "Verbunden" : "Getrennt", 16, sc, false));
                 r.setOnClickListener(v -> deviceMenu(d));
                 lc.addView(r);
                 if (i < devs.size() - 1) {
@@ -403,63 +478,175 @@ public class MainActivity extends Activity {
             add(lc);
         }
 
-        // Zwei Kacheln: Abbrüche heute · Automatik
-        boolean auto = WatchService.running && Prefs.autoHeal(this) && Prefs.rangeGuard(this);
-        LinearLayout tiles = Ui.row(this);
-        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -2, 1);
-        tl.setMargins(0, 0, Ui.dp(this, 6), Ui.dp(this, 12));
-        LinearLayout.LayoutParams tr = new LinearLayout.LayoutParams(0, -2, 1);
-        tr.setMargins(Ui.dp(this, 6), 0, 0, Ui.dp(this, 12));
-        LinearLayout t1 = Ui.card(this, Ui.DIM);
-        t1.setLayoutParams(tl);
-        t1.addView(Ui.text(this, "Abbrüche heute", 14, Ui.DIM, false));
-        t1.addView(Ui.text(this, String.valueOf(EventLog.stats(EventLog.all(this)).drops24h), 30, Ui.TEXT, true));
-        t1.setOnClickListener(v -> { tab = 1; render(true); });
-        LinearLayout t2 = Ui.card(this, Ui.DIM);
-        t2.setLayoutParams(tr);
-        t2.addView(Ui.text(this, "Automatik", 14, Ui.DIM, false));
-        t2.addView(Ui.text(this, auto ? "An" : "Aus", 30, auto ? Ui.TEXT : Ui.WARN, true));
-        t2.setOnClickListener(v -> {
-            if (!auto) {
-                Prefs.setAutoHeal(this, true);
-                Prefs.setRangeGuard(this, true);
-                if (!WatchService.running) toggleMonitor(); else render(false);
-            } else { tab = 2; render(true); }
+        // Der eine Schalter
+        LinearLayout ac = Ui.card(this, Ui.DIM);
+        LinearLayout ar = Ui.row(this);
+        ar.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout at = new LinearLayout(this);
+        at.setOrientation(LinearLayout.VERTICAL);
+        at.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        at.addView(Ui.text(this, "Autoverbindung", 18, Ui.TEXT, true));
+        at.addView(Ui.text(this, "Hält die Verbindung. Bei Abbruch " + Prefs.windowSec(this) + " s lang automatisch neu verbinden.", 13, Ui.DIM, false));
+        ar.addView(at);
+        android.widget.Switch sw = new android.widget.Switch(this);
+        sw.setChecked(Prefs.autoHeal(this));
+        sw.setThumbTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE));
+        sw.setTrackTintList(android.content.res.ColorStateList.valueOf(Prefs.autoHeal(this) ? Ui.OK : 0x55FFFFFF));
+        sw.setOnCheckedChangeListener((b, v) -> setAuto(v));
+        ar.addView(sw);
+        ac.addView(ar);
+        ac.setOnClickListener(v -> setAuto(!Prefs.autoHeal(this)));
+        add(ac);
+
+        if (devs.isEmpty()) add(Ui.primary(this, "Gerät wählen", v -> pickDevices()));
+        else if (bt.btOn() && con < devs.size()) add(Ui.primary(this, Healer.busy() ? "Verbindet …" : "Jetzt neu verbinden", v -> reconnectNow()));
+    }
+
+    private void setAuto(boolean on) {
+        Prefs.setAutoHeal(this, on);
+        Prefs.setRangeGuard(this, on);
+        if (on && !WatchService.running) { Prefs.setMonitorOn(this, true); WatchService.start(this); }
+        h.postDelayed(() -> render(false), 300);
+    }
+
+    // ------------------------------------------------------------------ EINSTELLUNGEN
+
+    private void renderSettings() {
+        // Einfach | Profi
+        LinearLayout seg = Ui.row(this);
+        int sp = Ui.dp(this, 4);
+        seg.setPadding(sp, sp, sp, sp);
+        seg.setBackground(Ui.glass(this, 22));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
+        slp.setMargins(0, 0, 0, Ui.dp(this, 12));
+        seg.setLayoutParams(slp);
+        String[] lab = {"Einfach", "Profi"};
+        for (int i = 0; i < 2; i++) {
+            final boolean isPro = i == 1;
+            boolean on = pro == isPro;
+            TextView t = Ui.text(this, lab[i], 15, on ? (Ui.DARK ? Ui.TEXT : Ui.ON_PRIMARY) : Ui.DIM, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            t.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+            if (on) t.setBackground(Ui.frame(this, Ui.DARK ? 0x33FFFFFF : 0xF2FFFFFF, 0, 18));
+            t.setOnClickListener(v -> { pro = isPro; render(true); });
+            seg.addView(t);
+        }
+        add(seg);
+        if (pro) renderPro(); else renderSimple();
+    }
+
+    private CheckBox toggleRow(LinearLayout c, String label, boolean on, java.util.function.Consumer<Boolean> set) {
+        CheckBox cb = new CheckBox(this);
+        Ui.check(cb);
+        cb.setText(label);
+        cb.setTextSize(15);
+        cb.setChecked(on);
+        cb.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), 0, Ui.dp(this, 8));
+        cb.setOnCheckedChangeListener((b, v) -> set.accept(v));
+        c.addView(cb);
+        return cb;
+    }
+
+    private void renderSimple() {
+        LinearLayout c = Ui.card(this, Ui.DIM);
+        title(c, "VERBINDUNG", Ui.DIM);
+        toggleRow(c, "Autoverbindung", Prefs.autoHeal(this), this::setAuto);
+        toggleRow(c, "Bei Abbruch benachrichtigen", Prefs.alarmOn(this), v -> Prefs.setAlarmOn(this, v));
+        add(c);
+
+        LinearLayout g = Ui.card(this, Ui.DIM);
+        title(g, "MEINE GERÄTE", Ui.DIM);
+        List<BtState.Dev> devs = BtState.get(this).snapshot();
+        if (devs.isEmpty()) dim(g, "Noch kein Gerät gewählt.");
+        for (BtState.Dev d : devs) {
+            LinearLayout r = Ui.row(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            LinearLayout tx = new LinearLayout(this);
+            tx.setOrientation(LinearLayout.VERTICAL);
+            tx.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+            tx.addView(Ui.text(this, d.name, 16, Ui.TEXT, true));
+            tx.addView(Ui.text(this, DevType.NAME[DevType.of(this, d.addr)], 13, Ui.DIM, false));
+            r.addView(tx);
+            r.addView(Ui.text(this, "›", 22, Ui.DIM, false));
+            r.setOnClickListener(v -> deviceTypeDialog(d));
+            g.addView(r);
+        }
+        g.addView(Ui.button(this, "Gerät hinzufügen", Ui.ACCENT, v -> pickDevices()));
+        add(g);
+
+        LinearLayout u = Ui.card(this, Ui.DIM);
+        title(u, "APP", Ui.DIM);
+        toggleRow(u, "Updates automatisch suchen", Prefs.autoUpdate(this), v -> Prefs.setAutoUpdate(this, v));
+        dim(u, "Version " + BuildConfig.VERSION_NAME + " · Akku-Schonung ist fest eingebaut.");
+        u.addView(Ui.button(this, "Nach Updates suchen", Ui.ACCENT, v -> checkUpdate(true)));
+        add(u);
+    }
+
+    /** Gerätetyp wählen – darauf stellt sich die Wiederverbindung ein. */
+    private void deviceTypeDialog(BtState.Dev d) {
+        int cur = Prefs.devType(this, d.addr);
+        String[] items = DevType.NAME.clone();
+        items[0] = "Automatisch (" + DevType.NAME[Prefs.devTypeGuess(this, d.addr)] + ")";
+        new AlertDialog.Builder(this)
+                .setTitle(d.name)
+                .setSingleChoiceItems(items, cur, (dlg, w) -> { Prefs.setDevType(this, d.addr, w); dlg.dismiss(); render(false); })
+                .setNeutralButton("Entfernen", (x, y) -> { Prefs.removeWatched(this, d.addr); render(false); })
+                .setNegativeButton("Schließen", null)
+                .show();
+    }
+
+    private void choiceRow(LinearLayout c, String label, int cur, int[] opts, String unit, java.util.function.IntConsumer set) {
+        LinearLayout r = Ui.row(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        TextView l = Ui.text(this, label, 15, Ui.TEXT, false);
+        l.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        r.addView(l);
+        TextView v = Ui.pill(this, (cur == 0 && "min".equals(unit) ? "aus" : cur + " " + unit), Ui.TEXT);
+        r.addView(v);
+        r.setOnClickListener(x -> {
+            int i = 0;
+            for (int k = 0; k < opts.length; k++) if (opts[k] == cur) i = k;
+            set.accept(opts[(i + 1) % opts.length]);
+            render(false);
         });
-        tiles.addView(t1);
-        tiles.addView(t2);
-        add(tiles);
+        c.addView(r);
+    }
 
-        // Eine Hauptaktion
-        if (devs.isEmpty()) add(Ui.primary(this, "Hörgerät hinzufügen", v -> pickDevices()));
-        else if (bt.btOn()) add(Ui.primary(this, Healer.busy() ? "Verbindet …" : "Neu verbinden", v -> reconnectNow()));
+    private boolean section(String key, String label) {
+        boolean open = key.equals(openSec);
+        TextView t = Ui.text(this, (open ? "▾  " : "▸  ") + label, 16, Ui.TEXT, true);
+        int p = Ui.dp(this, 18);
+        t.setPadding(p, Ui.dp(this, 16), p, Ui.dp(this, 16));
+        t.setBackground(Ui.glass(this, 20));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, 0, 0, Ui.dp(this, 10));
+        t.setLayoutParams(lp);
+        t.setOnClickListener(v -> { openSec = open ? null : key; render(false); });
+        add(t);
+        return open;
+    }
 
-        // Nur echte Hinweise, höchstens drei
-        if (lastTune != null) {
-            int n = 0;
-            for (Tuner.Item i : lastTune) {
-                if (i.state != Tuner.WARN || n >= 3) continue;
-                n++;
-                LinearLayout w = Ui.card(this, Ui.WARN);
-                w.addView(Ui.text(this, i.title, 15, Ui.WARN, true));
-                dim(w, i.detail);
-                switch (i.fix) {
-                    case Tuner.FIX_BATTERY: w.addView(Ui.button(this, "Freigeben", Ui.WARN, v -> Actions.requestSelfBatteryFree(this))); break;
-                    case Tuner.FIX_AUTOSTART: w.addView(Ui.button(this, "Autostart öffnen", Ui.WARN, v -> Actions.autostart(this))); break;
-                    case Tuner.FIX_BT: w.addView(Ui.button(this, "Bluetooth-Einstellungen", Ui.WARN, v -> Actions.bluetooth(this))); break;
-                    case Tuner.FIX_WIFI: w.addView(Ui.button(this, "WLAN-Einstellungen", Ui.WARN, v -> {
-                        try { startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); } catch (Exception ignored) {}
-                    })); break;
-                    case Tuner.FIX_PERM: w.addView(Ui.button(this, "Erlauben", Ui.WARN, v -> askPermissions())); break;
-                    default: break;
-                }
-                add(w);
-            }
-        }
-        if (!devs.isEmpty()) {
-            TextView more = Ui.button(this, "Hörgerät hinzufügen oder ändern", Ui.ACCENT, v -> pickDevices());
-            add(more);
-        }
+    private void renderPro() {
+        LinearLayout c = Ui.card(this, Ui.DIM);
+        title(c, "AUTOVERBINDUNG", Ui.DIM);
+        toggleRow(c, "Autoverbindung", Prefs.autoHeal(this), this::setAuto);
+        choiceRow(c, "Wiederverbinden nach Abbruch", Prefs.windowSec(this), new int[]{15, 30, 60, 90}, "s", v -> Prefs.setWindowSec(this, v));
+        choiceRow(c, "Abstand der Versuche", Prefs.gapSec(this), new int[]{5, 10, 15}, "s", v -> Prefs.setGapSec(this, v));
+        choiceRow(c, "Danach passiv warten", Prefs.passiveMin(this), new int[]{0, 15, 30, 60, 120}, "min", v -> Prefs.setPassiveMin(this, v));
+        choiceRow(c, "Hintergrund-Prüfung alle", Prefs.pollMin(this), new int[]{5, 15, 30, 60}, "min", v -> Prefs.setPollMin(this, v));
+        toggleRow(c, "Bluetooth-Neustart als letzter Versuch (max. 3×/h, nie im Telefonat)", Prefs.restartLast(this), v -> Prefs.setRestartLast(this, v));
+        toggleRow(c, "Beim Einschalten des Bildschirms erneut versuchen", Prefs.screenRetry(this), v -> Prefs.setScreenRetry(this, v));
+        toggleRow(c, "Bei Abbruch benachrichtigen", Prefs.alarmOn(this), v -> Prefs.setAlarmOn(this, v));
+        dim(c, "Akku: Nach dem Wiederverbinden-Fenster wird nicht weiter gesucht. Gewartet wird nur zeitlich begrenzt und chipseitig – kein Dauer-Scannen.");
+        add(c);
+
+        if (section("log", "Verlauf & Bericht")) renderLog();
+        if (section("fix", "Fehlerbehebung Schritt für Schritt")) renderFix();
+        if (section("tools", "Tune-up, Eingriffe & Systemrechte")) renderStatus();
+        if (section("app", "App, Update & Info")) renderInfo();
     }
 
     /** „seit 3 Std. 12 Min.“ – ab dem letzten Abbruch/Wiederverbinden bzw. Wächter-Start. */
@@ -661,7 +848,7 @@ public class MainActivity extends Activity {
                         });
                     }).start();
                 });
-                dim(c, "Danach musst du nichts mehr einrichten: Nach jedem Neustart schaltet der Hör-Wächter das Kabellose Debugging ein, Shizuku startet von selbst (Version mit „Start on boot“), und der Hör-Wächter schaltet das Debugging danach wieder aus.");
+                dim(c, "Danach musst du nichts mehr einrichten: Nach jedem Neustart schaltet der Simple Device Connect das Kabellose Debugging ein, Shizuku startet von selbst (Version mit „Start on boot“), und der Simple Device Connect schaltet das Debugging danach wieder aus.");
             } else {
                 automationToggles(c);
             }
@@ -672,7 +859,7 @@ public class MainActivity extends Activity {
                 for (BtState.Dev d : ds) Sys.profile(this, d.addr, d.name, "allow", res -> toastLong(d.name + ": " + res.replace('\n', ' ')));
             });
         } else {
-            dim(c, "Holt der App Systemrechte ohne Root und ohne Anmeldung – über die kostenlose App Shizuku und „Kabelloses Debugging“. Danach kann der Hör-Wächter die Hörgeräte-Verbindung direkt schalten.");
+            dim(c, "Holt der App Systemrechte ohne Root und ohne Anmeldung – über die kostenlose App Shizuku und „Kabelloses Debugging“. Danach kann der Simple Device Connect die Hörgeräte-Verbindung direkt schalten.");
             if (!inst) {
                 fullButton(c, "SHIZUKU INSTALLIEREN (PLAY STORE)", Ui.CYAN, v -> {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + Sys.SHIZUKU_PKG))); }
@@ -705,11 +892,11 @@ public class MainActivity extends Activity {
                     + "   • Kabelloses Debugging AN (WLAN muss verbunden sein)\n"
                     + "   • „USB-Debugging (Sicherheitseinstellungen)“ auslassen – verlangt ein Mi-Konto und wird für den System-Modus nicht gebraucht.\n\n"
                     + "4. Shizuku öffnen › „Über kabelloses Debugging starten“ › Koppeln. Shizuku zeigt eine Benachrichtigung; in den Entwickleroptionen „Gerät über Kopplungscode koppeln“ öffnen und den Code in die Shizuku-Benachrichtigung eintippen. Danach in Shizuku „Starten“.\n\n"
-                    + "5. Zurück im Hör-Wächter: „SYSTEMRECHTE ANFORDERN“ › in Shizuku „Zulassen“.\n\n"
-                    + "6. Im Hör-Wächter „EINMALIG: AUTOMATIK EINRICHTEN“ tippen und die Überwachung einschalten.\n\n"
-                    + "Ohne Anmeldung: Weder der Hör-Wächter noch Shizuku brauchen ein Konto. Das Koppeln in Schritt 4 ist eine einmalige Verbindung innerhalb deines Handys, kein Login.\n"
+                    + "5. Zurück im Simple Device Connect: „SYSTEMRECHTE ANFORDERN“ › in Shizuku „Zulassen“.\n\n"
+                    + "6. Im Simple Device Connect „EINMALIG: AUTOMATIK EINRICHTEN“ tippen und die Überwachung einschalten.\n\n"
+                    + "Ohne Anmeldung: Weder der Simple Device Connect noch Shizuku brauchen ein Konto. Das Koppeln in Schritt 4 ist eine einmalige Verbindung innerhalb deines Handys, kein Login.\n"
                     + "Ausnahme: Die optionale Automatik (Schritt 6) braucht auf Xiaomi/Poco zusätzlich „USB-Debugging (Sicherheitseinstellungen)“ – und das verlangt dort ein Mi-Konto. Ohne Automatik tippst du nach einem Handy-Neustart in Shizuku einfach einmal „Starten“.\n\n"
-                    + "Ab dann: Nach jedem Neustart schaltet der Hör-Wächter das Kabellose Debugging ein, Shizuku startet von selbst und der Hör-Wächter schaltet das Debugging nach dem Start wieder aus. Mit der normalen Shizuku-Version musst du nach einem Neustart nur einmal „Starten“ tippen.\n\n"
+                    + "Ab dann: Nach jedem Neustart schaltet der Simple Device Connect das Kabellose Debugging ein, Shizuku startet von selbst und der Simple Device Connect schaltet das Debugging nach dem Start wieder aus. Mit der normalen Shizuku-Version musst du nach einem Neustart nur einmal „Starten“ tippen.\n\n"
                     + "Sicherheit: Shizuku gibt nur Apps Rechte, die du ausdrücklich zulässt. Kabelloses Debugging nur in vertrauenswürdigen WLANs eingeschaltet lassen.", false));
         }
         add(c);
@@ -827,7 +1014,7 @@ public class MainActivity extends Activity {
         if (!bt.hasConnectPerm()) { askPermissions(); return; }
         List<BluetoothDevice> list = new ArrayList<>(bt.bonded());
         if (list.isEmpty()) {
-            Toast.makeText(this, "Keine gekoppelten Bluetooth-Geräte gefunden. Hörgeräte zuerst über die Hörgeräte-App koppeln.", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Keine gekoppelten Bluetooth-Geräte gefunden. Das Gerät zuerst in den Bluetooth-Einstellungen koppeln.", Toast.LENGTH_LONG).show();
             return;
         }
         // Hörgeräte-ähnliche Namen nach oben
@@ -844,7 +1031,7 @@ public class MainActivity extends Activity {
             checked[i] = Prefs.isWatched(this, d.getAddress());
         }
         new AlertDialog.Builder(this)
-                .setTitle("Welche Geräte sind die Hörgeräte?")
+                .setTitle("Welche Geräte sollen verbunden bleiben?")
                 .setMultiChoiceItems(names, checked, (dlg, which, isChecked) -> checked[which] = isChecked)
                 .setPositiveButton("Übernehmen", (dlg, w) -> {
                     for (int i = 0; i < list.size(); i++) {
@@ -886,15 +1073,6 @@ public class MainActivity extends Activity {
         }
         Prefs.setMonitorOn(this, true);
         WatchService.start(this);
-        if (!Actions.selfBatteryFree(this)) {
-            new AlertDialog.Builder(this)
-                    .setTitle("Damit HyperOS den Wächter nicht beendet")
-                    .setMessage("Bitte die Akku-Optimierung für den Hör-Wächter ausschalten. Auf Xiaomi/Poco zusätzlich Autostart erlauben.")
-                    .setPositiveButton("Akku-Optimierung aus", (d, w) -> Actions.requestSelfBatteryFree(this))
-                    .setNeutralButton("Autostart", (d, w) -> Actions.autostart(this))
-                    .setNegativeButton("Später", null)
-                    .show();
-        }
         h.postDelayed(() -> render(false), 800);
     }
 
@@ -1044,13 +1222,13 @@ public class MainActivity extends Activity {
     private static final String[][] STEPS = {
             {"1", "SCHNELL (2 MIN.)", "Hörgeräte-App ganz schließen → Hintergrund-Apps schließen → Bluetooth aus und an → Hörgeräte neu starten (Batteriefach auf/zu oder kurz ins Ladegerät) → Handy neu starten. Nach dem Neustart sind die Hörgeräte ca. 3 Minuten im Kopplungsmodus."},
             {"2", "UPDATES", "HyperOS, die Hörgeräte-App und die Hörgeräte-Firmware aktualisieren. Die Firmware spielt meist der Hörakustiker auf."},
-            {"3", "BERECHTIGUNGEN & AKKU", "In der App-Info der Hörgeräte-App „Geräte in der Nähe“/Bluetooth und Standort erlauben. Akku-Optimierung auf „Keine Einschränkungen“. Auf Xiaomi/Poco zusätzlich Autostart einschalten."},
+            {"3", "BERECHTIGUNGEN", "In der App-Info der Hörgeräte-App „Geräte in der Nähe“/Bluetooth und Standort erlauben. Auf Xiaomi/Poco Autostart einschalten."},
             {"4", "ALLES ENTKOPPELN", "In den Bluetooth-Einstellungen JEDEN Hörgeräte-Eintrag entfernen – pro Seite kann es mehrere geben. In der Hörgeräte-App „Hörgeräte vergessen/entkoppeln“."},
             {"5", "BLUETOOTH-CACHE LEEREN", "App-Info der Bluetooth-System-App: Beenden erzwingen → Speicher → Cache leeren."},
             {"6", "APP ZURÜCKSETZEN", "App-Daten der Hörgeräte-App löschen oder die App neu installieren – nur aus Google Play. Half bei HyperOS-Problemen nach App-Updates."},
             {"7", "NEU KOPPELN", "Handy neu starten → Hörgeräte neu starten → über die Hörgeräte-App koppeln (nicht über das normale Bluetooth-Menü) → Kopplungsanfrage für JEDE Seite bestätigen, auch in den Benachrichtigungen nachsehen."},
             {"8", "AUFRÄUMEN", "Hörgeräte nur mit einem Handy koppeln. Unnötige Bluetooth-Kopplungen löschen (Starkey: weniger als 10). Handy nicht in der Gesäßtasche tragen."},
-            {"9", "GEGENPROBE & AKUSTIKER", "Hörgeräte an einem zweiten Handy testen. Klappt es dort, liegt es am Handy. Versagen sie überall oder immer auf derselben Seite → KIND-Hörakustiker. Das Protokoll aus dem Hör-Wächter mitnehmen."}
+            {"9", "GEGENPROBE & AKUSTIKER", "Hörgeräte an einem zweiten Handy testen. Klappt es dort, liegt es am Handy. Versagen sie überall oder immer auf derselben Seite → KIND-Hörakustiker. Das Protokoll aus dem Simple Device Connect mitnehmen."}
     };
 
     private String openStep = "1";
@@ -1100,7 +1278,6 @@ public class MainActivity extends Activity {
                 break;
             case "3":
                 fullButton(c, "APP-INFO HÖRGERÄTE-APP", Ui.CYAN, v -> Actions.appInfo(this, Actions.P_PKG[pf]));
-                fullButton(c, "AKKU-OPTIMIERUNG", Ui.CYAN, v -> Actions.batteryList(this));
                 fullButton(c, "AUTOSTART (XIAOMI/POCO)", Ui.CYAN, v -> Actions.autostart(this));
                 break;
             case "4":
@@ -1175,7 +1352,7 @@ public class MainActivity extends Activity {
     private void renderInfo() {
         LinearLayout u = Ui.card(this, Ui.CYAN);
         title(u, "VERSION & UPDATE", Ui.CYAN);
-        para(u, "Hör-Wächter " + BuildConfig.VERSION_NAME + " (Code " + BuildConfig.VERSION_CODE + ")");
+        para(u, "Simple Device Connect " + BuildConfig.VERSION_NAME + " (Code " + BuildConfig.VERSION_CODE + ")");
         fullButton(u, "JETZT NACH UPDATES SUCHEN", Ui.CYAN, v -> checkUpdate(true));
         CheckBox au = new CheckBox(this);
         Ui.check(au);
@@ -1231,7 +1408,7 @@ public class MainActivity extends Activity {
     private void showIntro() {
         Prefs.setSeenIntro(this);
         new AlertDialog.Builder(this)
-                .setTitle("Willkommen beim Hör-Wächter")
+                .setTitle("Willkommen beim Simple Device Connect")
                 .setMessage("1. Bluetooth-Berechtigung erteilen.\n2. Steuer-App wählen (KINDconnect, KINDiLink, KINDwings …).\n3. Hörgeräte zuordnen – verbundene ASHA-/LE-Audio-Hörgeräte werden automatisch erkannt.\n4. Alles Weitere läuft automatisch.\n\nBei Problemen: „Hilfe“.")
                 .setPositiveButton("Los", (d, w) -> pickPlatform())
                 .show();

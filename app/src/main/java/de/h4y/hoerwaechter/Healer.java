@@ -159,6 +159,18 @@ public final class Healer {
         }, 15_000);
     }
 
+    /** Stilles Anstoßen für die Autoverbindung: kurze LE-Verbindung, nach 8 s wieder frei. */
+    public static void nudgeQuiet(Context ctx, String addr) {
+        Context c = ctx.getApplicationContext();
+        BluetoothAdapter ad = adapter(c);
+        if (ad == null || !ad.isEnabled() || !BtState.get(c).hasConnectPerm()) return;
+        try {
+            BluetoothDevice dev = ad.getRemoteDevice(addr);
+            final BluetoothGatt g = dev.connectGatt(c, false, new BluetoothGattCallback() {}, BluetoothDevice.TRANSPORT_LE);
+            if (g != null) MAIN.postDelayed(() -> { try { g.disconnect(); g.close(); } catch (Exception ignored) {} }, 8000);
+        } catch (Exception ignored) {}
+    }
+
     /** Kopplung entfernen (versteckte, aber für Apps mit BLUETOOTH_CONNECT freigegebene Methode). */
     public static boolean removeBond(Context ctx, String addr) {
         Context c = ctx.getApplicationContext();

@@ -64,6 +64,84 @@ public class WatchService extends Service {
     }
 
     private final Runnable eval = this::evaluate;
+
+    /** Sicherheits-Prüfung selten (Standard 15 min) – alles andere läuft über System-Ereignisse, das spart Akku. */
+    private long pollMs() { return Math.max(5, Prefs.pollMin(this)) * 60_000L; }
+
+    // ---- Autoverbindung: 30-s-Fenster, danach zeitlich begrenztes passives Warten ----
+    private final Map<String, Long> windowStart = new HashMap<>();
+    private final Map<String, Long> lastWindow = new HashMap<>();
+    private final Map<String, Runnable> passiveEnd = new HashMap<>();
+
+    private BtState.Dev find(String addr) {
+        for (BtState.Dev d : BtState.get(this).snapshot()) if (d.addr.equals(addr)) return d;
+        return null;
+    }
+
+    private void startWindow(String addr, String name, String who) {
+        if (!running || windowStart.containsKey(addr) || !Prefs.autoHeal(this)) return;
+        long now = System.currentTimeMillis();
+        windowStart.put(addr, now);
+        lastWindow.put(addr, now);
+        EventLog.add(this, EventLog.HEAL, addr, name, "Autoverbindung: " + Prefs.windowSec(this) + " s Wiederverbinden", 0);
+        attempt(addr, name, who);
+    }
+
+    private void attempt(String addr, String name, String who) {
+        Long st = windowStart.get(addr);
+        if (!running || st == null) return;
+        BtState.Dev me = find(addr);
+        if (me == null || me.connected()) { windowStart.remove(addr); return; }
+        if (System.currentTimeMillis() - st >= Prefs.windowSec(this) * 1000L) {
+            windowStart.remove(addr);
+            afterWindow(addr, name, who);
+            return;
+        }
+        if (BtState.get(this).btOn() && !Healer.busy() && !Healer.inCall(this)) {
+            if (Sys.ready()) Sys.profile(this, addr, name, "connect", null);
+            else if (DevType.leNudge(DevType.of(this, addr))) Healer.nudgeQuiet(this, addr);
+        }
+        h.postDelayed(() -> attempt(addr, name, who), Math.max(5, Prefs.gapSec(this)) * 1000L);
+    }
+
+    private void afterWindow(String addr, String name, String who) {
+        if (Prefs.restartLast(this)) { healedDirect.add(addr); tryHeal(addr, who); }
+        int pm = Prefs.passiveMin(this);
+        if (pm > 0 && guard != null && Prefs.rangeGuard(this) && DevType.leNudge(DevType.of(this, addr))) {
+            guard.arm(addr, name);
+            Runnable old = passiveEnd.remove(addr);
+            if (old != null) h.removeCallbacks(old);
+            Runnable r = () -> {
+                passiveEnd.remove(addr);
+                if (guard != null && guard.isArmed(addr)) {
+                    guard.disarm(addr);
+                    EventLog.add(this, EventLog.RAW, addr, name, name + ": Warten beendet – kein Funkaufwand mehr, neuer Versuch beim Einschalten des Bildschirms", 0);
+                }
+            };
+            passiveEnd.put(addr, r);
+            h.postDelayed(r, pm * 60_000L);
+        } else {
+            EventLog.add(this, EventLog.RAW, addr, name, name + " nicht erreichbar – neuer Versuch beim Einschalten des Bildschirms", 0);
+        }
+    }
+
+    private void stopWindow(String addr) {
+        windowStart.remove(addr);
+        Runnable r = passiveEnd.remove(addr);
+        if (r != null) h.removeCallbacks(r);
+    }
+
+    /** Bildschirm an = Nutzer ist da: günstiger Moment für einen neuen kurzen Versuch (max. alle 2 min). */
+    private void onScreenOn() {
+        if (!Prefs.autoHeal(this) || !Prefs.screenRetry(this) || !BtState.get(this).btOn()) return;
+        long now = System.currentTimeMillis();
+        for (BtState.Dev d : BtState.get(this).snapshot()) {
+            if (d.connected()) continue;
+            Long lw = lastWindow.get(d.addr);
+            if (lw != null && now - lw < 120_000) continue;
+            startWindow(d.addr, d.name, d.name);
+        }
+    }
     private long sysReadySince;
     private boolean debugOffDone;
 
@@ -90,7 +168,7 @@ public class WatchService extends Service {
             autoSystem();
             BtState.get(WatchService.this).connectProxies();
             evaluate();
-            h.postDelayed(this, POLL_MS);
+            h.postDelayed(this, pollMs());
         }
     };
 
@@ -129,6 +207,8 @@ public class WatchService extends Service {
         f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
         f.addAction(BluetoothHearingAid.ACTION_CONNECTION_STATE_CHANGED);
         f.addAction(LE_ACTION);
+        f.addAction(Intent.ACTION_USER_PRESENT);
+        f.addAction(Intent.ACTION_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(rx, f, Context.RECEIVER_EXPORTED);
         else registerReceiver(rx, f);
 
@@ -142,9 +222,7 @@ public class WatchService extends Service {
                 waitLogged.remove(addr);
                 Runnable old = healChecks.remove(addr);
                 if (old != null) h.removeCallbacks(old);
-                Runnable r = () -> tryHeal(addr, name);
-                healChecks.put(addr, r);
-                h.postDelayed(r, 20_000);
+                startWindow(addr, name, name);
             }
         });
 
@@ -158,7 +236,7 @@ public class WatchService extends Service {
             for (BtState.Dev d : s) { last.put(d.addr, d.connected()); if (d.connected()) con++; }
             EventLog.info(this, "Überwachung gestartet – " + con + "/" + s.size() + " verbunden");
             updateRunNotif(s);
-            h.postDelayed(poll, POLL_MS);
+            h.postDelayed(poll, pollMs());
         }, 2500);
     }
 
@@ -225,6 +303,7 @@ public class WatchService extends Service {
     private void handle(Intent i) {
         String a = i.getAction();
         if (a == null) return;
+        if (Intent.ACTION_USER_PRESENT.equals(a) || Intent.ACTION_SCREEN_ON.equals(a)) { onScreenOn(); return; }
         BtState bt = BtState.get(this);
         if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(a)) {
             int st = i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1);
@@ -303,7 +382,7 @@ public class WatchService extends Service {
                 if (btOn) {
                     EventLog.add(this, EventLog.DROP, d.addr, d.name, who + " getrennt", 0);
                     if (Prefs.alarmOn(this)) alarm(nm, d, who);
-                    if (Prefs.autoHeal(this)) scheduleHeal(d.addr, who);
+                    if (Prefs.autoHeal(this)) startWindow(d.addr, d.name, who);
                 } else {
                     EventLog.add(this, EventLog.RAW, d.addr, d.name, who + " getrennt (Bluetooth aus)", 0);
                 }
@@ -315,15 +394,13 @@ public class WatchService extends Service {
                 if (hc != null) h.removeCallbacks(hc);
                 healed.remove(d.addr);
                 healedDirect.remove(d.addr);
+                stopWindow(d.addr);
                 waitLogged.remove(d.addr);
                 if (guard != null && guard.isArmed(d.addr)) h.postDelayed(() -> guard.disarm(d.addr), 5000);
                 if (nm != null) nm.cancel(alarmId(d.addr));
             }
         }
-        // Reichweiten-Wächter: jedes getrennte Hörgerät hat einen wartenden Verbindungsauftrag
-        if (guard != null && btOn && Prefs.rangeGuard(this)) {
-            for (BtState.Dev d : s) if (!d.connected()) guard.arm(d.addr, d.name);
-        }
+        // Kein Dauer-Warten mehr für alle Geräte: gewartet wird nur nach einem Abbruch und zeitlich begrenzt (Akku).
         lastBt = btOn;
         updateRunNotif(s);
     }
@@ -408,10 +485,10 @@ public class WatchService extends Service {
         if (nm == null) return;
         Notification.Builder b = new Notification.Builder(this, CH_ALARM)
                 .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-                .setContentTitle("Hörgerät getrennt")
+                .setContentTitle("Verbindung getrennt")
                 .setContentText(who + " – seit " + EventLog.fmtTime(System.currentTimeMillis()).substring(7))
                 .setStyle(new Notification.BigTextStyle().bigText(who + " hat die Verbindung verloren, obwohl Bluetooth an ist. "
-                        + "Der Abbruch ist im Protokoll vermerkt. Tipp: Checkliste im Hör-Wächter öffnen."))
+                        + "Simple Device Connect verbindet automatisch neu."))
                 .setContentIntent(openApp(1))
                 .setAutoCancel(true);
         try { nm.notify(alarmId(d.addr), b.build()); } catch (Exception ignored) {}
@@ -427,7 +504,7 @@ public class WatchService extends Service {
     private Notification runNotif(String text) {
         return new Notification.Builder(this, CH_RUN)
                 .setSmallIcon(android.R.drawable.stat_sys_data_bluetooth)
-                .setContentTitle("Hör-Wächter aktiv")
+                .setContentTitle("Simple Device Connect aktiv")
                 .setContentText(text)
                 .setOngoing(true)
                 .setContentIntent(openApp(0))
