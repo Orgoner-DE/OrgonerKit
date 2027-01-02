@@ -23,15 +23,17 @@ def ver(): return re.search(r'versionName=(\S+)',sh('shell','dumpsys package de.
 def bild(n): open(n,'wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
 print(sh('install','-r','alt/alt.apk').strip()); print('vorher',ver()); sh('shell','am start -W -n de.h4y.formwerk/.Main'); time.sleep(45); bild('a1.png')
 tipp('^Update suchen$|^bUpd$',90); time.sleep(4); bild('a2.png'); tipp('Jetzt aktualisieren'); time.sleep(12); bild('a3.png')
-for _ in range(40):
+frei=False
+for z in range(45):
     if ver().startswith('2.1.1'): break
-    x=dump()
-    for t in (r'^(Settings|Einstellungen)$',r'^(Allow from this source|Dieser Quelle vertrauen)$',r'^(Update|Aktualisieren|Install|Installieren)$'):
-        p=find(t,x)
-        if p:
-            sh('shell','input','tap',str(p[0]),str(p[1])); print('OK getippt:',p[2],flush=True)
-            if 'source' in p[2] or 'Quelle' in p[2]: time.sleep(1); sh('shell','input','keyevent','4')
-            break
-    else: print('sieht:',re.findall(r' text="([^"]{3,60})"',x)[:8],flush=True)
-    time.sleep(3)
+    x=dump(); L=[t for t in re.findall(r' text="([^"]{3,140})"',x)]; q=' | '.join(L)
+    if re.search('Allow from this source|Dieser Quelle',q):
+        if not frei: p=find('^(Allow from this source|Dieser Quelle vertrauen)$',x); sh('shell','input','tap',str(p[0]),str(p[1])); frei=True; print('OK Quelle erlaubt',flush=True)
+        else: sh('shell','input','keyevent','4'); print('zurück',flush=True)
+    else:
+        for t in (r'^(Settings|Einstellungen)$',r'^(Update|Aktualisieren|UPDATE)$',r'^Jetzt aktualisieren$',r'^Update suchen$'):
+            p=find(t,x)
+            if p and not (t.startswith('^Jetzt') and re.search('geladen|Geladen',q) and 'Abgebrochen' not in q): sh('shell','input','tap',str(p[0]),str(p[1])); print('OK getippt:',p[2],flush=True); bild('b%02d.png'%z); break
+        else: print('sieht:',q[:300],flush=True)
+    time.sleep(4)
 bild('a4.png'); v=ver(); print('nachher',v); sh('shell','am start -W -n de.h4y.formwerk/.Main'); time.sleep(40); bild('a5.png'); tipp('^Update suchen$|^bUpd$',60); time.sleep(5); x=dump(); bild('a6.png'); a=find('ist aktuell',x); print('OK' if a else 'FEHLT',a and a[2]); ok=v.startswith('2.1.1') and a; print('ERGEBNIS','ALLES OK' if ok else 'FEHLER'); sys.exit(0 if ok else 1)
