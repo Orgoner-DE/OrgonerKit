@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
         tabs.setBackground(Ui.glass(this, 26));
         for (int i = 0; i < TABS.length; i++) {
             final int idx = i;
-            TextView t = Ui.text(this, TABS[i], 15, Ui.DIM, true);
+            TextView t = Ui.text(this, TABS[i], 14, Ui.DIM, true);
             t.setSingleLine(true);
             t.setGravity(Gravity.CENTER);
             t.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 12));
@@ -444,7 +444,7 @@ public class MainActivity extends Activity {
         if (lastTune != null) for (Tuner.Item it : lastTune) {
             if (it.fix == Tuner.FIX_BATTERY) continue;
             all++;
-            if (it.state == Tuner.OK) ok++;
+            if (it.state != Tuner.WARN) ok++;
         }
         return new int[]{ok, all};
     }
@@ -531,7 +531,9 @@ public class MainActivity extends Activity {
         live.addView(Ui.text(this, allOk ? "LIVE" : !bt.btOn() ? "AUS" : devs.isEmpty() ? "BEREIT" : "ACHTUNG", 12, stCol, true));
         ht.addView(live);
         String head = !bt.btOn() ? "Bluetooth aus" : devs.isEmpty() ? "Kein Gerät" : allOk ? "Verbunden" : con == 0 ? "Getrennt" : con + " von " + devs.size();
-        TextView hv = Ui.text(this, head, 28, Ui.TEXT, true);
+        TextView hv = Ui.text(this, head, 26, Ui.TEXT, true);
+        hv.setSingleLine(true);
+        hv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         hv.setPadding(0, Ui.dp(this, 4), 0, 0);
         ht.addView(hv);
         if (p != null) {
@@ -546,7 +548,7 @@ public class MainActivity extends Activity {
         }
         hr.addView(ht);
         Views.Ring ring = new Views.Ring(this);
-        int rs = Ui.dp(this, 116);
+        int rs = Ui.dp(this, 104);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(rs, rs);
         rlp.setMargins(Ui.dp(this, 10), 0, 0, 0);
         ring.setLayoutParams(rlp);
