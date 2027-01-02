@@ -19,11 +19,11 @@ ManifestDPIAware true
 BrandingText "2HARD4YOU // Mittelthüringen 777"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1031 "ProductName" "${APP}"
-VIAddVersionKey /LANG=1031 "CompanyName" "2HARD4YOU"
+VIAddVersionKey /LANG=1031 "CompanyName" "2h4ycompany"
 VIAddVersionKey /LANG=1031 "FileDescription" "${APP} Setup"
 VIAddVersionKey /LANG=1031 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1031 "ProductVersion" "${VERSION}"
-VIAddVersionKey /LANG=1031 "LegalCopyright" "2HARD4YOU"
+VIAddVersionKey /LANG=1031 "LegalCopyright" "© 2027 2h4ycompany"
 !define MUI_ICON "..\res\app.ico"
 !define MUI_UNICON "..\res\app.ico"
 !define MUI_ABORTWARNING
@@ -100,7 +100,7 @@ Section "Blauzahn (erforderlich)" SecMain
   WriteRegStr HKCU "Software\2H4Y Blauzahn" "Dir" "$INSTDIR"
   WriteRegStr HKCU "${UN}" "DisplayName" "${APP}"
   WriteRegStr HKCU "${UN}" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "${UN}" "Publisher" "2HARD4YOU"
+  WriteRegStr HKCU "${UN}" "Publisher" "2h4ycompany"
   WriteRegStr HKCU "${UN}" "DisplayIcon" "$INSTDIR\Blauzahn.exe"
   WriteRegStr HKCU "${UN}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UN}" "UninstallString" '"$INSTDIR\Uninstall.exe"'

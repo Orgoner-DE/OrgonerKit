@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType><TargetFramework>net48</TargetFramework><UseWindowsForms>true</UseWindowsForms><LangVersion>latest</LangVersion><PlatformTarget>x64</PlatformTarget>
     <AssemblyName>Blauzahn</AssemblyName><RootNamespace>Blauzahn</RootNamespace><Version>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../VERSION').Trim())</Version>
-    <Product>2H4Y Blauzahn</Product><Company>2HARD4YOU // Mittelthüringen 777</Company><AssemblyTitle>2H4Y Blauzahn</AssemblyTitle><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Product>2H4Y Blauzahn</Product><Company>2h4ycompany</Company><Copyright>© 2027 2h4ycompany</Copyright><AssemblyTitle>2H4Y Blauzahn</AssemblyTitle><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>res/app.ico</ApplicationIcon><ApplicationManifest>res/app.manifest</ApplicationManifest><DebugType>none</DebugType><AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects><SatelliteResourceLanguages>de</SatelliteResourceLanguages><RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>

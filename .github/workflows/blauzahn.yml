@@ -32,6 +32,9 @@ jobs:
         with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, force-avd-creation: true, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -packet-streamer-endpoint default', script: 'bash test/emulator.sh > emu.log 2>&1 || { tail -12 emu.log | sed "s/^/::error::/"; cp emu.log out/emu/; exit 1; }' }
       - if: always()
         run: mkdir -p out/emu; cp emu.log out/emu/ || true
+      - if: failure()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: cd out/emu && git init -q -b blauzahn-test && git add -A && git -c user.name=Orgoner -c user.email=orgoner@users.noreply.github.com commit -qm Fehlerbild && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" blauzahn-test
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: android, path: out }

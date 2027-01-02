@@ -281,7 +281,7 @@ const sw = (k, t, d) => '<label class="sw"><span>' + t + (d ? '<small>' + d + '<
 function settings() {
   dialog('set', 'Einstellungen', sw('le', 'Bluetooth LE suchen', 'Uhren, Tracker, Sensoren, Handys') + sw('br', 'Klassisches Bluetooth suchen', 'Lautsprecher, Kopfhörer, Autoradios, PCs') + sw('anon', 'Geräte ohne Namen zeigen', 'Tracker erscheinen immer') + (H.kind === 'android' ? sw('awake', 'Bildschirm beim Suchen anlassen') : '') + (H.kind !== 'esp' ? sw('autoUpd', 'Beim Start nach neuer Version sehen') : '') +
     '<h3>Geräteliste</h3><div class="acts"><button class="plain" data-e="csv">Als CSV speichern</button><button class="plain" data-e="json">Als JSON speichern</button><button class="plain" data-e="clear">Liste leeren</button></div>' +
-    (H.kind !== 'esp' ? '<h3>Version ' + VERSION + '</h3><div id="upd">' + updHtml() + '</div>' : '<h3>Version ' + VERSION + '</h3><p>Neue Firmware kommt über die Flash-Seite: orgoner-de.github.io/blauzahn</p>') + '<div class="acts"><button class="plain" data-e="demo">' + (demo ? 'Beispielgeräte beenden' : 'Beispielgeräte zeigen') + '</button></div>');
+    (H.kind !== 'esp' ? '<h3>Version ' + VERSION + '</h3><div id="upd">' + updHtml() + '</div>' : '<h3>Version ' + VERSION + '</h3><p>Neue Firmware kommt über die Flash-Seite: orgoner-de.github.io/blauzahn</p>') + '<div class="acts"><button class="plain" data-e="demo">' + (demo ? 'Beispielgeräte beenden' : 'Beispielgeräte zeigen') + '</button></div><p class="made">Hergestellt von 2h4ycompany</p>');
 }
 $('#bSet').addEventListener('click', settings);
 
