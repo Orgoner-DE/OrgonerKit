@@ -80,7 +80,7 @@ public final class Healer {
                         long dur = System.currentTimeMillis() - t0;
                         EventLog.add(c, EventLog.HEAL, "", "", "Bluetooth neu gestartet (System-Modus)", dur);
                         BtState.get(c).connectProxies();
-                        post(done, true, "Bluetooth mit Systemrechten neu gestartet. Die Hörgeräte verbinden sich jetzt neu.");
+                        post(done, true, "Bluetooth mit Systemrechten neu gestartet. Deine Geräte verbinden sich jetzt neu.");
                         return;
                     }
                     EventLog.add(c, EventLog.HEAL, "", "", "System-Neustart ohne Erfolg – normaler Weg: " + (out == null ? "keine Antwort" : out.trim()), 0);
@@ -102,9 +102,9 @@ public final class Healer {
                 boolean ok = on && waitState(ad, BluetoothAdapter.STATE_ON, 12_000);
                 long dur = System.currentTimeMillis() - t0;
                 if (ok) {
-                    EventLog.add(c, EventLog.HEAL, "", "", "Bluetooth neu gestartet – Hörgeräte verbinden sich jetzt neu", dur);
+                    EventLog.add(c, EventLog.HEAL, "", "", "Bluetooth neu gestartet – Geräte verbinden sich jetzt neu", dur);
                     BtState.get(c).connectProxies();
-                    post(done, true, "Bluetooth neu gestartet. Die Hörgeräte verbinden sich in den nächsten Sekunden neu.");
+                    post(done, true, "Bluetooth neu gestartet. Deine Geräte verbinden sich in den nächsten Sekunden neu.");
                 } else {
                     EventLog.add(c, EventLog.HEAL, "", "", "Bluetooth ließ sich nicht wieder einschalten", dur);
                     post(done, false, "Bluetooth ließ sich nicht automatisch einschalten – bitte von Hand einschalten.");

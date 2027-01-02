@@ -196,6 +196,7 @@ public class WatchService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        Crash.install(this);
         h = new Handler(Looper.getMainLooper());
         createChannels(this);
         Sys.init(this);

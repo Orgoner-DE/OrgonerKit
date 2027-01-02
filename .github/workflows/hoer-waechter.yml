@@ -43,7 +43,7 @@ jobs:
           set -e
           N=${{ github.run_number }}
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/SimpleDeviceConnect-3.0.$N.apk
+          cp app/build/outputs/apk/release/app-release.apk out/SimpleDeviceConnect-3.1.$N.apk
           cp app/build/outputs/apk/release/app-release.apk out/SimpleDeviceConnect.apk
           ls -la out
       - uses: actions/upload-artifact@v4
@@ -52,19 +52,35 @@ jobs:
           path: out/SimpleDeviceConnect.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SimpleDeviceConnect-3.0.${{ github.run_number }}
-          path: out/SimpleDeviceConnect-3.0.${{ github.run_number }}.apk
+          name: SimpleDeviceConnect-3.1.${{ github.run_number }}
+          path: out/SimpleDeviceConnect-3.1.${{ github.run_number }}.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: hoer-waechter-${{ github.run_number }}
-          name: Simple Device Connect 3.0.${{ github.run_number }}
+          name: Simple Device Connect 3.1.${{ github.run_number }} Beta
+          prerelease: false
           body: |
-            Simple Device Connect – Bluetooth-Verbindung, Boost und Stabilitätsassistent für alle Geräte.
+            ## Simple Device Connect – Beta-Test
+            Bluetooth-Verbindung, Boost und Stabilitätsassistent für alle Geräte: Kopfhörer, Lautsprecher, Maus, Tastatur, Auto, TV, Uhr.
             Hergestellt von 2h4ycompany. © 2027 2h4ycompany. Alle Rechte vorbehalten.
-            Download: **SimpleDeviceConnect.apk**
+
+            ### Installation (Android 10 oder neuer)
+            1. Unten **SimpleDeviceConnect.apk** auf dem Handy antippen und herunterladen.
+            2. Datei öffnen. Fragt Android nach „Unbekannte Apps installieren“: für den Browser bzw. Dateimanager erlauben.
+            3. App starten, „Geräte in der Nähe“ erlauben und dein Gerät auswählen.
+
+            ### Was testen?
+            - Verbindung trennen (Gerät aus, außer Reichweite gehen) – verbindet die App wieder?
+            - Monitor-Tab: Signal und Verlauf (Signalmessung ab Android 12).
+            - Akku: nach 1–2 Tagen unter Einstellungen › Akku nachsehen.
+
+            ### Fehler gefunden?
+            In der App: **Einstellungen › Beta-Test › Fehler melden / Feedback**. Kurz beschreiben, was passiert ist, und per Mail oder Messenger senden. Nach einem Absturz fragt die App beim nächsten Start selbst.
+
+            Updates kommen direkt in der App (Einstellungen › Nach Updates suchen); Einstellungen bleiben erhalten.
           files: |
             out/SimpleDeviceConnect.apk
-            out/SimpleDeviceConnect-3.0.${{ github.run_number }}.apk
+            out/SimpleDeviceConnect-3.1.${{ github.run_number }}.apk
 
   # Rauchtest: echte Android-Emulatoren, ohne Shizuku – Screenshots landen im Branch hoer-waechter-tests-apiNN
   smoketest:

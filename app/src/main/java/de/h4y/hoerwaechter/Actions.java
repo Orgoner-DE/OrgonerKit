@@ -82,7 +82,7 @@ public final class Actions {
         if (!tryStart(a, new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) {
             tryStart(a, new Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS));
         }
-        toast(a, "Hörgeräte-App (und Simple Device Connect) auf „Keine Einschränkungen“ stellen");
+        toast(a, "Geräte-App (und Simple Device Connect) auf „Keine Einschränkungen“ stellen");
     }
 
     public static boolean selfBatteryFree(Activity a) {
@@ -99,7 +99,7 @@ public final class Actions {
     public static void autostart(Activity a) {
         Intent i = new Intent();
         i.setComponent(new ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"));
-        if (tryStart(a, i)) { toast(a, "Autostart für Hörgeräte-App und Simple Device Connect einschalten"); return; }
+        if (tryStart(a, i)) { toast(a, "Autostart für Simple Device Connect (und ggf. die Geräte-App) einschalten"); return; }
         Intent j = new Intent();
         j.setComponent(new ComponentName("com.miui.securitycenter", "com.miui.securityscan.MainActivity"));
         if (tryStart(a, j)) { toast(a, "Unter Apps › Autostart suchen"); return; }

@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Crash.install(this);
         Ui.init(this);
         // Farbverlauf bis hinter Status- und Navigationsleiste
         getWindow().setStatusBarColor(android.graphics.Color.TRANSPARENT);
@@ -222,7 +223,10 @@ public class MainActivity extends Activity {
             need.add(Manifest.permission.BLUETOOTH_SCAN);
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             need.add(Manifest.permission.POST_NOTIFICATIONS);
-        if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), 1);
+        if (!need.isEmpty()) {
+            getSharedPreferences("beta", MODE_PRIVATE).edit().putBoolean("perm_asked", true).apply();
+            requestPermissions(need.toArray(new String[0]), 1);
+        }
     }
 
     @Override public void onRequestPermissionsResult(int rc, String[] perms, int[] res) {
@@ -381,7 +385,7 @@ public class MainActivity extends Activity {
         sp.animate().alpha(0f).setStartDelay(900).setDuration(700).withEndAction(() -> {
             stage.removeView(sp);
             if (!Prefs.introDone(this)) firstRunSetup();
-            else batteryOncePerVersion();
+            else { batteryOncePerVersion(); offerCrashReport(); }
         }).start();
     }
 
@@ -503,7 +507,15 @@ public class MainActivity extends Activity {
             LinearLayout c = Ui.card(this, Ui.WARN);
             c.addView(Ui.text(this, "Berechtigung benötigt", 18, Ui.TEXT, true));
             para(c, "Damit die App sehen kann, ob deine Geräte verbunden sind, braucht sie „Geräte in der Nähe“.");
-            c.addView(Ui.primary(this, "Erlauben", v -> askPermissions()));
+            boolean blocked = getSharedPreferences("beta", MODE_PRIVATE).getBoolean("perm_asked", false)
+                    && Build.VERSION.SDK_INT >= 31 && !shouldShowRequestPermissionRationale(Manifest.permission.BLUETOOTH_CONNECT);
+            if (blocked) {
+                para(c, "Die Berechtigung wurde abgelehnt. Öffne die App-Einstellungen und erlaube unter „Berechtigungen“ den Zugriff auf „Geräte in der Nähe“.");
+                c.addView(Ui.primary(this, "App-Einstellungen öffnen", v -> {
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            android.net.Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) {}
+                }));
+            } else c.addView(Ui.primary(this, "Erlauben", v -> askPermissions()));
             add(c);
             return;
         }
@@ -852,6 +864,18 @@ public class MainActivity extends Activity {
         u.addView(Ui.button(this, "Nach Updates suchen", Ui.ACCENT, v -> checkUpdate(true)));
         add(u);
 
+        LinearLayout fb = Ui.card(this, Ui.ACCENT);
+        LinearLayout fr = Ui.row(this);
+        fr.setGravity(Gravity.CENTER_VERTICAL);
+        TextView ft = Ui.text(this, "BETA-TEST", 13, Ui.ACCENT, true);
+        ft.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        fr.addView(ft);
+        fr.addView(Ui.pill(this, "Beta", Ui.ACCENT));
+        fb.addView(fr);
+        para(fb, "Etwas funktioniert nicht oder du hast eine Idee? Schick uns deine Rückmeldung – Geräteinfos und Verlauf werden automatisch angehängt.");
+        fb.addView(Ui.primary(this, "Fehler melden / Feedback", v -> sendFeedback(null)));
+        add(fb);
+
         renderRoadmap();
         renderAbout();
     }
@@ -900,7 +924,7 @@ public class MainActivity extends Activity {
         LinearLayout tx = new LinearLayout(this);
         tx.setOrientation(LinearLayout.VERTICAL);
         tx.addView(Ui.text(this, "Simple Device Connect", 20, Ui.TEXT, true));
-        tx.addView(Ui.text(this, "Version " + BuildConfig.VERSION_NAME, 13, Ui.DIM, false));
+        tx.addView(Ui.text(this, "Version " + BuildConfig.VERSION_NAME + " · Beta", 13, Ui.DIM, false));
         tx.addView(Ui.text(this, "Hergestellt von 2h4ycompany", 13, Ui.DIM, false));
         r.addView(tx);
         c.addView(r);
@@ -911,6 +935,7 @@ public class MainActivity extends Activity {
                 + "• Keine Werbung, kein Tracking, kein Konto.\n"
                 + "• Der Verbindungsverlauf bleibt ausschließlich auf diesem Gerät.\n"
                 + "• Internet wird nur genutzt, um bei GitHub nach Updates zu suchen.\n"
+                + "• Fehlerberichte werden nie automatisch gesendet – nur wenn du „Fehler melden“ tippst und selbst eine App zum Senden wählst.\n"
                 + "• Bluetooth-Berechtigungen dienen nur dazu, den Verbindungsstatus deiner gewählten Geräte zu lesen und sie neu zu verbinden.\n\n"
                 + "Hersteller: 2h4ycompany", false)));
         b.addView(Ui.button(this, "Lizenzen", Ui.ACCENT, v -> showText("Rechtliches & Lizenzen",
@@ -1603,17 +1628,67 @@ public class MainActivity extends Activity {
     private void confirmClear() {
         new AlertDialog.Builder(this)
                 .setTitle("Protokoll leeren?")
-                .setMessage("Alle Einträge werden gelöscht. Tipp: vorher „Bericht teilen“ für den Hörakustiker.")
+                .setMessage("Alle Einträge werden gelöscht. Tipp: vorher „Bericht teilen“, falls du ihn noch brauchst.")
                 .setPositiveButton("Leeren", (d, w) -> { EventLog.clear(this); render(true); })
                 .setNegativeButton("Abbrechen", null)
                 .show();
+    }
+
+    /** Nach einem Absturz beim nächsten Start einmal anbieten, den Bericht zu senden. */
+    private void offerCrashReport() {
+        final String crash = Crash.pending(this);
+        if (crash == null || isFinishing()) return;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Die App wurde unerwartet beendet")
+                .setMessage("Hilf uns, den Fehler zu beheben: Schick den Fehlerbericht an 2h4ycompany. Er enthält nur technische Angaben, keine persönlichen Daten.")
+                .setPositiveButton("Bericht senden", (d, w) -> { sendFeedback(crash); Crash.clear(this); })
+                .setNegativeButton("Nicht jetzt", (d, w) -> Crash.clear(this))
+                .show();
+    }
+
+    /** Beta-Rückmeldung: Geräte-, App- und Fehlerinfos als Text – der Tester wählt selbst, womit er sendet. */
+    private void sendFeedback(String crash) {
+        if (crash == null) crash = Crash.pending(this);
+        BtState bt = BtState.get(this);
+        StringBuilder b = new StringBuilder();
+        b.append("Simple Device Connect – Beta-Rückmeldung\n\n");
+        b.append("Meine Nachricht (bitte beschreiben, was passiert ist):\n\n\n");
+        b.append("———— Technische Angaben ————\n");
+        b.append("Version: ").append(BuildConfig.VERSION_NAME).append(" (").append(BuildConfig.VERSION_CODE).append(")\n");
+        b.append("Handy: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append(", Android ").append(Build.VERSION.RELEASE)
+                .append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
+        b.append("Zeit: ").append(EventLog.fmtTime(System.currentTimeMillis())).append("\n");
+        b.append("Bluetooth an: ").append(bt.btOn()).append(" · Berechtigung: ").append(bt.hasConnectPerm())
+                .append(" · Wächter läuft: ").append(WatchService.running).append("\n");
+        b.append("Autoverbindung: ").append(Prefs.autoHeal(this)).append(" · Systemrechte: ").append(Sys.ready()).append("\n");
+        b.append("Geräte:\n");
+        try {
+            for (BtState.Dev d : bt.snapshot())
+                b.append(" - ").append(d.name).append(" [").append(DevType.name(DevType.of(this, d.addr))).append("] ")
+                        .append(d.connected() ? "verbunden" : "getrennt").append("\n");
+        } catch (Exception e) { b.append(" (nicht lesbar)\n"); }
+        List<EventLog.Ev> evs = EventLog.all(this);
+        b.append("\nLetzte Ereignisse:\n");
+        int n = 0;
+        for (int i = evs.size() - 1; i >= 0 && n < 60; i--, n++) {
+            EventLog.Ev e = evs.get(i);
+            b.append(EventLog.fmtTime(e.t)).append("  ").append(EventLog.label(e.type)).append("  ").append(e.detail).append("\n");
+        }
+        if (crash != null) b.append("\n———— Absturz ————\n").append(crash).append("\n");
+        b.append("\n———— App-Protokoll ————\n").append(Crash.ownLog(250));
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_SUBJECT, "Simple Device Connect Beta – Rückmeldung " + BuildConfig.VERSION_NAME);
+        String txt = b.length() > 90_000 ? b.substring(0, 90_000) : b.toString();
+        i.putExtra(Intent.EXTRA_TEXT, txt);
+        try { startActivity(Intent.createChooser(i, "Rückmeldung senden mit …")); } catch (Exception ignored) {}
     }
 
     private void shareReport() {
         List<EventLog.Ev> evs = EventLog.all(this);
         EventLog.Stats s = EventLog.stats(evs);
         StringBuilder b = new StringBuilder();
-        b.append("HÖR-WÄCHTER – Verbindungsbericht\n");
+        b.append("Simple Device Connect – Verbindungsbericht\n");
         b.append("Erstellt: ").append(EventLog.fmtTime(System.currentTimeMillis())).append("\n\n");
         b.append("Handy: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL)
                 .append(", Android ").append(Build.VERSION.RELEASE);
