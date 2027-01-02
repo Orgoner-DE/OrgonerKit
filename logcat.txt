@@ -1,0 +1,4 @@
+--------- beginning of main
+01-02 15:59:47.478  2975  3179 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+01-02 16:00:38.543  3172  3172 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+01-02 16:00:39.569  5628  5684 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.

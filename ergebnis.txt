@@ -1,0 +1,12 @@
+ok Start Chrome/113 isoliert=false
+ok Modell 
+ok Einstellungen 3
+ok Slicen ["st","29m 25s",14.83,16087]
+/sdcard/Download/SchichtWerk/felge.gcode.3mf: 1 file pulled, 0 skipped. 64.1 MB/s (575023 bytes in 0.009s)
+ok Speichern in Downloads Gespeichert: Downloads/SchichtWerk/felge.gcode.3mf 575023
+ok Senden an Test-Drucker (TLS-Sitzung) Der Drucker hat den Auftrag angenommen und startet.
+ok Druckersuche stuerzt nicht ab [true,[]]
+ok Zurueck-Taste 
+ok Einstellungen bleiben nach Neustart laeuft wieder
+ALLES OK
+Ende 0
