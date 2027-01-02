@@ -2,9 +2,11 @@
 #include <stdio.h>
 #include <string.h>
 
+// Alter in ms; Meldungen aus zwei Tasks koennen sich um ein paar ms ueberholen, das darf nie negativ und damit riesig werden
+static uint32_t age(uint32_t now, uint32_t then) { int32_t d = (int32_t)(now - then); return d > 0 ? (uint32_t)d : 0; }
 void table_clear(table_t *t) { memset(t->d, 0, sizeof t->d); t->cur = 0; }
 void table_resend(table_t *t) { for (int i = 0; i < TABLE_MAX; i++) t->d[i].sent_full = false; }
-int table_count(const table_t *t, uint32_t now, uint32_t within) { int n = 0; for (int i = 0; i < TABLE_MAX; i++) if (t->d[i].used && now - t->d[i].last_ms < within) n++; return n; }
+int table_count(const table_t *t, uint32_t now, uint32_t within) { int n = 0; for (int i = 0; i < TABLE_MAX; i++) if (t->d[i].used && age(now, t->d[i].last_ms) < within) n++; return n; }
 
 static dev_t_ *slot(table_t *t, const uint8_t a[6], uint8_t br, uint32_t now) {
     dev_t_ *free_ = NULL, *old = &t->d[0];
@@ -12,7 +14,7 @@ static dev_t_ *slot(table_t *t, const uint8_t a[6], uint8_t br, uint32_t now) {
         dev_t_ *d = &t->d[i];
         if (!d->used) { if (!free_) free_ = d; continue; }
         if (d->br == br && !memcmp(d->a, a, 6)) return d;
-        if (now - d->last_ms > now - old->last_ms) old = d;
+        if (age(now, d->last_ms) > age(now, old->last_ms)) old = d;
     }
     dev_t_ *d = free_ ? free_ : old;      // voll: das am laengsten stille Geraet weicht
     memset(d, 0, sizeof *d); memcpy(d->a, a, 6); d->br = br; d->used = true;
@@ -53,9 +55,9 @@ int table_next_serial(table_t *t, uint32_t now, char *o, size_t cap) {
     for (int k = 0; k < TABLE_MAX; k++) {
         dev_t_ *d = &t->d[(t->cur + k) % TABLE_MAX];
         if (!d->used || !d->seq) continue;
-        bool full = !d->sent_full || now - d->full_ms > 20000;
+        bool full = !d->sent_full || age(now, d->full_ms) > 20000;
         if (d->sent_ms && (int32_t)(d->last_ms - d->sent_ms) <= 0 && d->sent_full) continue;  // seit dem letzten Senden nichts Neues
-        if (d->sent_ms && now - d->sent_ms < 500) continue;                                     // hoechstens 2 Zeilen/s je Geraet
+        if (d->sent_ms && age(now, d->sent_ms) < 500) continue;                                     // hoechstens 2 Zeilen/s je Geraet
         int n = table_line(d, full, o, cap); if (!n) return 0;
         d->sent_ms = now ? now : 1; if (full) { d->sent_full = true; d->full_ms = now; }
         t->cur = (t->cur + k + 1) % TABLE_MAX; return n;
