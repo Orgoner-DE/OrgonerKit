@@ -1,0 +1,34 @@
+name: FormWerk bereitstellen
+on:
+  push: { branches: [formwerk-dist] }
+permissions: { contents: write }
+env: { V: '2.1.1' }
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - shell: bash
+        run: |
+          cat teile/setup.* > FormWerk-Setup-$V.exe; sha256sum -c SHA256SUMS
+      - shell: pwsh
+        run: |
+          $p = Start-Process "./FormWerk-Setup-$env:V.exe" /S -PassThru; if (-not $p.WaitForExit(240000)) { '::error::Setup haengt'; exit 1 }; "Setup Ende $($p.ExitCode)"
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs","$env:ProgramFiles" -Recurse -Filter '*FormWerk.exe' -ErrorAction SilentlyContinue | Select-Object -First 1; if (-not $exe) { '::error::Programm nicht gefunden'; exit 1 }; $exe.FullName
+          Get-Process *FormWerk* -ErrorAction SilentlyContinue | Stop-Process -Force
+          node test/windows.mjs $exe.FullName $env:V 2>&1 | Tee-Object w.log; $c = $LASTEXITCODE; Get-Content w.log | ForEach-Object { "::notice::$_" }; exit $c
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bild, path: windows.png, if-no-files-found: ignore }
+  release:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cat teile/setup.* > FormWerk-Setup-$V.exe; sha256sum -c SHA256SUMS
+          gh release view formwerk-v$V >/dev/null 2>&1 || gh release create formwerk-v$V --target formwerk --title "2H4Y FormWerk $V" --notes-file NOTES.md --latest=false FormWerk-Setup-$V.exe FormWerk-$V.apk FormWerk.html SHA256SUMS
