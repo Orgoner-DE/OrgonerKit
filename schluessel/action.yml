@@ -1,0 +1,15 @@
+name: Signaturschluessel bereitlegen
+description: Legt den Schluessel aus den Secrets ab. Fehlt er, entsteht ein Wegwerf-Schluessel zum Testen und es wird nichts veroeffentlicht.
+inputs:
+  b64: { description: 'Secret mit dem Keystore als Base64', default: '' }
+  passwort: { description: 'Secret mit dem Passwort', default: '' }
+  secrets: { description: 'Namen der beiden Secrets fuer den Hinweis', required: true }
+outputs:
+  da: { description: '"true", wenn der echte Schluessel benutzt wird', value: '${{ steps.s.outputs.da }}' }
+runs:
+  using: composite
+  steps:
+    - id: s
+      shell: bash
+      env: { B64: '${{ inputs.b64 }}', PASSWORT: '${{ inputs.passwort }}', NAMEN: '${{ inputs.secrets }}' }
+      run: bash "$GITHUB_ACTION_PATH/schluessel.sh"

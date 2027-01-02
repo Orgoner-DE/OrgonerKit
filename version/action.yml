@@ -1,0 +1,15 @@
+name: Naechste Version bestimmen
+description: Zaehlt aus den vorhandenen Release-Tags weiter. Steht im Projekt eine hoehere Version, gilt die.
+inputs:
+  vorsatz: { description: 'Tag-Vorsatz, z. B. "phantomnet-" oder "techno-rig-v"', required: true }
+  basis: { description: 'Version aus dem Projekt (Mindestwert)', required: true }
+outputs:
+  version: { description: 'z. B. 1.0.3', value: '${{ steps.v.outputs.version }}' }
+  code: { description: 'versionCode fuer Android (1.0.3 = 10003)', value: '${{ steps.v.outputs.code }}' }
+runs:
+  using: composite
+  steps:
+    - id: v
+      shell: bash
+      env: { VORSATZ: '${{ inputs.vorsatz }}', BASIS: '${{ inputs.basis }}', GH_TOKEN: '${{ github.token }}' }
+      run: bash "$GITHUB_ACTION_PATH/version.sh"

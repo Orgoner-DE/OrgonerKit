@@ -1,0 +1,16 @@
+name: Oberflaeche im Browser pruefen
+description: Oeffnet die HTML-Datei in Chrome und bricht bei JavaScript-Fehlern ab.
+inputs:
+  html: { description: 'HTML-Datei', required: true }
+  pruefung: { description: 'JavaScript-Ausdruck, der wahr sein muss', default: 'true' }
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with: { node-version: 22 }
+    - shell: bash
+      env: { HTML: '${{ inputs.html }}', PRUEFUNG: '${{ inputs.pruefung }}' }
+      run: |
+        cp "$GITHUB_ACTION_PATH/webtest.mjs" "$RUNNER_TEMP/"
+        npm install --silent --no-audit --no-fund --prefix "$RUNNER_TEMP" playwright-core@1.66.1
+        node "$RUNNER_TEMP/webtest.mjs"

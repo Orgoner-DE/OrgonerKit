@@ -1,0 +1,14 @@
+import { chromium } from 'playwright-core';
+import { pathToFileURL } from 'node:url';
+const { HTML, PRUEFUNG } = process.env, fehler = [];
+const b = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const s = await b.newPage({ viewport: { width: 1280, height: 720 } });
+s.on('pageerror', (e) => fehler.push(e.stack || e.message));
+await s.goto(pathToFileURL(HTML).href, { waitUntil: 'load' });
+await s.waitForTimeout(4000);
+const ok = await s.evaluate(PRUEFUNG).catch((e) => { fehler.push('Pruefung: ' + e.message); return false; });
+await b.close();
+if (!ok) fehler.push('Nicht erfuellt: ' + PRUEFUNG);
+for (const f of fehler) console.log('::error::' + f.replace(/\n/g, '%0A'));
+if (fehler.length) process.exit(1);
+console.log(HTML + ': laedt ohne Fehler');

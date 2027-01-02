@@ -1,0 +1,29 @@
+name: Pruefen und veroeffentlichen
+description: Kontrolliert die APK, legt das Release an und haelt den festen Link auf die neueste Version aktuell.
+inputs:
+  app: { description: 'Kurzname, ergibt den festen Tag <app>-latest', required: true }
+  titel: { description: 'Anzeigename ohne Version', required: true }
+  version: { description: 'z. B. 1.0.3', required: true }
+  tag: { description: 'Tag des Releases, sonst <app>-<version>', default: '' }
+  ordner: { description: 'Ordner mit genau den Dateien fuers Release', required: true }
+  text: { description: 'Beschreibung des Releases', default: '' }
+  ntfy: { description: 'Thema der App ntfy fuer die Handy-Nachricht (leer = aus)', default: '' }
+outputs:
+  link: { description: 'Download-Link', value: '${{ steps.r.outputs.link }}' }
+runs:
+  using: composite
+  steps:
+    - id: r
+      shell: bash
+      env:
+        APP: '${{ inputs.app }}'
+        TITEL: '${{ inputs.titel }}'
+        VERSION: '${{ inputs.version }}'
+        TAG: '${{ inputs.tag }}'
+        ORDNER: '${{ inputs.ordner }}'
+        TEXT: '${{ inputs.text }}'
+        COMMIT: '${{ github.event.head_commit.message }}'
+        THEMA: '${{ inputs.ntfy }}'
+        GH_TOKEN: '${{ github.token }}'
+        GH_REPO: '${{ github.repository }}'
+      run: bash "$GITHUB_ACTION_PATH/veroeffentlichen.sh"
