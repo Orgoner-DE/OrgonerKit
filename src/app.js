@@ -6,8 +6,8 @@
 'use strict';
 const VERSION = "8.2.1";
 const BUILD_DATE = "2026-12-27";
-const UPDATE_URL = "https://orgoner-de.github.io/rc-tandem/version.json";
-const DOWNLOAD_PAGE = "https://orgoner-de.github.io/rc-tandem/";
+const UPDATE_URL = "https://api.github.com/repos/Orgoner-DE/OrgonerKit/releases/tags/rc-tandem-latest";
+const DOWNLOAD_PAGE = "https://github.com/Orgoner-DE/OrgonerKit/releases/tag/rc-tandem-latest";
 const GH = "https://github.com/Orgoner-DE/OrgonerKit";
 
 /* ---------- small helpers ---------- */
@@ -990,12 +990,15 @@ function releaseWake(){ try{ if(wakeLock){wakeLock.release();wakeLock=null;} }ca
    ============================================================ */
 async function checkUpdate(manual){
   try{
-    const r=await fetch(UPDATE_URL+"?t="+Date.now(),{cache:"no-store"});
+    const r=await fetch(UPDATE_URL,{cache:"no-store"});
     if(!r.ok)throw 0; const j=await r.json();
-    const latest=j.version||j.latest||"";
+    const latest=(/\d+\.\d+\.\d+/.exec(j.name||"")||[""])[0];
     if(latest&&cmpVer(latest,VERSION)>0){
       toast(`🆕 Update verfügbar: v${latest}`,4000);
-      showUpdateBanner(latest,j.url||DOWNLOAD_PAGE,j.notes||"");
+      // Android bekommt direkt die APK, das Windows-Programm das Setup, der Browser die Release-Seite
+      const art=window.AndroidBridge?/\.apk$/i:(location.hostname==="127.0.0.1"||location.hostname==="localhost")?/\.exe$/i:null;
+      const datei=art&&(j.assets||[]).find(a=>art.test(a.name));
+      showUpdateBanner(latest,datei?datei.browser_download_url:DOWNLOAD_PAGE,"");
     } else if(manual){ toast("✓ Aktuell (v"+VERSION+")"); }
   }catch(e){ if(manual)toast("Kein Update-Server erreichbar"); }
 }
