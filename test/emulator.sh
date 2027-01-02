@@ -10,7 +10,7 @@ for m in re.finditer(r'<node [^>]*>',t):
         a=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]*)"',n).group(1)))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 P
 ); grep -q 'text="Wait"' $O/u.xml && adb shell input tap 320 1360; [ -n "$XY" ] && { adb shell input tap $XY; return 0; }; sleep 2; done; echo "nicht gefunden: $1"; return 1; }
-adb shell settings put global hide_error_dialogs 1; sleep 15; adb install -r "$APK" || exit 1
+adb shell settings put global hide_error_dialogs 1; sleep 60; adb install -r "$APK" || exit 1
 for r in BLUETOOTH_SCAN BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$r; done
 adb shell cmd location set-location-enabled true; adb shell cmd bluetooth_manager enable; sleep 6; adb shell settings get global bluetooth_on
 # virtueller Bluetooth-Lautsprecher, haengt sich in die Funk-Simulation des Emulators
