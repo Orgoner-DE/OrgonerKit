@@ -1,0 +1,21 @@
+ACTIVITY MANAGER SERVICES (dumpsys activity services)
+  User 0 active services:
+  * ServiceRecord{59d532e u0 de.h4y.hoerwaechter/.WatchService}
+    intent={cmp=de.h4y.hoerwaechter/.WatchService}
+    packageName=de.h4y.hoerwaechter
+    processName=de.h4y.hoerwaechter
+    baseDir=/data/app/~~Oyd-OyLwFlXsufJ6Xpqxzw==/de.h4y.hoerwaechter-jNvGl7IG4RgzXdswGajovg==/base.apk
+    dataDir=/data/user/0/de.h4y.hoerwaechter
+    app=ProcessRecord{46991c8 2821:de.h4y.hoerwaechter/u0a192}
+    mAllowWhileInUsePermissionInFgsReason=PROC_STATE_TOP
+    allowUiJobScheduling=true
+    recentCallingPackage=de.h4y.hoerwaechter
+    recentCallingUid=10192
+    allowStartForeground=PROC_STATE_TOP
+    startForegroundCount=1
+    infoAllowStartForeground=[callingPackage: de.h4y.hoerwaechter; callingUid: 10192; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=de.h4y.hoerwaechter/.WatchService }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:32; callerTargetSdkVersion:32; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+    isForeground=true foregroundId=7 types=00000010 foregroundNoti=Notification(channel=hw_run shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0x00000000 vis=PRIVATE)
+    createTime=-13s895ms startingBgTimeout=--
+    lastActivity=-10s678ms restartTime=-13s894ms createdFromFg=true
+    startRequested=true delayedStop=false stopIfKilled=false callStart=true lastStartId=2
+ startCommandResult=1
