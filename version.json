@@ -1,0 +1,19 @@
+{
+ "version": "1.0.1",
+ "date": "2027-01-02",
+ "notes": [
+  "Geräte ohne gemeldete Signalstärke stehen nicht mehr auf „weg“, sondern auf „empfangen“.",
+  "Hinweis auf neue ESP32-Firmware. Beim Firmware-Update bleiben deine WLAN-Daten erhalten."
+ ],
+ "android": {
+  "url": "https://github.com/Orgoner-DE/OrgonerKit/releases/download/blauzahn-v1.0.1/2H4Y-Blauzahn-1.0.1.apk",
+  "sha256": "f0fd179d27440174bfa88c89c6949638ecc63f9d73053d5c93e69055851fa841",
+  "size": 456745
+ },
+ "windows": {
+  "url": "https://github.com/Orgoner-DE/OrgonerKit/releases/download/blauzahn-v1.0.1/2H4Y-Blauzahn-Setup-1.0.1.exe",
+  "sha256": "06a3837abbad55b67409ffa34f8c56db8214cd09f0e659018f5b018f3ca39996",
+  "size": 604258
+ },
+ "firmware": "1.0.1"
+}

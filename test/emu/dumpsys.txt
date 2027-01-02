@@ -1,0 +1,35 @@
+      app_if: 3, appName: de.h4y.blauzahn
+  Client:
+  Server:
+      app_if: 6, appName: android.uid.bluetooth:1002
+
+
+GATT Scanner Map
+  Entries: 2
+
+  de.h4y.blauzahn (Registered)
+  LE scans (started/stopped)                                  : 1 / 0
+  Scan time in ms (active/suspend/total)                      : 26397 / 0 / 26397
+  Scan time with mode in ms (Opp/LowPower/Balanced/LowLatency/AmbientDiscovery):0 / 0 / 0 / 26397 / 0
+  Scan mode counter (Opp/LowPower/Balanced/LowLatency/AmbientDiscovery):0 / 0 / 0 / 1 / 0
+  Score                                                       : 26397
+  Total number of results                                     : 239
+  Ongoing scans                                               :
+    01-02 10:37:09 - 26397ms 239 results (3) CB Regular Scan
+      └ Scan Config: [ ScanMode=LOW_LATENCY, callbackType=ALL_MATCHES ]
+  Application ID                     : 3
+  UUID                               : c029ba30-ff0f-4cf1-aaf4-98455a0e0214
+  Connections: 0
+
+  com.google.uid.shared:10131 (Registered)
+  LE scans (started/stopped)                                  : 8 / 6
+  Scan time in ms (active/suspend/total)                      : 209356 / 0 / 209356
+  Scan time with mode in ms (Opp/LowPower/Balanced/LowLatency/AmbientDiscovery):191674 / 0 / 0 / 17682 / 0
+  Scan mode counter (Opp/LowPower/Balanced/LowLatency/AmbientDiscovery):5 / 0 / 0 / 3 / 0
+  Score                                                       : 17682
+  Total number of results                                     : 0
+  Last 5 scans                                                :
+    01-02 10:35:59 - 3400ms Opp Filter 0 results (2) CB Regular Scan
+      └ Scan Config: [ ScanMode=OPPORTUNISTIC, callbackType=ALL_MATCHES ]
+      └ BluetoothLeScanFilter [ ManufacturerId=224 ManufacturerData=[0, 0, 0] ManufacturerDataMask=[0, 0, -1] ]
+      └ BluetoothLeScanFilter [ ServiceUuid=0000fef3-0000-1000-8000-00805f9b34fb ]

@@ -1,0 +1,75 @@
+{
+ "name": "2H4Y Blauzahn",
+ "version": "1.0.1",
+ "new_install_prompt_erase": true,
+ "builds": [
+  {
+   "chipFamily": "ESP32",
+   "parts": [
+    {
+     "path": "teil-esp32-boot.bin",
+     "offset": 4096
+    },
+    {
+     "path": "teil-esp32-partitionen.bin",
+     "offset": 32768
+    },
+    {
+     "path": "teil-esp32-app.bin",
+     "offset": 65536
+    }
+   ]
+  },
+  {
+   "chipFamily": "ESP32-S3",
+   "parts": [
+    {
+     "path": "teil-esp32s3-boot.bin",
+     "offset": 0
+    },
+    {
+     "path": "teil-esp32s3-partitionen.bin",
+     "offset": 32768
+    },
+    {
+     "path": "teil-esp32s3-app.bin",
+     "offset": 65536
+    }
+   ]
+  },
+  {
+   "chipFamily": "ESP32-C3",
+   "parts": [
+    {
+     "path": "teil-esp32c3-boot.bin",
+     "offset": 0
+    },
+    {
+     "path": "teil-esp32c3-partitionen.bin",
+     "offset": 32768
+    },
+    {
+     "path": "teil-esp32c3-app.bin",
+     "offset": 65536
+    }
+   ]
+  },
+  {
+   "chipFamily": "ESP32-C6",
+   "parts": [
+    {
+     "path": "teil-esp32c6-boot.bin",
+     "offset": 0
+    },
+    {
+     "path": "teil-esp32c6-partitionen.bin",
+     "offset": 32768
+    },
+    {
+     "path": "teil-esp32c6-app.bin",
+     "offset": 65536
+    }
+   ]
+  }
+ ]
+}

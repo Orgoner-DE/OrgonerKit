@@ -1,0 +1,125 @@
++ O=out/emu
++ mkdir -p out/emu
++ trap 'adb logcat -d -b all | grep -E "AndroidRuntime|FATAL|blauzahn|am_crash|am_proc_died|am_kill|lowmemory|lmkd|DEBUG  |tombstone|am_anr" | grep -v "uiautomator\|uid 2000\|Calling main\|Shutting down VM\|boot image\|lock profiling" | tail -140 > $O/logcat.txt' EXIT
+++ ls out/2H4Y-Blauzahn-1.0.1.apk
++ APK=out/2H4Y-Blauzahn-1.0.1.apk
++ P=de.h4y.blauzahn
++ adb shell settings put global hide_error_dialogs 1
++ sleep 60
++ adb install -r out/2H4Y-Blauzahn-1.0.1.apk
+Performing Streamed Install
+Success
++ for r in BLUETOOTH_SCAN BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION
++ adb shell pm grant de.h4y.blauzahn android.permission.BLUETOOTH_SCAN
++ for r in BLUETOOTH_SCAN BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION
++ adb shell pm grant de.h4y.blauzahn android.permission.BLUETOOTH_CONNECT
++ for r in BLUETOOTH_SCAN BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION
++ adb shell pm grant de.h4y.blauzahn android.permission.ACCESS_FINE_LOCATION
++ for r in BLUETOOTH_SCAN BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION
++ adb shell pm grant de.h4y.blauzahn android.permission.ACCESS_COARSE_LOCATION
++ adb shell cmd location set-location-enabled true
++ adb shell cmd bluetooth_manager enable
+BluetoothShellCommand: Exec enable
+enable: Success
++ sleep 6
++ adb shell settings get global bluetooth_on
+1
++ pip install -q bumble==0.0.236 grpcio
++ tail -1
++ timeout 400 python3 test/funkgeraet.py
++ sleep 8
++ cat out/emu/funkgeraet.txt
+sendet C4:11:22:33:44:55 02:00:00:00:00:00/P
++ adb logcat -c
++ adb shell am start -W -n de.h4y.blauzahn/.MainActivity
+Starting: Intent { cmp=de.h4y.blauzahn/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: de.h4y.blauzahn/.MainActivity
+TotalTime: 1085
+WaitTime: 1088
+Complete
++ sleep 8
++ adb exec-out screencap -p
++ K='904 211'
++ Z='676 211'
++ tap 'Scan starten'
++ for i in 1 2 3 4 5 6 7 8
++ adb shell uiautomator dump /sdcard/u.xml
++ adb pull -q /sdcard/u.xml out/emu/u.xml
+++ python3 -I - 'Scan starten' out/emu/u.xml
++ XY='904 211'
++ grep -q 'text="Wait"' out/emu/u.xml
++ '[' -n '904 211' ']'
++ adb shell input tap 904 211
++ return 0
++ sleep 25
++ shot 2-scan
++ adb exec-out screencap -p
++ adb shell pidof de.h4y.blauzahn
+5890
++ grep -A25 -i blauzahn
++ head -40
++ adb shell dumpsys bluetooth_manager
++ adb shell input tap 904 211
++ sleep 2
++ adb shell uiautomator dump /sdcard/u.xml
++ adb pull -q /sdcard/u.xml out/emu/scan.xml
++ grep -q 'Scan starten' out/emu/scan.xml
++ grep -q '^sendet' out/emu/funkgeraet.txt
++ for w in BZTEST-LE BZTEST-BOX Lautsprecher
++ grep -q BZTEST-LE out/emu/scan.xml
++ for w in BZTEST-LE BZTEST-BOX Lautsprecher
++ grep -q BZTEST-BOX out/emu/scan.xml
++ for w in BZTEST-LE BZTEST-BOX Lautsprecher
++ grep -q Lautsprecher out/emu/scan.xml
++ grep -q 'text="weg"' out/emu/scan.xml
++ echo 'EMPFANG OK'
+EMPFANG OK
++ adb shell input tap 904 211
++ sleep 2
++ adb shell input keyevent HOME
++ sleep 2
++ adb shell am start -n de.h4y.blauzahn/.MainActivity
+Starting: Intent { cmp=de.h4y.blauzahn/.MainActivity }
+Warning: Activity not started, its current task has been brought to the front
++ sleep 6
++ shot 3-zurueck
++ adb exec-out screencap -p
++ adb shell input tap 904 211
++ sleep 2
++ adb shell input tap 676 211
++ sleep 2
++ tap Beispielger
++ for i in 1 2 3 4 5 6 7 8
++ adb shell uiautomator dump /sdcard/u.xml
++ adb pull -q /sdcard/u.xml out/emu/u.xml
+++ python3 -I - Beispielger out/emu/u.xml
++ XY='328 2035'
++ grep -q 'text="Wait"' out/emu/u.xml
++ '[' -n '328 2035' ']'
++ adb shell input tap 328 2035
++ return 0
++ sleep 7
++ shot 4-beispiele
++ adb exec-out screencap -p
++ adb shell input tap 400 1780
++ sleep 2
++ shot 5-detail
++ adb exec-out screencap -p
++ adb shell input keyevent BACK
++ sleep 1
++ adb shell input tap 676 211
++ sleep 2
++ shot 6-einstellungen
++ adb exec-out screencap -p
++ adb shell pidof de.h4y.blauzahn
+5890
++ adb logcat -d
++ grep -A12 'FATAL EXCEPTION'
++ grep -q blauzahn
++ exit 0
++ adb logcat -d -b all
++ grep -E 'AndroidRuntime|FATAL|blauzahn|am_crash|am_proc_died|am_kill|lowmemory|lmkd|DEBUG  |tombstone|am_anr'
++ grep -v 'uiautomator\|uid 2000\|Calling main\|Shutting down VM\|boot image\|lock profiling'
++ tail -140
