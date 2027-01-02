@@ -1228,7 +1228,7 @@ public class MainActivity extends Activity {
         if (!verdict.isEmpty()) para(sc, verdict);
         LinearLayout r = Ui.row(this);
         r.addView(Ui.button(this, "Bericht teilen", Ui.CYAN, v -> shareReport()));
-        r.addView(Ui.button(this, "Verlauf leeren", Ui.MAGENTA, v -> confirmClear()));
+        r.addView(Ui.button(this, "Löschen", Ui.MAGENTA, v -> confirmClear()));
         sc.addView(r);
         add(sc);
 
