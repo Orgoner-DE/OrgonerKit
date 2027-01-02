@@ -520,7 +520,7 @@ public class MainActivity extends Activity {
         android.widget.Switch sw = new android.widget.Switch(this);
         sw.setChecked(Prefs.autoHeal(this));
         sw.setThumbTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE));
-        sw.setTrackTintList(android.content.res.ColorStateList.valueOf(Prefs.autoHeal(this) ? Ui.OK : 0x55FFFFFF));
+        sw.setTrackTintList(android.content.res.ColorStateList.valueOf(Prefs.autoHeal(this) ? 0xFF22C55E : 0x66FFFFFF));
         sw.setOnCheckedChangeListener((b, v) -> setAuto(v));
         ar.addView(sw);
         ac.addView(ar);
@@ -678,10 +678,9 @@ public class MainActivity extends Activity {
         LinearLayout r = Ui.row(this);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
-        r.addView(Ui.btBadge(this, Ui.TEXT, 52));
         LinearLayout tx = new LinearLayout(this);
         tx.setOrientation(LinearLayout.VERTICAL);
-        tx.addView(Ui.text(this, "Simple Device Connect", 18, Ui.TEXT, true));
+        tx.addView(Ui.text(this, "Simple Device Connect", 20, Ui.TEXT, true));
         tx.addView(Ui.text(this, "Version " + BuildConfig.VERSION_NAME, 13, Ui.DIM, false));
         tx.addView(Ui.text(this, "Hergestellt von 2h4ycompany", 13, Ui.DIM, false));
         r.addView(tx);
@@ -921,9 +920,18 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    /** Text für Dialoge: folgt dem hellen/dunklen Dialog, scharf ohne Schatten. */
+    private TextView dialogText(CharSequence text, float sp) {
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextSize(sp * Ui.SCALE);
+        tv.setLineSpacing(0, 1.3f);
+        tv.setTextColor(Ui.DARK ? 0xFFEDEFF4 : 0xFF1F2430);
+        return tv;
+    }
+
     private void showText(String title, String text, boolean share) {
-        TextView tv = Ui.text(this, text, 12, Ui.TEXT, false);
-        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        TextView tv = dialogText(text, 14);
         tv.setTextIsSelectable(true);
         int p = Ui.dp(this, 16);
         tv.setPadding(p, p, p, p);
@@ -1060,7 +1068,7 @@ public class MainActivity extends Activity {
     }
 
     private void showDump(String shown, String full) {
-        TextView tv = Ui.text(this, shown, 11, Ui.TEXT, false);
+        TextView tv = dialogText(shown, 11);
         tv.setTypeface(android.graphics.Typeface.MONOSPACE);
         tv.setTextIsSelectable(true);
         int p = Ui.dp(this, 12);
