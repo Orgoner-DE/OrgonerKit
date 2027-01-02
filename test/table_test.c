@@ -11,6 +11,6 @@ int main(void) {
     table_resend(&t); assert(table_next_serial(&t, 9600, o, sizeof o) && strstr(o, "\"t\":\"d\""));
     table_br(&t, a, 0x240414, (const uint8_t *)"BT SPEAKER", 10, -48, 9700); assert(table_next_serial(&t, 9700, o, sizeof o)); puts(o); assert(strstr(o, "\"k\":\"br\"") && strstr(o, "\"c\":2360340") && strstr(o, "4254205350"));
     uint8_t big[62]; memset(big, 7, 62); for (int i = 0; i < 400; i++) { uint8_t b[6] = {1, 2, 3, 4, i >> 8, i}; table_le(&t, b, 0, 1, 0, big, 62, -90, 10000 + i); table_le(&t, b, 0, 1, 1, big, 62, -90, 10000 + i); table_br(&t, b, 0xffffffff, (uint8_t *)"0123456789012345678901234567890123456789", 40, -127, 10000 + i); }
-    assert(table_count(&t, 10400, 5000) == TABLE_MAX); int k = 0, mx = 0; while ((n = table_next_serial(&t, 10500, o, sizeof o))) { k++; if (n > mx) mx = n; } printf("Zeilen %d, laengste %d, Tabelle %zu Byte\n", k, mx, sizeof t); assert(k == TABLE_MAX && mx < 260);
+    table_le(&t, a, 1, true, false, p, 3, 5, 10450); assert(table_count(&t, 10400, 5000) == TABLE_MAX); int k = 0, mx = 0; while ((n = table_next_serial(&t, 10500, o, sizeof o))) { k++; if (n > mx) mx = n; } printf("Zeilen %d, laengste %d, Tabelle %zu Byte\n", k, mx, sizeof t); assert(k == TABLE_MAX && mx < 260);
     puts("Tabelle ok"); return 0;
 }

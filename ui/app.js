@@ -72,7 +72,8 @@ function ingest(src, m) {
   }
   const nm = m.n || (m.nx ? BT.parseAD((1 + m.nx.length / 2).toString(16).padStart(2, '0') + '09' + m.nx).name : '') || d.ad.name; if (nm && nm !== d.name) { d.name = nm; re = true; }
   if (re) { d.info = BT.classify(d); d.find = (d.name + ' ' + (nick[a] || '') + ' ' + a + ' ' + d.info.ven + ' ' + d.info.what).toLowerCase(); }
-  if (m.r != null && m.r < 0 && m.r > -128) {
+  if (m.r != null && m.r > -128) { // 127 heisst: Chip kennt die Staerke nicht. Dann zaehlt das Geraet trotzdem als gesehen
+    if (m.r > 20) m.r = d.last ? d.sm : -90;
     const q = d.rs[src] || (d.rs[src] = { r: m.r, t: 0 }); q.r = t - q.t > 6000 ? m.r : q.r + (m.r - q.r) * .3; q.t = t; d.last = t; d.n++;
     let best = -200; for (const k in d.rs) if (t - d.rs[k].t < 6000 && d.rs[k].r > best) best = d.rs[k].r; d.sm = best;
     const L = d.hist; if (!L.length || t - L[L.length - 1][0] > 400) { L.push([t, d.sm]); if (L.length > KEEP) L.splice(0, 60); }

@@ -16,9 +16,11 @@ adb shell cmd location set-location-enabled true; adb shell cmd bluetooth_manage
 # virtueller Bluetooth-Lautsprecher, haengt sich in die Funk-Simulation des Emulators
 pip install -q bumble==0.0.236 grpcio 2>&1 | tail -1; (timeout 400 python3 test/funkgeraet.py > $O/funkgeraet.txt 2>&1 &); sleep 8; cat $O/funkgeraet.txt
 adb logcat -c; adb shell am start -W -n $P/.MainActivity; sleep 8; adb exec-out screencap -p > $O/1-start.png
-tap "Scan starten" || exit 2; sleep 25; adb exec-out screencap -p > $O/2-scan.png; adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull -q /sdcard/u.xml $O/scan.xml; adb shell dumpsys bluetooth_manager | grep -A25 -i "blauzahn" | head -40 > $O/dumpsys.txt
-grep -q "Scan stoppen" $O/scan.xml || { echo "Scan laeuft nicht"; adb logcat -d | tail -150 > $O/logcat.txt; exit 3; }
-[ "$(grep -c "BZTEST" $O/scan.xml)" -gt 0 ] && echo "EMPFANG OK" || echo "kein virtuelles Geraet empfangen";
-adb shell input keyevent HOME; sleep 2; adb shell am start -n $P/.MainActivity; sleep 4; adb exec-out screencap -p > $O/3-zurueck.png
-tap "Scan stoppen"; sleep 2; tap "Mit Beispielger"; sleep 7; adb exec-out screencap -p > $O/4-beispiele.png; adb shell input tap 400 1780; sleep 2; adb exec-out screencap -p > $O/5-detail.png; adb shell input keyevent BACK; sleep 1; adb shell pidof $P; adb shell input tap 676 212; sleep 2; adb exec-out screencap -p > $O/6-einstellungen.png
+K="904 211"; Z="676 211"; shot() { adb exec-out screencap -p > $O/$1.png; } # waehrend der Suche aendert sich die Liste staendig, deshalb feste Punkte statt uiautomator
+tap "Scan starten" || exit 2; sleep 25; shot 2-scan; adb shell dumpsys bluetooth_manager | grep -A25 -i "blauzahn" | head -40 > $O/dumpsys.txt
+adb shell input tap $K; sleep 2; adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull -q /sdcard/u.xml $O/scan.xml
+grep -q "Scan starten" $O/scan.xml || { echo "Stopp ging nicht"; exit 3; }
+if grep -q "^sendet" $O/funkgeraet.txt; then for w in BZTEST-LE BZTEST-BOX Lautsprecher; do grep -q "$w" $O/scan.xml || { echo "nicht empfangen: $w"; adb logcat -d | tail -150 > $O/logcat.txt; exit 3; }; done; grep -q 'text="weg"' $O/scan.xml && { echo "Signal fehlt"; exit 3; }; echo "EMPFANG OK"; fi
+adb shell input tap $K; sleep 2; adb shell input keyevent HOME; sleep 2; adb shell am start -n $P/.MainActivity; sleep 6; shot 3-zurueck; adb shell input tap $K; sleep 2
+adb shell input tap $Z; sleep 2; tap "Beispielger"; sleep 7; shot 4-beispiele; adb shell input tap 400 1780; sleep 2; shot 5-detail; adb shell input keyevent BACK; sleep 1; adb shell input tap $Z; sleep 2; shot 6-einstellungen
 adb shell pidof $P || { echo abgestuerzt; adb logcat -d | tail -200 > $O/logcat.txt; exit 4; }; adb logcat -d | grep -E "AndroidRuntime|FATAL|blauzahn|chromium" | tail -60 > $O/logcat.txt; grep -q "FATAL EXCEPTION" $O/logcat.txt && exit 5; exit 0
