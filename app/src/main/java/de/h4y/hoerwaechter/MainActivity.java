@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
         for (Tuner.Item i : lastTune) if (i.fix != Tuner.FIX_BATTERY) b.append(i.state == Tuner.OK ? "✓ " : i.state == Tuner.WARN ? "⚠ " : "• ").append(i.title).append('\n');
         AlertDialog.Builder d = new AlertDialog.Builder(this)
                 .setTitle("Tune-up erledigt")
-                .setMessage("Automatisch eingerichtet – getrennte Hörgeräte verbinden sich von selbst wieder, sobald sie in Reichweite sind.\n\n" + b)
+                .setMessage("Automatisch eingerichtet – getrennte Geräte verbinden sich von selbst wieder, sobald sie erreichbar sind.\n\n" + b)
                 .setPositiveButton("OK", null);
         d.show();
     }
@@ -186,23 +186,23 @@ public class MainActivity extends Activity {
                 c.addView(t);
                 dim(c, i.detail);
                 switch (i.fix) {
-                    case Tuner.FIX_AUTOSTART: fullButton(c, "AUTOSTART ÖFFNEN", Ui.CYAN, v -> Actions.autostart(this)); break;
-                    case Tuner.FIX_BT: fullButton(c, "BLUETOOTH-EINSTELLUNGEN", Ui.CYAN, v -> Actions.bluetooth(this)); break;
-                    case Tuner.FIX_WIFI: fullButton(c, "WLAN-EINSTELLUNGEN", Ui.CYAN, v -> {
+                    case Tuner.FIX_AUTOSTART: fullButton(c, "Autostart öffnen", Ui.CYAN, v -> Actions.autostart(this)); break;
+                    case Tuner.FIX_BT: fullButton(c, "Bluetooth-Einstellungen", Ui.CYAN, v -> Actions.bluetooth(this)); break;
+                    case Tuner.FIX_WIFI: fullButton(c, "WLAN-Einstellungen", Ui.CYAN, v -> {
                         try { startActivity(new Intent(android.provider.Settings.ACTION_WIFI_SETTINGS)); } catch (Exception ignored) {}
                     }); break;
-                    case Tuner.FIX_PERM: fullButton(c, "BERECHTIGUNG ERTEILEN", Ui.WARN, v -> askPermissions()); break;
+                    case Tuner.FIX_PERM: fullButton(c, "Berechtigung erteilen", Ui.WARN, v -> askPermissions()); break;
                     default: break;
                 }
             }
         } else {
-            dim(c, "Verbindet getrennte Hörgeräte automatisch wieder, sobald sie in Reichweite sind – das Handy bleibt dabei unsichtbar. Prüft dazu Akku-Sparen, Kopplungen und WLAN-Störungen.");
+            dim(c, "Verbindet getrennte Geräte automatisch wieder, sobald sie in Reichweite sind – das Handy bleibt dabei unsichtbar. Prüft dazu Akku-Sparen, Kopplungen und WLAN-Störungen.");
         }
         LinearLayout r = Ui.row(this);
         r.addView(Ui.button(this, done ? "TUNE-UP PRÜFEN" : "TUNE-UP STARTEN", Ui.OK, v -> runTuneUp(!done)));
         r.addView(Ui.button(this, guardOn ? "REICHWEITE AUS" : "REICHWEITE AN", Ui.DIM, v -> { Prefs.setRangeGuard(this, !Prefs.rangeGuard(this)); render(false); }));
         c.addView(r);
-        dim(c, "Reichweite: Die Sendeleistung legen Handy und Hörgeräte fest – das kann keine App erhöhen. Mehr nutzbare Reichweite kommt durch weniger Störfunk, genau das prüft das Tune-up.");
+        dim(c, "Reichweite: Die Sendeleistung legen Handy und Gerät fest – das kann keine App erhöhen. Mehr nutzbare Reichweite kommt durch weniger Störfunk, genau das prüft das Tune-up.");
         add(c);
     }
 
@@ -304,15 +304,15 @@ public class MainActivity extends Activity {
         dim(pc, Actions.P_MAKER[pf]);
         para(pc, Actions.P_HINT[pf]);
         LinearLayout r = Ui.row(this);
-        r.addView(Ui.button(this, "ÄNDERN", Ui.MAGENTA, v -> pickPlatform()));
-        r.addView(Ui.button(this, "APP ÖFFNEN", Ui.CYAN, v -> Actions.launch(this, Prefs.platform(this))));
+        r.addView(Ui.button(this, "Ändern", Ui.MAGENTA, v -> pickPlatform()));
+        r.addView(Ui.button(this, "App öffnen", Ui.CYAN, v -> Actions.launch(this, Prefs.platform(this))));
         pc.addView(r);
         add(pc);
         }
 
         // Diagnose
         LinearLayout dc = Ui.card(this, Ui.DIM);
-        title(dc, "DIAGNOSE HANDY", Ui.TEXT);
+        title(dc, "DIAGNOSE", Ui.TEXT);
         SpannableStringBuilder sb = new SpannableStringBuilder();
         line(sb, "Gerät", Build.MANUFACTURER + " " + Build.MODEL, Ui.TEXT);
         String os = "Android " + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")";
@@ -330,7 +330,7 @@ public class MainActivity extends Activity {
         TextView dt = Ui.text(this, sb, 13, Ui.TEXT, false);
         dt.setPadding(0, Ui.dp(this, 6), 0, 0);
         dc.addView(dt);
-        dim(dc, "Eingriffe laufen über Bluetooth-Neustart, Anstoßen und Kopplung. Profile direkt schalten oder Hörgeräte steuern kann eine normale App unter Android nicht (dafür bräuchte sie Systemrechte).");
+        dim(dc, "Eingriffe laufen über Bluetooth-Neustart, Anstoßen und Kopplung. Profile direkt schalten oder Geräte steuern kann eine normale App unter Android nicht (dafür bräuchte sie Systemrechte).");
         add(dc);
     }
 
@@ -850,15 +850,15 @@ public class MainActivity extends Activity {
         String[] base = {
                 "Verbindung anstoßen",
                 "Kopplung entfernen (Android vergisst das Gerät)",
-                "Neu koppeln (Hörgerät vorher neu starten)",
+                "Neu koppeln (Gerät vorher neu starten)",
                 "Seite: Links",
                 "Seite: Rechts",
                 "Aus der Überwachung nehmen"};
         String[] sys = {
-                "⚡ SYSTEM: Profil direkt verbinden",
-                "⚡ SYSTEM: Profil direkt trennen",
-                "⚡ SYSTEM: Auto-Verbinden erzwingen",
-                "⚡ SYSTEM: Profil-Status & Policy"};
+                "Systemrechte: Profil direkt verbinden",
+                "Systemrechte: Profil direkt trennen",
+                "Systemrechte: Auto-Verbinden erzwingen",
+                "Systemrechte: Profil-Status anzeigen"};
         boolean sr = Sys.ready();
         String[] items = new String[base.length + (sr ? sys.length : 0)];
         int k = 0;
@@ -884,10 +884,10 @@ public class MainActivity extends Activity {
                         case 1:
                             new AlertDialog.Builder(this)
                                     .setTitle("Kopplung entfernen?")
-                                    .setMessage(d.name + " wird aus den Bluetooth-Kopplungen gelöscht. Danach muss das Hörgerät neu gekoppelt werden – am besten über die Hörgeräte-App (Stufe 7). Die Überwachung bleibt eingetragen.")
+                                    .setMessage(d.name + " wird aus den Bluetooth-Kopplungen gelöscht. Danach muss das Gerät neu gekoppelt werden – am besten über die Hörgeräte-App (Stufe 7). Die Überwachung bleibt eingetragen.")
                                     .setPositiveButton("Entfernen", (x, y) -> {
                                         boolean ok = Healer.removeBond(this, d.addr);
-                                        toastLong(ok ? "Kopplung entfernt. Jetzt Hörgerät neu starten und neu koppeln." : "Android hat das Entfernen abgelehnt – bitte in den Bluetooth-Einstellungen entfernen.");
+                                        toastLong(ok ? "Kopplung entfernt. Jetzt das Gerät neu starten und neu koppeln." : "Android hat das Entfernen abgelehnt – bitte in den Bluetooth-Einstellungen entfernen.");
                                         if (!ok) Actions.bluetooth(this);
                                         render(false);
                                     })
@@ -897,10 +897,10 @@ public class MainActivity extends Activity {
                         case 2:
                             new AlertDialog.Builder(this)
                                     .setTitle("Neu koppeln")
-                                    .setMessage("1. Hörgerät neu starten (Batteriefach auf/zu oder kurz ins Ladegerät) – es ist dann ca. 3 Minuten koppelbereit.\n2. „Koppeln“ tippen und die Anfrage bestätigen (auch in den Benachrichtigungen nachsehen).\n\nEmpfohlen bleibt das Koppeln über die Hörgeräte-App.")
+                                    .setMessage("1. Gerät aus- und einschalten bzw. in den Kopplungsmodus bringen (Hörgeräte: Batteriefach auf/zu oder kurz ins Ladegerät).\n2. „Koppeln“ tippen und die Anfrage bestätigen (auch in den Benachrichtigungen nachsehen).\n\nEmpfohlen bleibt das Koppeln über die Hörgeräte-App.")
                                     .setPositiveButton("Koppeln", (x, y) -> {
                                         boolean ok = Healer.createBond(this, d.addr);
-                                        toastLong(ok ? "Kopplung gestartet – Anfrage bestätigen." : "Koppeln konnte nicht starten. Hörgerät im Kopplungsmodus? Sonst über die Hörgeräte-App koppeln.");
+                                        toastLong(ok ? "Kopplung gestartet – Anfrage bestätigen." : "Koppeln konnte nicht starten. Gerät im Kopplungsmodus? Sonst über die App des Geräts koppeln.");
                                     })
                                     .setNeutralButton("Hörgeräte-App", (x, y) -> Actions.launch(this, Prefs.platform(this)))
                                     .setNegativeButton("Abbrechen", null)
@@ -954,7 +954,7 @@ public class MainActivity extends Activity {
         boolean run = Sys.running(), inst = run || Sys.installed(this), gr = Sys.granted(), ready = Sys.ready();
         boolean wss = AutoStart.hasWss(this);
         LinearLayout c = Ui.card(this, ready ? Ui.OK : Ui.CYAN);
-        title(c, ready ? "⚡ SYSTEM-MODUS AKTIV" : "⚡ SYSTEM-MODUS (SHIZUKU)", ready ? Ui.OK : Ui.CYAN);
+        title(c, ready ? "SYSTEM-MODUS AKTIV" : "SYSTEM-MODUS (SHIZUKU)", ready ? Ui.OK : Ui.CYAN);
         SpannableStringBuilder sb = new SpannableStringBuilder();
         line(sb, "Shizuku installiert", inst ? "ja" : "nein", inst ? Ui.OK : Ui.WARN);
         line(sb, "Shizuku läuft", run ? "ja" : "nein", run ? Ui.OK : Ui.WARN);
@@ -966,9 +966,9 @@ public class MainActivity extends Activity {
         st.setPadding(0, Ui.dp(this, 6), 0, 0);
         c.addView(st);
         if (ready) {
-            dim(c, "Mit Systemrechten: Hörgeräte-Profile (ASHA/LE Audio) direkt verbinden und trennen, Auto-Verbinden erzwingen, Bluetooth ohne Rückfrage neu starten. Die Auto-Reparatur verbindet zuerst direkt neu und startet erst danach Bluetooth neu. Hörgerät lange drücken → ⚡-Befehle.");
+            dim(c, "Mit Systemrechten: Verbindungsprofile direkt verbinden und trennen, Auto-Verbinden erzwingen, Bluetooth ohne Rückfrage neu starten. Die Autoverbindung nutzt das automatisch. Gerät auf der Startseite antippen → „Systemrechte: …“.");
             if (!wss) {
-                fullButton(c, "EINMALIG: AUTOMATIK EINRICHTEN", Ui.MAGENTA, v -> {
+                fullButton(c, "Automatik einmalig einrichten", Ui.MAGENTA, v -> {
                     toastLong("Richte Automatik ein …");
                     new Thread(() -> {
                         String r = AutoStart.grantSelf(this);
@@ -983,21 +983,21 @@ public class MainActivity extends Activity {
             } else {
                 automationToggles(c);
             }
-            fullButton(c, "SYSTEM-DIAGNOSE (BLUETOOTH-DUMP)", Ui.CYAN, v -> systemDump());
-            fullButton(c, "ALLE HÖRGERÄTE: AUTO-VERBINDEN ERZWINGEN", Ui.OK, v -> {
+            fullButton(c, "Bluetooth-Systemdiagnose", Ui.CYAN, v -> systemDump());
+            fullButton(c, "Auto-Verbinden für alle Geräte erzwingen", Ui.OK, v -> {
                 List<BtState.Dev> ds = BtState.get(this).snapshot();
-                if (ds.isEmpty()) { toastLong("Erst Hörgeräte zuordnen"); return; }
+                if (ds.isEmpty()) { toastLong("Erst Geräte wählen"); return; }
                 for (BtState.Dev d : ds) Sys.profile(this, d.addr, d.name, "allow", res -> toastLong(d.name + ": " + res.replace('\n', ' ')));
             });
         } else {
             dim(c, "Holt der App Systemrechte ohne Root und ohne Anmeldung – über die kostenlose App Shizuku und „Kabelloses Debugging“. Danach kann der Simple Device Connect die Hörgeräte-Verbindung direkt schalten.");
             if (!inst) {
-                fullButton(c, "SHIZUKU INSTALLIEREN (PLAY STORE)", Ui.CYAN, v -> {
+                fullButton(c, "Shizuku installieren (Play Store)", Ui.CYAN, v -> {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + Sys.SHIZUKU_PKG))); }
                     catch (Exception e) { Actions.web(this, "https://play.google.com/store/apps/details?id=" + Sys.SHIZUKU_PKG); }
                 });
-                fullButton(c, "SHIZUKU VON GITHUB", Ui.DIM, v -> Actions.web(this, "https://github.com/RikkaApps/Shizuku/releases"));
-                fullButton(c, "SHIZUKU MIT AUTOSTART (GITHUB, EMPFOHLEN)", Ui.MAGENTA, v -> Actions.web(this, AutoStart.FORK_URL));
+                fullButton(c, "Shizuku von GitHub", Ui.DIM, v -> Actions.web(this, "https://github.com/RikkaApps/Shizuku/releases"));
+                fullButton(c, "Shizuku mit Autostart (GitHub, empfohlen)", Ui.MAGENTA, v -> Actions.web(this, AutoStart.FORK_URL));
             } else if (!run) {
                 fullButton(c, wss ? "SYSTEM-MODUS STARTEN" : "SHIZUKU ÖFFNEN UND STARTEN", Ui.CYAN, v -> {
                     if (wss) AutoStart.setWireless(this, true);
@@ -1007,14 +1007,14 @@ public class MainActivity extends Activity {
                 });
                 if (wss) automationToggles(c);
             } else if (!gr) {
-                fullButton(c, "SYSTEMRECHTE ANFORDERN", Ui.OK, v -> {
+                fullButton(c, "Systemrechte anfordern", Ui.OK, v -> {
                     String m = Sys.request();
                     if (!m.isEmpty()) toastLong(m);
                 });
             } else {
-                fullButton(c, "SYSTEM-DIENST VERBINDEN", Ui.OK, v -> { Sys.tryBind(); toastLong("Verbinde …"); });
+                fullButton(c, "System-Dienst verbinden", Ui.OK, v -> { Sys.tryBind(); toastLong("Verbinde …"); });
             }
-            fullButton(c, "ANLEITUNG (XIAOMI/POCO)", Ui.MAGENTA, v -> showText("Systemrechte einrichten",
+            fullButton(c, "Anleitung für Xiaomi/Poco", Ui.MAGENTA, v -> showText("Systemrechte einrichten",
                     "Nur EINMAL nötig – danach läuft alles automatisch.\n\n"
                     + "1. Shizuku installieren – empfohlen die Version mit Autostart (GitHub thedjchi/Shizuku). In deren Einstellungen „Start on boot“ und „Watchdog“ einschalten.\n\n"
                     + "2. Entwickleroptionen freischalten: Einstellungen › Über das Telefon › 7× auf „OS-Version“ tippen.\n\n"
@@ -1062,7 +1062,7 @@ public class MainActivity extends Activity {
                 for (String key : keys) if (lo.contains(key)) { f.append(l).append('\n'); n++; break; }
                 if (n > 600) break;
             }
-            String head = "Gefiltert: " + n + " Zeilen mit Hörgeräte-/Verbindungsbezug (Teilen sendet den vollständigen Dump).\n\n";
+            String head = "Gefiltert: " + n + " Zeilen mit Verbindungsbezug (Teilen sendet den vollständigen Dump).\n\n";
             showDump(head + f, out);
         });
     }
@@ -1095,9 +1095,9 @@ public class MainActivity extends Activity {
     private void renderIntervene() {
         boolean auto = Prefs.autoHeal(this);
         LinearLayout c = Ui.card(this, Ui.MAGENTA);
-        title(c, "⚡ EINGREIFEN – STATUS ÜBERSCHREIBEN", Ui.MAGENTA);
-        dim(c, "Bluetooth-Neustart erzwingt, dass Android die Hörgeräte-Verbindung komplett neu aufbaut. Danach verbinden sich ASHA-/LE-Audio-Hörgeräte normalerweise von selbst.");
-        fullButton(c, Healer.busy() ? "BLUETOOTH STARTET NEU …" : "BLUETOOTH JETZT NEU STARTEN", Ui.MAGENTA, v -> {
+        title(c, "EINGRIFFE", Ui.MAGENTA);
+        dim(c, "Bluetooth-Neustart erzwingt, dass Android die Verbindungen komplett neu aufbaut. Danach verbinden sich ASHA-/LE-Audio-Hörgeräte normalerweise von selbst.");
+        fullButton(c, Healer.busy() ? "Bluetooth startet neu …" : "Bluetooth jetzt neu starten", Ui.MAGENTA, v -> {
             if (Healer.busy()) return;
             toastLong("Bluetooth wird neu gestartet …");
             Healer.restartBluetooth(this, "von Hand", (ok, msg) -> { toastLong(msg); render(false); });
@@ -1125,7 +1125,7 @@ public class MainActivity extends Activity {
             one.setOnCheckedChangeListener((b, v) -> Prefs.setHealOneSide(this, v));
             c.addView(one);
             int cur = Prefs.healDelaySec(this);
-            fullButton(c, "WARTEZEIT VOR NEUSTART: " + cur + " S (ÄNDERN)", Ui.CYAN, v -> {
+            fullButton(c, "Wartezeit vor Neustart: " + cur + " s (ändern)", Ui.CYAN, v -> {
                 int i = 0;
                 for (int k = 0; k < DELAYS.length; k++) if (DELAYS[k] == cur) i = k;
                 Prefs.setHealDelaySec(this, DELAYS[(i + 1) % DELAYS.length]);
@@ -1227,8 +1227,8 @@ public class MainActivity extends Activity {
         String verdict = verdict(evs);
         if (!verdict.isEmpty()) para(sc, verdict);
         LinearLayout r = Ui.row(this);
-        r.addView(Ui.button(this, "BERICHT TEILEN", Ui.CYAN, v -> shareReport()));
-        r.addView(Ui.button(this, "LEEREN", Ui.MAGENTA, v -> confirmClear()));
+        r.addView(Ui.button(this, "Bericht teilen", Ui.CYAN, v -> shareReport()));
+        r.addView(Ui.button(this, "Verlauf leeren", Ui.MAGENTA, v -> confirmClear()));
         sc.addView(r);
         add(sc);
 
@@ -1295,7 +1295,7 @@ public class MainActivity extends Activity {
         if (per.size() == 1) {
             String a = per.keySet().iterator().next();
             if (per.get(a) >= 3)
-                return "Auffällig: Die Abbrüche betreffen nur „" + nm.get(a) + "“. Tritt das auch an einem zweiten Handy auf, spricht das für das Hörgerät (Firmware, Akku, Bluetooth-Modul) → zum KIND-Hörakustiker.";
+                return "Auffällig: Die Abbrüche betreffen nur „" + nm.get(a) + "“. Tritt das auch an einem zweiten Handy auf, spricht das für das Gerät (Firmware, Akku, Bluetooth-Modul) → zum KIND-Hörakustiker.";
         }
         int total = 0;
         for (int n : per.values()) total += n;
@@ -1325,7 +1325,7 @@ public class MainActivity extends Activity {
         if (!hyper.isEmpty()) b.append(", HyperOS ").append(hyper);
         b.append("\nSteuer-App: ").append(Actions.P_NAME[Prefs.platform(this)]).append("\n");
         b.append("ASHA: ").append(String.valueOf(BtState.get(this).ashaAvailable())).append(" · LE Audio: ").append(BtState.get(this).leAudioSupport()).append("\n\n");
-        b.append("Hörgeräte:\n");
+        b.append("Geräte:\n");
         for (BtState.Dev d : BtState.get(this).snapshot())
             b.append(" - ").append(d.name).append(" (").append(BtState.sideName(d.side)).append(") jetzt ")
                     .append(d.connected() ? "verbunden" : "getrennt").append("\n");
@@ -1343,7 +1343,7 @@ public class MainActivity extends Activity {
         }
         Intent i = new Intent(Intent.ACTION_SEND);
         i.setType("text/plain");
-        i.putExtra(Intent.EXTRA_SUBJECT, "Hörgeräte-Verbindungsbericht");
+        i.putExtra(Intent.EXTRA_SUBJECT, "Bluetooth-Verbindungsbericht");
         i.putExtra(Intent.EXTRA_TEXT, b.toString());
         try { startActivity(Intent.createChooser(i, "Bericht teilen")); } catch (Exception ignored) {}
     }
@@ -1401,38 +1401,38 @@ public class MainActivity extends Activity {
     private void addStepActions(LinearLayout c, String key, int pf) {
         switch (key) {
             case "1":
-                fullButton(c, "BLUETOOTH-EINSTELLUNGEN", Ui.CYAN, v -> Actions.bluetooth(this));
+                fullButton(c, "Bluetooth-Einstellungen", Ui.CYAN, v -> Actions.bluetooth(this));
                 break;
             case "2":
-                fullButton(c, "SYSTEM-UPDATE", Ui.CYAN, v -> Actions.systemUpdate(this));
-                fullButton(c, "HÖRGERÄTE-APP IM PLAY STORE", Ui.CYAN, v -> Actions.store(this, pf));
+                fullButton(c, "System-Update", Ui.CYAN, v -> Actions.systemUpdate(this));
+                fullButton(c, "Geräte-App im Play Store", Ui.CYAN, v -> Actions.store(this, pf));
                 break;
             case "3":
-                fullButton(c, "APP-INFO HÖRGERÄTE-APP", Ui.CYAN, v -> Actions.appInfo(this, Actions.P_PKG[pf]));
-                fullButton(c, "AUTOSTART (XIAOMI/POCO)", Ui.CYAN, v -> Actions.autostart(this));
+                fullButton(c, "App-Info der Geräte-App", Ui.CYAN, v -> Actions.appInfo(this, Actions.P_PKG[pf]));
+                fullButton(c, "Autostart (Xiaomi/Poco)", Ui.CYAN, v -> Actions.autostart(this));
                 break;
             case "4":
-                fullButton(c, "BLUETOOTH-EINSTELLUNGEN", Ui.CYAN, v -> Actions.bluetooth(this));
-                fullButton(c, "MENÜ „HÖRGERÄTE“", Ui.CYAN, v -> Actions.hearingDevices(this));
+                fullButton(c, "Bluetooth-Einstellungen", Ui.CYAN, v -> Actions.bluetooth(this));
+                fullButton(c, "Menü „Hörgeräte“", Ui.CYAN, v -> Actions.hearingDevices(this));
                 break;
             case "5":
-                fullButton(c, "BLUETOOTH-SYSTEM-APP", Ui.CYAN, v -> Actions.bluetoothSystemApp(this));
+                fullButton(c, "Bluetooth-System-App öffnen", Ui.CYAN, v -> Actions.bluetoothSystemApp(this));
                 break;
             case "6":
-                fullButton(c, "APP-INFO HÖRGERÄTE-APP", Ui.CYAN, v -> Actions.appInfo(this, Actions.P_PKG[pf]));
-                fullButton(c, "NEU INSTALLIEREN (PLAY STORE)", Ui.CYAN, v -> Actions.store(this, pf));
+                fullButton(c, "App-Info der Geräte-App", Ui.CYAN, v -> Actions.appInfo(this, Actions.P_PKG[pf]));
+                fullButton(c, "Neu installieren (Play Store)", Ui.CYAN, v -> Actions.store(this, pf));
                 break;
             case "7":
-                fullButton(c, "HÖRGERÄTE-APP ÖFFNEN", Ui.CYAN, v -> Actions.launch(this, pf));
-                fullButton(c, "MENÜ „HÖRGERÄTE“", Ui.CYAN, v -> Actions.hearingDevices(this));
-                if (pf == 3) fullButton(c, "MYPHONAK JUNIOR (PLAY STORE)", Ui.MAGENTA, v -> Actions.store(this, 3));
+                fullButton(c, "Geräte-App öffnen", Ui.CYAN, v -> Actions.launch(this, pf));
+                fullButton(c, "Menü „Hörgeräte“", Ui.CYAN, v -> Actions.hearingDevices(this));
+                if (pf == 3) fullButton(c, "myPhonak Junior (Play Store)", Ui.MAGENTA, v -> Actions.store(this, 3));
                 break;
             case "8":
-                fullButton(c, "BLUETOOTH-EINSTELLUNGEN", Ui.CYAN, v -> Actions.bluetooth(this));
+                fullButton(c, "Bluetooth-Einstellungen", Ui.CYAN, v -> Actions.bluetooth(this));
                 break;
             case "9":
-                fullButton(c, "BERICHT TEILEN", Ui.CYAN, v -> shareReport());
-                fullButton(c, "KIND-HOTLINE 0800 6 999 333", Ui.MAGENTA, v -> Actions.dialKind(this));
+                fullButton(c, "Bericht teilen", Ui.CYAN, v -> shareReport());
+                fullButton(c, "KIND-Hotline 0800 6 999 333", Ui.MAGENTA, v -> Actions.dialKind(this));
                 dim(c, "Hotline-Nummer stammt aus einer KIND-Anleitung von 2020/21 – für 2026 nicht nachgeprüft.");
                 break;
             default:
@@ -1458,7 +1458,7 @@ public class MainActivity extends Activity {
         s.addView(a);
         CheckBox n = new CheckBox(this);
         Ui.check(n);
-        n.setText("Benachrichtigen, wenn ein Hörgerät die Verbindung verliert");
+        n.setText("Benachrichtigen, wenn ein Gerät die Verbindung verliert");
         n.setTextColor(Ui.TEXT);
         n.setChecked(Prefs.alarmOn(this));
         n.setOnCheckedChangeListener((b, v) -> Prefs.setAlarmOn(this, v));
@@ -1484,7 +1484,7 @@ public class MainActivity extends Activity {
         LinearLayout u = Ui.card(this, Ui.CYAN);
         title(u, "VERSION & UPDATE", Ui.CYAN);
         para(u, "Simple Device Connect " + BuildConfig.VERSION_NAME + " (Code " + BuildConfig.VERSION_CODE + ")");
-        fullButton(u, "JETZT NACH UPDATES SUCHEN", Ui.CYAN, v -> checkUpdate(true));
+        fullButton(u, "Nach Updates suchen", Ui.CYAN, v -> checkUpdate(true));
         CheckBox au = new CheckBox(this);
         Ui.check(au);
         au.setText("Beim Start automatisch nach Updates suchen");
@@ -1493,11 +1493,11 @@ public class MainActivity extends Activity {
         au.setOnCheckedChangeListener((b, v) -> Prefs.setAutoUpdate(this, v));
         u.addView(au);
         dim(u, "Updates kommen aus GitHub (Orgoner-DE/OrgonerKit, Releases „hoer-waechter-…“). Einstellungen und Protokoll bleiben beim Update erhalten.");
-        fullButton(u, "RELEASE-SEITE ÖFFNEN", Ui.DIM, v -> Actions.web(this, "https://github.com/" + Updater.REPO + "/releases"));
+        fullButton(u, "Versionsseite öffnen", Ui.DIM, v -> Actions.web(this, "https://github.com/" + Updater.REPO + "/releases"));
         add(u);
 
         LinearLayout a = Ui.card(this, Ui.MAGENTA);
-        title(a, "ALARM", Ui.MAGENTA);
+        title(a, "BENACHRICHTIGUNG", Ui.MAGENTA);
         CheckBox al = new CheckBox(this);
         Ui.check(al);
         al.setText("Benachrichtigung bei Verbindungsabbruch");
@@ -1508,9 +1508,9 @@ public class MainActivity extends Activity {
         add(a);
 
         LinearLayout k = Ui.card(this, Ui.DIM);
-        title(k, "WAS DIE APP KANN – UND WAS NICHT", Ui.TEXT);
-        para(k, "✓ Status jedes Hörgeräts live anzeigen (Bluetooth, ASHA, LE Audio)\n✓ Abbrüche im Hintergrund erkennen, melden und mit Ausfallzeit protokollieren\n✓ Bericht für den Hörakustiker teilen\n✓ Direkt zu den richtigen Einstellungen springen (auch HyperOS-Autostart)\n✓ Eingreifen: Bluetooth neu starten (von Hand oder automatisch bei Abbruch), Verbindung anstoßen, Kopplung entfernen, neu koppeln\n✓ System-Modus (Shizuku): ASHA/LE-Audio direkt verbinden/trennen, Auto-Verbinden erzwingen, System-Diagnose");
-        para(k, "✗ Ohne Shizuku: ASHA-/LE-Audio-Profil nicht direkt schalten (nur über Bluetooth-Neustart)\n✗ Keine Hörgeräte-Steuerung (Lautstärke, Programme) – die läuft über die verschlüsselten Hersteller-Protokolle der KIND-Apps.");
+        title(k, "FUNKTIONSUMFANG", Ui.TEXT);
+        para(k, "✓ Status jedes Geräts live anzeigen (Bluetooth, ASHA, LE Audio)\n✓ Abbrüche im Hintergrund erkennen, melden und mit Ausfallzeit protokollieren\n✓ Bericht für den Hörakustiker teilen\n✓ Direkt zu den richtigen Einstellungen springen (auch HyperOS-Autostart)\n✓ Eingreifen: Bluetooth neu starten (von Hand oder automatisch bei Abbruch), Verbindung anstoßen, Kopplung entfernen, neu koppeln\n✓ System-Modus (Shizuku): ASHA/LE-Audio direkt verbinden/trennen, Auto-Verbinden erzwingen, System-Diagnose");
+        para(k, "✗ Ohne Shizuku: ASHA-/LE-Audio-Profil nicht direkt schalten (nur über Bluetooth-Neustart)\n✗ Keine Geräte-Steuerung (Lautstärke, Programme) – die läuft über die verschlüsselten Hersteller-Protokolle der KIND-Apps.");
         dim(k, "Datenschutz: Keine Werbung, kein Tracking. Das Protokoll bleibt auf dem Handy. Internet wird nur für die Update-Suche genutzt.");
         add(k);
 

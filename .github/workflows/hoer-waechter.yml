@@ -33,7 +33,7 @@ jobs:
           set -e
           N=${{ github.run_number }}
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/SimpleDeviceConnect-2.2.$N.apk
+          cp app/build/outputs/apk/release/app-release.apk out/SimpleDeviceConnect-2.3.$N.apk
           cp app/build/outputs/apk/release/app-release.apk out/SimpleDeviceConnect.apk
           ls -la out
       - uses: actions/upload-artifact@v4
@@ -42,12 +42,12 @@ jobs:
           path: out/SimpleDeviceConnect.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SimpleDeviceConnect-2.2.${{ github.run_number }}
-          path: out/SimpleDeviceConnect-2.2.${{ github.run_number }}.apk
+          name: SimpleDeviceConnect-2.3.${{ github.run_number }}
+          path: out/SimpleDeviceConnect-2.3.${{ github.run_number }}.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: hoer-waechter-${{ github.run_number }}
-          name: Simple Device Connect 2.2.${{ github.run_number }}
+          name: Simple Device Connect 2.3.${{ github.run_number }}
           body: |
             2H4Y // HÖR-WÄCHTER – Bluetooth-Monitor für Hörgeräte (KINDconnect, KINDiLink, KINDwings u. a.).
             Download: **SimpleDeviceConnect.apk** (immer gleicher Name) oder die versionierte APK.
@@ -67,7 +67,7 @@ jobs:
             Steuert keine Hörgeräte-Funktionen (Lautstärke, Programme).
           files: |
             out/SimpleDeviceConnect.apk
-            out/SimpleDeviceConnect-2.2.${{ github.run_number }}.apk
+            out/SimpleDeviceConnect-2.3.${{ github.run_number }}.apk
 
   # Rauchtest: echte Android-Emulatoren, ohne Shizuku – Screenshots landen im Branch hoer-waechter-tests-apiNN
   smoketest:
