@@ -7,6 +7,7 @@
     2  Start & Boot (Fehler 1962, Bootreihenfolge, Wiederherstellung)
     3  Windows 10 (bootfaehiger Installationsstick mit Autoskript, Rueckkehr von Windows 11)
     4  2H4Y System (eigene Linux-Umgebung: in Windows als WSL und beim Booten vom Stick)
+    V  Visual Studio 2026 / VS Code: jetzt installieren oder fuer neue Windows-Installationen einschalten
     5  Security - Microsoft (Defender, Offline-Scan vor dem Windows-Start, Safety Scanner)
     6  Autostart (laeuft von allein: bei jedem Windows-Start und/oder beim Einstecken)
     7  Update
@@ -146,6 +147,7 @@ $script:Categories = [ordered]@{
     'B' = 'Start & Boot (Fehler 1962)'
     'W' = 'Windows 10 (Installationsstick / zurueck von 11)'
     'L' = '2H4Y System (Linux - auch beim Booten)'
+    'V' = 'Visual Studio / VS Code (Entwicklung)'
     'C' = 'Security - Microsoft'
     'D' = 'Autostart (laeuft von allein)'
     'E' = 'Update'
@@ -824,6 +826,11 @@ $intl    </component>
           <Description>2H4Y StickDoc nach der Installation</Description>
           <CommandLine>cmd /c "for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\2H4Y\WIN10\NachInstallation.cmd call %d:\2H4Y\WIN10\NachInstallation.cmd %d"</CommandLine>
         </SynchronousCommand>
+        <SynchronousCommand wcm:action="add">
+          <Order>2</Order>
+          <Description>2H4Y Dev: Visual Studio einrichten, falls eingeschaltet</Description>
+          <CommandLine>cmd /c if exist %WINDIR%\Setup\Scripts\2H4Y-Dev.txt start "2H4Y Dev" powershell.exe -NoProfile -ExecutionPolicy Bypass -File %WINDIR%\Setup\Scripts\2H4Y-Dev.ps1 -Auto</CommandLine>
+        </SynchronousCommand>
       </FirstLogonCommands>
     </component>
   </settings>
@@ -996,6 +1003,11 @@ $intl    </component>
           <Order>1</Order>
           <Description>2H4Y StickDoc nach der Installation</Description>
           <CommandLine>cmd /c "for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\2H4Y\WIN10\NachInstallation.cmd call %d:\2H4Y\WIN10\NachInstallation.cmd %d"</CommandLine>
+        </SynchronousCommand>
+        <SynchronousCommand wcm:action="add">
+          <Order>2</Order>
+          <Description>2H4Y Dev: Visual Studio einrichten, falls eingeschaltet</Description>
+          <CommandLine>cmd /c if exist %WINDIR%\Setup\Scripts\2H4Y-Dev.txt start "2H4Y Dev" powershell.exe -NoProfile -ExecutionPolicy Bypass -File %WINDIR%\Setup\Scripts\2H4Y-Dev.ps1 -Auto</CommandLine>
         </SynchronousCommand>
       </FirstLogonCommands>
     </component>
@@ -1442,6 +1454,52 @@ Register-Action 'L5' 'L' '2H4Y System aus Windows entfernen' 'repair' {
 }
 
 # ================================================================== BERICHT
+# ---------------------------------------------------------------- V Visual Studio / VS Code
+$script:DevScript = Join-Path $script:StickRoot '2H4Y\DEV\2H4Y-Dev.ps1'
+$script:DevOem = Join-Path $script:StickRoot 'sources\$OEM$\$$\Setup\Scripts'
+function Invoke-Dev([string[]]$a) {
+    if (-not (Test-Path -LiteralPath $script:DevScript)) { Add-Result 'V' 'Dev-Skript' 'FAIL' '2H4Y\DEV\2H4Y-Dev.ps1 fehlt - StickDoc aktualisieren (Kategorie E)'; return -1 }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script:DevScript @a -NoPause
+    return $LASTEXITCODE
+}
+function Set-DevOnStick([string[]]$sel) {
+    if (-not (Test-Path -LiteralPath (Join-Path $script:StickRoot 'autounattend.xml'))) { Add-Result 'V' 'Fuer neue Installationen' 'WARN' 'auf dem Stick ist noch kein Windows-10-Installationsstick - erst W3 (oder AutoInstall am PC)'; return }
+    New-Item -ItemType Directory -Force -Path $script:DevOem | Out-Null
+    Copy-Item -LiteralPath $script:DevScript -Destination $script:DevOem -Force
+    $ua = Join-Path $script:StickRoot 'autounattend.xml'
+    $x = [IO.File]::ReadAllText($ua)
+    if ($x -notmatch '2H4Y-Dev\.ps1') {
+        $line = '        <SynchronousCommand wcm:action="add">' + "`r`n" + '          <Order>9</Order>' + "`r`n" + '          <Description>2H4Y Dev: Visual Studio einrichten, falls eingeschaltet</Description>' + "`r`n" +
+            '          <CommandLine>cmd /c if exist %WINDIR%\Setup\Scripts\2H4Y-Dev.txt start "2H4Y Dev" powershell.exe -NoProfile -ExecutionPolicy Bypass -File %WINDIR%\Setup\Scripts\2H4Y-Dev.ps1 -Auto</CommandLine>' + "`r`n" + '        </SynchronousCommand>' + "`r`n"
+        if ($x -match '</FirstLogonCommands>') { $x = $x -replace '(\s*)</FirstLogonCommands>', ("`r`n" + $line + '      </FirstLogonCommands>') }
+        else { $x = $x -replace '(\s*)</OOBE>', ('$1</OOBE>' + "`r`n      <FirstLogonCommands>`r`n" + $line + '      </FirstLogonCommands>') }
+        try { [xml]$x | Out-Null } catch { Add-Result 'V' 'Autoskript' 'FAIL' 'autounattend.xml liess sich nicht sicher ergaenzen - Stick mit W3 neu bauen'; return }
+        [IO.File]::WriteAllText($ua, $x, (New-Object Text.UTF8Encoding($false)))
+    }
+    $t = Join-Path $script:DevOem '2H4Y-Dev.txt'
+    if ($sel) { [IO.File]::WriteAllText($t, (($sel -join "`r`n") + "`r`n"), [Text.Encoding]::ASCII); Add-Result 'V' 'Fuer neue Installationen' 'OK' ('EIN: ' + ($sel -join ' + ') + ' - wird beim ersten Anmelden im neuen Windows eingerichtet') }
+    else { Remove-Item -LiteralPath $t -Force -ErrorAction SilentlyContinue; Add-Result 'V' 'Fuer neue Installationen' 'OK' 'AUS' }
+}
+
+Register-Action 'V1' 'V' 'Status: Visual Studio / VS Code auf diesem PC und auf dem Stick' 'info' {
+    $vw = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    $vs = $null; if (Test-Path -LiteralPath $vw) { $vs = (& $vw -latest -products * -property displayName 2>$null | Select-Object -First 1) }
+    Add-Result 'V' 'Visual Studio (dieser PC)' $(if ($vs) {'OK'} else {'INFO'}) $(if ($vs) { $vs } else { 'nicht installiert' })
+    $code = @("$env:ProgramFiles\Microsoft VS Code\Code.exe", "$env:LOCALAPPDATA\Programs\Microsoft VS Code\Code.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    Add-Result 'V' 'VS Code (dieser PC)' $(if ($code) {'OK'} else {'INFO'}) $(if ($code) { 'installiert' } else { 'nicht installiert' })
+    $t = Join-Path $script:DevOem '2H4Y-Dev.txt'
+    Add-Result 'V' 'Stick: fuer neue Installationen' 'INFO' $(if (Test-Path -LiteralPath $t) { 'EIN: ' + ((Get-Content -LiteralPath $t) -join ' + ') } else { 'AUS' })
+}
+Register-Action 'V2' 'V' 'Visual Studio Community 2026 jetzt auf diesem PC installieren (C#/.NET + C++, ca. 15 GB)' 'repair' {
+    $r = Invoke-Dev @('-What', 'VS'); Add-Result 'V' 'Visual Studio installieren' $(if ($r -eq 0) {'OK'} else {'FAIL'}) "Protokoll: $env:ProgramData\2H4Y\Dev.log"
+}
+Register-Action 'V3' 'V' 'VS Code jetzt auf diesem PC installieren' 'repair' {
+    $r = Invoke-Dev @('-What', 'CODE'); Add-Result 'V' 'VS Code installieren' $(if ($r -eq 0) {'OK'} else {'FAIL'}) "Protokoll: $env:ProgramData\2H4Y\Dev.log"
+}
+Register-Action 'V4' 'V' 'Neue Windows-Installationen vom Stick: Visual Studio + VS Code automatisch EIN' 'repair' { Set-DevOnStick @('VS', 'CODE') }
+Register-Action 'V5' 'V' 'Neue Windows-Installationen vom Stick: nur VS Code EIN' 'repair' { Set-DevOnStick @('CODE') }
+Register-Action 'V6' 'V' 'Neue Windows-Installationen vom Stick: AUS' 'repair' { Set-DevOnStick @() }
+
 function ConvertTo-Html-Safe([string]$s) { return [System.Net.WebUtility]::HtmlEncode($s) }
 
 function Save-Report {
@@ -1469,7 +1527,7 @@ function Invoke-Action($a) {
     Write-Line ''
     Write-Line ("  >>> [{0}] {1}" -f $a.Id, $a.Title) Magenta
     if (-not $script:Unattended -and $a.Kind -eq 'reboot' -and -not (Confirm-Step 'Das startet den PC neu bzw. aendert den naechsten Start. Weiter?')) { return }
-    if (-not $script:Unattended -and $a.Kind -eq 'repair' -and $a.Cat -notin 'D','E','W','L' -and -not (Confirm-Step 'Ausfuehren?')) { return }
+    if (-not $script:Unattended -and $a.Kind -eq 'repair' -and $a.Cat -notin 'D','E','W','L','V' -and -not (Confirm-Step 'Ausfuehren?')) { return }
     try { & $a.Do } catch { Add-Result $a.Cat $a.Title 'FAIL' $_.Exception.Message }
 }
 

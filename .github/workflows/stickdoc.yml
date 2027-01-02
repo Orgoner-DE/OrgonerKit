@@ -30,6 +30,24 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File stick/2H4Y/WIN/StickDoc.ps1 -SelfTest
           if ($LASTEXITCODE) { exit 1 }
 
+      - name: Kategorie V - Visual Studio fuer neue Installationen ein/aus
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $r = 'D:\vtest'; New-Item -ItemType Directory $r -Force | Out-Null; Copy-Item stick\* $r -Recurse -Force
+          '<?xml version="1.0" encoding="utf-8"?><unattend xmlns="urn:schemas-microsoft-com:unattend"><settings pass="oobeSystem"><component name="x"><OOBE><HideEULAPage>true</HideEULAPage></OOBE></component></settings></unattend>' | Set-Content "$r\autounattend.xml" -Encoding utf8
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$r\2H4Y\WIN\StickDoc.ps1" -Run V4 -NoPause -Yes
+          $o = "$r\sources\`$OEM`$\`$`$\Setup\Scripts"
+          if ((Get-Content -LiteralPath "$o\2H4Y-Dev.txt") -join ',' -ne 'VS,CODE') { throw 'V4: Auswahl fehlt' }
+          if (-not (Test-Path -LiteralPath "$o\2H4Y-Dev.ps1")) { throw 'V4: Skript fehlt' }
+          [xml]$x = Get-Content "$r\autounattend.xml" -Raw
+          if ($x.OuterXml -notmatch '2H4Y-Dev.ps1 -Auto') { throw 'V4: Anmeldebefehl fehlt' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$r\2H4Y\WIN\StickDoc.ps1" -Run V4 -NoPause -Yes
+          if (([regex]::Matches((Get-Content "$r\autounattend.xml" -Raw), '2H4Y-Dev.ps1 -Auto')).Count -ne 1) { throw 'V4 zweimal: doppelter Eintrag' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$r\2H4Y\WIN\StickDoc.ps1" -Run V6 -NoPause -Yes
+          if (Test-Path -LiteralPath "$o\2H4Y-Dev.txt") { throw 'V6: nicht aus' }
+          'KATEGORIE V OK'
+
       - name: PSScriptAnalyzer (nur Fehler)
         shell: pwsh
         run: |
