@@ -25,7 +25,7 @@ print(sh('install','-r','alt/alt.apk').strip()); print('vorher',ver()); sh('shel
 tipp('^Update suchen$|^bUpd$',90); time.sleep(4); bild('a2.png'); tipp('Jetzt aktualisieren'); time.sleep(12); bild('a3.png')
 frei=False
 for z in range(45):
-    if ver().startswith('2.1.1'): break
+    if ver().startswith('3.0.0'): break
     x=dump(); L=[t for t in re.findall(r' text="([^"]{3,140})"',x)]; q=' | '.join(L)
     if re.search('Allow from this source|Dieser Quelle',q):
         if not frei: p=find('^(Allow from this source|Dieser Quelle vertrauen)$',x); sh('shell','input','tap',str(p[0]),str(p[1])); frei=True; print('OK Quelle erlaubt',flush=True)
@@ -36,4 +36,4 @@ for z in range(45):
             if p and not (t.startswith('^Jetzt') and re.search('geladen|Geladen',q) and 'Abgebrochen' not in q): sh('shell','input','tap',str(p[0]),str(p[1])); print('OK getippt:',p[2],flush=True); bild('b%02d.png'%z); break
         else: print('sieht:',q[:300],flush=True)
     time.sleep(4)
-bild('a4.png'); v=ver(); print('nachher',v); sh('shell','am start -W -n de.h4y.formwerk/.Main'); time.sleep(40); bild('a5.png'); tipp('^Update suchen$|^bUpd$',60); time.sleep(5); x=dump(); bild('a6.png'); a=find('ist aktuell',x); print('OK' if a else 'FEHLT',a and a[2]); ok=v.startswith('2.1.1') and a; print('ERGEBNIS','ALLES OK' if ok else 'FEHLER'); sys.exit(0 if ok else 1)
+bild('a4.png'); v=ver(); print('nachher',v); sh('shell','am start -W -n de.h4y.formwerk/.Main'); time.sleep(40); bild('a5.png'); tipp('^Update suchen$|^bUpd$',60); time.sleep(5); x=dump(); bild('a6.png'); a=find('ist aktuell',x); print('OK' if a else 'FEHLT',a and a[2]); ok=v.startswith('3.0.0') and a; print('ERGEBNIS','ALLES OK' if ok else 'FEHLER'); sys.exit(0 if ok else 1)
