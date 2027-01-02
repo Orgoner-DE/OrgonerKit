@@ -1,0 +1,73 @@
+--------- beginning of main
+01-02 16:04:53.705  2759  2936 W chromium: [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+01-02 16:05:07.208  2985  4271 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:07.224  2985  4271 W chromium: [WARNING:media_session.cc(949)] RED codec red is missing an associated payload type.
+01-02 16:05:07.464  2985  4273 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:07.465  2985  4273 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:07.487  2985  4272 I chromium: [INFO:ipc_socket_factory.cc(503)] Setting new p2p socket buffer limit to 65536
+01-02 16:05:07.487  2985  4272 I chromium: [INFO:ipc_socket_factory.cc(503)] Setting new p2p socket buffer limit to 65536
+01-02 16:05:08.134  2985  4273 W chromium: [WARNING:rtcp_sender.cc(691)] Can't send rtcp if it is disabled.
+01-02 16:05:08.356  2985  3128 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:08.934  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197697798
+01-02 16:05:08.934  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197700948
+01-02 16:05:09.073  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197706798
+01-02 16:05:09.080  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197713188
+01-02 16:05:09.222  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197722278
+01-02 16:05:09.240  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197731278
+01-02 16:05:09.410  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197737308
+01-02 16:05:09.417  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197740278
+01-02 16:05:09.417  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197743338
+01-02 16:05:09.486  2985  3128 W chromium: [WARNING:generic_decoder.cc(302)] Failed to decode frame with timestamp 1197791668, error code: -1
+01-02 16:05:09.488  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197746308
+01-02 16:05:09.502  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197749368
+01-02 16:05:09.503  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197752338
+01-02 16:05:09.503  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197755308
+01-02 16:05:09.535  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197758368
+01-02 16:05:09.535  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 1197761518
+01-02 16:05:14.699  2759  2759 I chromium: [INFO:CONSOLE(0)] "ResizeObserver loop limit exceeded", source: https://deskblick.app.local/ (0)
+01-02 16:05:18.825  2985  4271 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:18.827  2985  4271 W chromium: [WARNING:media_session.cc(949)] RED codec red is missing an associated payload type.
+01-02 16:05:18.836  2985  4273 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:18.836  2985  4273 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:18.849  2985  4272 I chromium: [INFO:ipc_socket_factory.cc(503)] Setting new p2p socket buffer limit to 65536
+01-02 16:05:18.850  2985  4272 I chromium: [INFO:ipc_socket_factory.cc(503)] Setting new p2p socket buffer limit to 65536
+01-02 16:05:19.200  2985  4273 W chromium: [WARNING:rtcp_sender.cc(691)] Can't send rtcp if it is disabled.
+01-02 16:05:19.420  2985  3128 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:20.464  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 4191910426
+01-02 16:05:20.554  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 4191913396
+01-02 16:05:20.554  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 4191916456
+01-02 16:05:20.554  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 4191919516
+01-02 16:05:20.809  2985  3128 W chromium: [WARNING:generic_decoder.cc(302)] Failed to decode frame with timestamp 4191977476, error code: -1
+01-02 16:05:20.848  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 4191931756
+01-02 16:05:20.848  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 4191934726
+01-02 16:05:20.848  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 4191937786
+01-02 16:05:20.848  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 4191940846
+01-02 16:05:20.848  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 4191943816
+01-02 16:05:20.887  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 4191946786
+01-02 16:05:26.475  2985  4272 W chromium: [WARNING:rtp_transport.cc(196)] Failed to demux RTP packet: PT=116 SSRC=3924231664
+01-02 16:05:31.680  2985  4271 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:31.682  2985  4271 W chromium: [WARNING:media_session.cc(949)] RED codec red is missing an associated payload type.
+01-02 16:05:31.700  2985  4273 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:31.701  2985  4273 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:31.734  2985  4272 I chromium: [INFO:ipc_socket_factory.cc(503)] Setting new p2p socket buffer limit to 65536
+01-02 16:05:31.734  2985  4272 I chromium: [INFO:ipc_socket_factory.cc(503)] Setting new p2p socket buffer limit to 65536
+01-02 16:05:32.103  2985  4273 W chromium: [WARNING:rtcp_sender.cc(691)] Can't send rtcp if it is disabled.
+01-02 16:05:32.258  2985  3128 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:33.211  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 392329239
+01-02 16:05:37.249  2985  4273 W chromium: [WARNING:video_receive_stream2.cc(819)] No decodable frame in 3000153 us, requesting keyframe.
+01-02 16:05:40.768  2985  4271 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:40.773  2985  4271 W chromium: [WARNING:media_session.cc(949)] RED codec red is missing an associated payload type.
+01-02 16:05:40.802  2985  4273 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:40.805  2985  4273 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:40.825  2985  4272 I chromium: [INFO:ipc_socket_factory.cc(503)] Setting new p2p socket buffer limit to 65536
+01-02 16:05:40.829  2985  4272 I chromium: [INFO:ipc_socket_factory.cc(503)] Setting new p2p socket buffer limit to 65536
+01-02 16:05:41.277  2985  4273 W chromium: [WARNING:rtcp_sender.cc(691)] Can't send rtcp if it is disabled.
+01-02 16:05:41.479  2985  3128 W chromium: [WARNING:codec.cc(466)] Explicitly added H264 constrained baseline to list of supported formats.
+01-02 16:05:42.649  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 2314895662
+01-02 16:05:42.935  2985  3128 W chromium: [WARNING:generic_decoder.cc(302)] Failed to decode frame with timestamp 2314953532, error code: -1
+01-02 16:05:43.346  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 2314907722
+01-02 16:05:43.357  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 2314910782
+01-02 16:05:43.357  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 2314914292
+01-02 16:05:43.357  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 2314917172
+01-02 16:05:43.390  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 2314920142
+01-02 16:05:43.393  2985  4277 W chromium: [WARNING:generic_decoder.cc(122)] Too many frames backed up in the decoder, dropping frame with timestamp 2314923112

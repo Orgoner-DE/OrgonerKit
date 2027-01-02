@@ -1,0 +1,20 @@
+ok    Setup installiert ohne Rueckfragen
+ok    Erster Start fragt nach der Rolle
+ok    Echte Messwerte kommen an
+ok    Anschluss-Seite
+      de.h4y.deskblick = "C:\Users\runneradmin\AppData\Local\Programs\DeskBlick\DeskBlick.exe" --auto
+ok    Autostart ist eingetragen
+ok    Bildschirme und Einstellungen
+      Fenster offen: {"cpu":1.04,"mb":140}
+ok    Leerlauf braucht wenig Leistung
+      Enabled:                              Yes | Direction:                            In | RemoteIP:                             LocalSubnet | Program:                              C:\Users\runneradmin\AppData\Local\Programs\DeskBlick\DeskBlick.exe | Action:                               Allow
+ok    WLAN-Anzeige samt Firewall-Freigabe
+      {"w":1024,"h":768,"bilder":6,"art":"Live"}
+ok    Browser zeigt das Live-Bild
+ok    Vollbild
+ok    Beenden beendet auch die Messung
+ok    Update ueber die laufende Installation, Einstellungen bleiben
+ok    Autostart: gleich im Vollbild, ohne Rueckfrage
+ok    Deinstallation raeumt auf, auch wenn DeskBlick noch laeuft
+ok    keine Fehler in der Oberflaeche
+ALLES OK

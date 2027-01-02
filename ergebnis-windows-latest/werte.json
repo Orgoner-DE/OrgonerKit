@@ -1,0 +1,287 @@
+{
+ "version": "1.0.0",
+ "cfg": {
+  "role": "hp",
+  "screen": "auto",
+  "autostart": true,
+  "startFull": true,
+  "keepAwake": true,
+  "sound": true,
+  "fps": 30
+ },
+ "screens": [
+  {
+   "id": "505460528",
+   "label": "HyperVMonitor",
+   "w": 1024,
+   "h": 768,
+   "hz": 64,
+   "internal": false,
+   "primary": true
+  }
+ ],
+ "full": false,
+ "share": {
+  "on": false,
+  "port": 0,
+  "pin": null,
+  "ips": [],
+  "devices": [],
+  "viewers": 0
+ },
+ "model": "Microsoft Corporation Virtual Machine",
+ "s": {
+  "at": 1798905806415,
+  "sys": {
+   "vendor": "Microsoft Corporation",
+   "model": "Virtual Machine",
+   "family": "Virtual Machine",
+   "cpu": "AMD EPYC 7763 64-Core Processor",
+   "os": "Microsoft Windows Server 2025 Datacenter",
+   "build": "26100",
+   "host": "runnervm8z2it",
+   "cores": 4
+  },
+  "cpu": 0.4,
+  "cores": [
+   0,
+   0,
+   2,
+   0
+  ],
+  "mem": {
+   "used": 3112099840,
+   "total": 17174360064
+  },
+  "temp": null,
+  "gpu": 1.5,
+  "disk": {
+   "busy": 0,
+   "read": 0,
+   "write": 0
+  },
+  "net": {
+   "down": 64.5,
+   "up": 53.7
+  },
+  "uptime": 221,
+  "top": [
+   {
+    "name": "DeskBlick (Messung)",
+    "exe": "Probe.exe",
+    "n": 1,
+    "cpu": 0.4,
+    "mem": 13631488
+   },
+   {
+    "name": "Windows-Dienste",
+    "exe": "svchost.exe",
+    "n": 80,
+    "cpu": 0,
+    "mem": 262524928
+   },
+   {
+    "name": "Windows-Virenschutz",
+    "exe": "MsMpEng.exe",
+    "n": 1,
+    "cpu": 0,
+    "mem": 165269504
+   },
+   {
+    "name": "DeskBlick",
+    "exe": "DeskBlick.exe",
+    "n": 4,
+    "cpu": 0,
+    "mem": 94674944
+   },
+   {
+    "name": "Windows (geschützt)",
+    "exe": "Secure System",
+    "n": 1,
+    "cpu": 0,
+    "mem": 54988800
+   },
+   {
+    "name": "Node.js JavaScript Runtime",
+    "exe": "node.exe",
+    "n": 1,
+    "cpu": 0,
+    "mem": 50057216
+   },
+   {
+    "name": "Microsoft Windows Azure Monitoring Agent",
+    "exe": "WaAppAgent.exe",
+    "n": 1,
+    "cpu": 0,
+    "mem": 39194624
+   },
+   {
+    "name": "Runner.Worker",
+    "exe": "Runner.Worker.exe",
+    "n": 1,
+    "cpu": 0,
+    "mem": 37228544
+   },
+   {
+    "name": "Windows-Bildaufbau",
+    "exe": "dwm.exe",
+    "n": 1,
+    "cpu": 0,
+    "mem": 35983360
+   }
+  ],
+  "drives": [
+   {
+    "id": "C:",
+    "label": "Windows",
+    "total": 160939618304,
+    "free": 29279072256,
+    "stick": false
+   },
+   {
+    "id": "D:",
+    "label": "Temporary Storage",
+    "total": 161059172352,
+    "free": 157712338944,
+    "stick": false
+   }
+  ],
+  "adapters": [
+   {
+    "name": "Ethernet 3",
+    "kind": "lan",
+    "ip": "10.1.0.53",
+    "speed": 50000000000
+   }
+  ],
+  "internet": true,
+  "router": null,
+  "displays": [
+   {
+    "name": "HyperVMonitor",
+    "tech": "unbekannt",
+    "active": true,
+    "w": 1024,
+    "h": 768,
+    "x": 0,
+    "y": 0,
+    "hz": 64,
+    "gdi": "\\\\.\\DISPLAY1"
+   }
+  ],
+  "usb": [],
+  "log": [
+   {
+    "at": 1798905725107,
+    "level": 2,
+    "src": "Service Control Manager",
+    "id": 7000,
+    "text": "The Microsoft Edge Update Service (edgeupdate) service failed to start due to the following error:   The system cannot find the file specified.",
+    "p0": "Microsoft Edge Update Service (edgeupdate)",
+    "p1": "%%2"
+   },
+   {
+    "at": 1798905599469,
+    "level": 2,
+    "src": "Microsoft-Windows-Hyper-V-Netvsc",
+    "id": 51,
+    "text": "Failed NetVsc VF association with VfSerialNumber (1) FailureReason (Unknown.) Status (The object was not found.)",
+    "p0": "3221226021",
+    "p1": "1"
+   },
+   {
+    "at": 1798905599468,
+    "level": 2,
+    "src": "Microsoft-Windows-Hyper-V-Netvsc",
+    "id": 51,
+    "text": "Failed NetVsc VF association with VfSerialNumber (1) FailureReason (Unknown.) Status (The object was not found.)",
+    "p0": "3221226021",
+    "p1": "1"
+   },
+   {
+    "at": 1798905585342,
+    "level": 2,
+    "src": "volmgr",
+    "id": 46,
+    "text": "Crash dump initialization failed!",
+    "p0": "\\Device\\HarddiskVolume3",
+    "p1": "System.Byte[]"
+   },
+   {
+    "at": 1798905619259,
+    "level": 2,
+    "src": "Microsoft-Windows-Security-SPP",
+    "id": 16398,
+    "text": "Error occured during grace period 0x80070490 at No grace timer found.",
+    "p0": "0x80070490",
+    "p1": "No grace timer found"
+   },
+   {
+    "at": 1798905618814,
+    "level": 2,
+    "src": "Microsoft-Windows-Security-SPP",
+    "id": 16398,
+    "text": "Error occured during grace period 0x80070490 at No grace timer found.",
+    "p0": "0x80070490",
+    "p1": "No grace timer found"
+   },
+   {
+    "at": 1798905618717,
+    "level": 2,
+    "src": "Microsoft-Windows-Security-SPP",
+    "id": 16398,
+    "text": "Error occured during grace period 0x80070490 at No grace timer found.",
+    "p0": "0x80070490",
+    "p1": "No grace timer found"
+   },
+   {
+    "at": 1798905617026,
+    "level": 2,
+    "src": "Microsoft-Windows-Security-SPP",
+    "id": 16398,
+    "text": "Error occured during grace period 0x80070490 at No grace timer found.",
+    "p0": "0x80070490",
+    "p1": "No grace timer found"
+   },
+   {
+    "at": 1798905616266,
+    "level": 2,
+    "src": "Microsoft-Windows-Security-SPP",
+    "id": 16398,
+    "text": "Error occured during grace period 0x80070490 at No grace timer found.",
+    "p0": "0x80070490",
+    "p1": "No grace timer found"
+   }
+  ]
+ },
+ "h": [
+  [
+   1798905804373,
+   1.9,
+   18.1,
+   null,
+   2437,
+   430.8,
+   2.4
+  ],
+  [
+   1798905805391,
+   0.8,
+   18.1,
+   null,
+   448.4,
+   1015.7,
+   0.8
+  ],
+  [
+   1798905806415,
+   0.4,
+   18.1,
+   null,
+   64.5,
+   53.7,
+   0
+  ]
+ ],
+ "host": "runnervm8z2it"
+}

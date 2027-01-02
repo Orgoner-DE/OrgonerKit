@@ -1,0 +1,244 @@
+{
+ "version": "1.0.0",
+ "cfg": {
+  "role": "hp",
+  "screen": "auto",
+  "autostart": true,
+  "startFull": true,
+  "keepAwake": true,
+  "sound": true,
+  "fps": 30
+ },
+ "screens": [
+  {
+   "id": "927116338",
+   "label": "HyperVMonitor",
+   "w": 1024,
+   "h": 768,
+   "hz": 64,
+   "internal": false,
+   "primary": true
+  }
+ ],
+ "full": false,
+ "share": {
+  "on": false,
+  "port": 0,
+  "pin": null,
+  "ips": [],
+  "devices": [],
+  "viewers": 0
+ },
+ "model": "Microsoft Corporation Virtual Machine",
+ "s": {
+  "at": 1798905797347,
+  "sys": {
+   "vendor": "Microsoft Corporation",
+   "model": "Virtual Machine",
+   "family": "Virtual Machine",
+   "cpu": "AMD EPYC 9V45 96-Core Processor",
+   "os": "Microsoft Windows Server 2022 Datacenter",
+   "build": "20348",
+   "host": "runnervm4wwbs",
+   "cores": 4
+  },
+  "cpu": 0.4,
+  "cores": [
+   2,
+   0,
+   0,
+   0
+  ],
+  "mem": {
+   "used": 2804240384,
+   "total": 17174360064
+  },
+  "temp": null,
+  "gpu": 3,
+  "disk": {
+   "busy": 0.5,
+   "read": 0,
+   "write": 48389.6
+  },
+  "net": {
+   "down": 2756.6,
+   "up": 2880.6
+  },
+  "uptime": 473,
+  "top": [
+   {
+    "name": "Windows-Dienste",
+    "exe": "svchost.exe",
+    "n": 70,
+    "cpu": 0,
+    "mem": 248500224
+   },
+   {
+    "name": "Windows-Virenschutz",
+    "exe": "MsMpEng.exe",
+    "n": 1,
+    "cpu": 0,
+    "mem": 135716864
+   },
+   {
+    "name": "DeskBlick",
+    "exe": "DeskBlick.exe",
+    "n": 4,
+    "cpu": 0,
+    "mem": 87687168
+   },
+   {
+    "name": "Windows (geschützt)",
+    "exe": "Secure System",
+    "n": 1,
+    "cpu": 0,
+    "mem": 81498112
+   },
+   {
+    "name": "Node.js JavaScript Runtime",
+    "exe": "node.exe",
+    "n": 1,
+    "cpu": 0,
+    "mem": 67760128
+   },
+   {
+    "name": "Runtime Broker",
+    "exe": "RuntimeBroker.exe",
+    "n": 4,
+    "cpu": 0,
+    "mem": 42614784
+   },
+   {
+    "name": "Runner.Worker",
+    "exe": "Runner.Worker.exe",
+    "n": 1,
+    "cpu": 0,
+    "mem": 37748736
+   },
+   {
+    "name": "Microsoft Windows Azure Monitoring Agent",
+    "exe": "WaAppAgent.exe",
+    "n": 1,
+    "cpu": 0,
+    "mem": 37498880
+   }
+  ],
+  "drives": [
+   {
+    "id": "C:",
+    "label": "Windows",
+    "total": 274284392448,
+    "free": 82262634496,
+    "stick": false
+   },
+   {
+    "id": "D:",
+    "label": "Temp",
+    "total": 236205371392,
+    "free": 235944513536,
+    "stick": false
+   }
+  ],
+  "adapters": [
+   {
+    "name": "Ethernet 3",
+    "kind": "lan",
+    "ip": "10.1.1.197",
+    "speed": 200000000000
+   }
+  ],
+  "internet": true,
+  "router": null,
+  "displays": [
+   {
+    "name": "HyperVMonitor",
+    "tech": "unbekannt",
+    "active": true,
+    "w": 1024,
+    "h": 768,
+    "x": 0,
+    "y": 0,
+    "hz": 64,
+    "gdi": "\\\\.\\DISPLAY1"
+   }
+  ],
+  "usb": [],
+  "log": [
+   {
+    "at": 1798905466156,
+    "level": 2,
+    "src": "Service Control Manager",
+    "id": 7000,
+    "text": "The Microsoft Edge Update Service (edgeupdate) service failed to start due to the following error:   The system cannot find the file specified.",
+    "p0": "Microsoft Edge Update Service (edgeupdate)",
+    "p1": "%%2"
+   },
+   {
+    "at": 1798905340310,
+    "level": 2,
+    "src": "Microsoft-Windows-Hyper-V-Netvsc",
+    "id": 5,
+    "text": "Failed to set config parameters on miniport NIC '%2', Status = '%5'",
+    "p0": null,
+    "p1": null
+   },
+   {
+    "at": 1798905326137,
+    "level": 2,
+    "src": "volmgr",
+    "id": 46,
+    "text": "Crash dump initialization failed!",
+    "p0": "\\Device\\HarddiskVolume4",
+    "p1": "System.Byte[]"
+   },
+   {
+    "at": 1798905535823,
+    "level": 2,
+    "src": "Microsoft-Windows-Security-SPP",
+    "id": 8198,
+    "text": "License Activation (slui.exe) failed with the following error code:  hr=0x80004005  Command-line arguments:  RuleId=eeba1977-569e-4571-b639-7623d8bfecc0;Action=AutoActivate;AppId=55c92734-d682-4d71-983e-d6ec3f16059f;SkuId=ef6cfc9f-8c5d-44ac…",
+    "p0": "hr=0x80004005",
+    "p1": "RuleId=eeba1977-569e-4571-b639-7623d8bfecc0;Action=AutoActivate;AppId=55c92734-d682-4d71-983e-d6ec3f16059f;SkuId=ef6cfc9"
+   },
+   {
+    "at": 1798905380975,
+    "level": 2,
+    "src": "Microsoft-Windows-Security-SPP",
+    "id": 8198,
+    "text": "License Activation (slui.exe) failed with the following error code:  hr=0x8007139F  Command-line arguments:  RuleId=eeba1977-569e-4571-b639-7623d8bfecc0;Action=AutoActivate;AppId=55c92734-d682-4d71-983e-d6ec3f16059f;SkuId=ef6cfc9f-8c5d-44ac…",
+    "p0": "hr=0x8007139F",
+    "p1": "RuleId=eeba1977-569e-4571-b639-7623d8bfecc0;Action=AutoActivate;AppId=55c92734-d682-4d71-983e-d6ec3f16059f;SkuId=ef6cfc9"
+   }
+  ]
+ },
+ "h": [
+  [
+   1798905795330,
+   0.8,
+   16.3,
+   null,
+   65,
+   54.2,
+   0.5
+  ],
+  [
+   1798905796332,
+   1.2,
+   16.3,
+   null,
+   65.9,
+   55,
+   0.3
+  ],
+  [
+   1798905797347,
+   0.4,
+   16.3,
+   null,
+   2756.6,
+   2880.6,
+   0.5
+  ]
+ ],
+ "host": "runnervm4wwbs"
+}

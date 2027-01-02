@@ -1,0 +1,4 @@
+--------- beginning of kernel
+--------- beginning of main
+--------- beginning of system
+01-02 16:04:12.186  2575  2575 E chromium: [ERROR:filesystem_posix.cc(62)] mkdir /data/user/0/de.h4y.deskblick/cache/WebView/Crashpad: No such file or directory (2)

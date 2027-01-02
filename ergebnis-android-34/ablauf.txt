@@ -1,0 +1,13 @@
+ok    Suche ohne Treffer hilft weiter
+ok    Verbinden ueber Adresse, falsche PIN, richtige PIN
+      {"w":1920,"h":1080,"n":132,"art":"Live"}
+ok    Live-Bild in der App
+ok    Uebersicht und Anschluss
+ok    HDMI-Seite ohne Adapter
+ok    Vollbild und Zurueck-Taste
+ok    Einstellungen und Update-Pruefung
+ok    Neustart der Seite: bleibt angemeldet
+ok    HP weg und wieder da
+ok    USB-Teil laedt, Fenster ohne Geraet stuerzt nicht ab
+ok    keine Fehler in der Oberflaeche
+ALLES OK
