@@ -23,6 +23,9 @@ tap "Autoverbindung"; sleep 2; shot 03_auto_an
 adb shell am start -n $P/.MainActivity --ei tab 1; sleep 3; shot 04_einfach
 adb shell input swipe 160 560 160 100 300; sleep 1; shot 04b_einfach_unten
 tap "Große Schrift"; sleep 2; shot 04c_gross; tap "Große Schrift"; sleep 1
+for k in 1 2 3; do adb shell input swipe 160 560 160 100 300; sleep 1; done; shot 04d_arbeit
+for k in 1 2 3; do adb shell input swipe 160 560 160 100 300; sleep 1; done; shot 04e_ueber
+tap "Lizenzen"; sleep 2; shot 04f_lizenzen; adb shell input keyevent BACK; sleep 1
 tap "Profi"; sleep 2; shot 05_profi
 adb shell input swipe 160 560 160 100 300; sleep 1; adb shell input swipe 160 560 160 100 300; sleep 1
 tap "Verlauf & Bericht"; sleep 2; shot 06_verlauf

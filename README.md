@@ -1,4 +1,7 @@
-# 2H4Y // HÖR-WÄCHTER
+# Simple Device Connect
+
+**Hergestellt von 2h4ycompany** · © 2027 2h4ycompany. Alle Rechte vorbehalten (siehe `LICENSE`).
+
 
 Android-App (ab Android 10), die die Bluetooth-Verbindung von Hörgeräten überwacht – gedacht für KIND-Hörgeräte
 (KINDconnect, KINDiLink2/3, KINDwings), funktioniert aber mit jedem Hörgerät.

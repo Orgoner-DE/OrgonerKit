@@ -79,6 +79,9 @@ public class MainActivity extends Activity {
         int p = Ui.dp(this, 16);
         int p20 = Ui.dp(this, 20);
         head.setPadding(p20, Ui.dp(this, 14), p20, Ui.dp(this, 10));
+        TextView maker = Ui.text(this, "2H4YCOMPANY", 11, Ui.DIM, true);
+        maker.setLetterSpacing(0.18f);
+        head.addView(maker);
         head.addView(Ui.text(this, "Simple Device Connect", 26, Ui.TEXT, true));
         root.addView(head);
 
@@ -352,8 +355,8 @@ public class MainActivity extends Activity {
         LinearLayout mid = new LinearLayout(this);
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.setGravity(Gravity.CENTER);
-        TextView logo = Ui.badge(this, "ᛒ", android.graphics.Color.WHITE, 96);
-        ((LinearLayout.LayoutParams) logo.getLayoutParams()).setMargins(0, 0, 0, Ui.dp(this, 22));
+        View logo = Ui.btBadge(this, android.graphics.Color.WHITE, 104);
+        ((LinearLayout.LayoutParams) logo.getLayoutParams()).setMargins(0, 0, 0, Ui.dp(this, 24));
         mid.addView(logo);
         TextView name = Ui.text(this, "Simple Device Connect", 26, android.graphics.Color.WHITE, true);
         name.setGravity(Gravity.CENTER);
@@ -361,6 +364,10 @@ public class MainActivity extends Activity {
         TextView sub = Ui.text(this, "Bluetooth. Verbunden bleiben.", 15, 0xCCFFFFFF, false);
         sub.setGravity(Gravity.CENTER);
         mid.addView(sub);
+        TextView by = Ui.text(this, "Hergestellt von 2h4ycompany", 13, 0x99FFFFFF, false);
+        by.setGravity(Gravity.CENTER);
+        by.setPadding(0, Ui.dp(this, 40), 0, 0);
+        mid.addView(by);
         mid.setAlpha(0f);
         mid.setScaleX(0.94f);
         mid.setScaleY(0.94f);
@@ -443,7 +450,7 @@ public class MainActivity extends Activity {
         boolean auto = Prefs.autoHeal(this) && WatchService.running;
         if (!bt.btOn()) { head = "Bluetooth ist aus"; sub = "Bitte Bluetooth einschalten."; col = Ui.BAD; }
         else if (Healer.busy()) { head = "Verbindet neu …"; sub = "Einen Moment."; col = Ui.TEXT; }
-        else if (devs.isEmpty()) { head = "Kein Gerät gewählt"; sub = "Wähle, was verbunden bleiben soll."; col = Ui.TEXT; }
+        else if (devs.isEmpty()) { head = "Noch kein Gerät"; sub = "Wähle, was verbunden bleiben soll."; col = Ui.TEXT; }
         else if (con == devs.size()) { head = devs.size() == 1 ? "Verbunden" : "Alle verbunden"; sub = "Alles in Ordnung."; col = Ui.OK; }
         else if (con == 0) { head = "Getrennt"; sub = auto ? "Verbindet automatisch, sobald möglich." : "Autoverbindung ist aus."; col = Ui.BAD; }
         else { head = con + " von " + devs.size() + " verbunden"; sub = auto ? "Verbindet automatisch neu …" : "Autoverbindung ist aus."; col = Ui.WARN; }
@@ -455,13 +462,15 @@ public class MainActivity extends Activity {
         LinearLayout hr = Ui.row(this);
         hr.setGravity(Gravity.CENTER_VERTICAL);
         String sym = col == Ui.OK ? "✓" : col == Ui.BAD ? "✕" : col == Ui.WARN ? "!" : "ᛒ";
-        TextView badge = Ui.badge(this, sym, col, 64);
+        View badge = col == Ui.TEXT ? Ui.btBadge(this, Ui.TEXT, 64) : Ui.badge(this, sym, col, 64);
         hr.addView(badge);
         if (bt.btOn() && !devs.isEmpty() && con < devs.size() && (auto || Healer.busy())) pulseAnim = Ui.pulse(badge);
         LinearLayout ht = new LinearLayout(this);
         ht.setOrientation(LinearLayout.VERTICAL);
         ht.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        ht.addView(Ui.text(this, head, 24, Ui.TEXT, true));
+        TextView hd = Ui.text(this, head, 22, Ui.TEXT, true);
+        hd.setMaxLines(2);
+        ht.addView(hd);
         String since = con == devs.size() && !devs.isEmpty() ? connectedSince() : "";
         ht.addView(Ui.text(this, since.isEmpty() ? sub : since, 15, Ui.DIM, false));
         hr.addView(ht);
@@ -623,6 +632,79 @@ public class MainActivity extends Activity {
         dim(u, "Version " + BuildConfig.VERSION_NAME + " · Akku-Schonung ist fest eingebaut.");
         u.addView(Ui.button(this, "Nach Updates suchen", Ui.ACCENT, v -> checkUpdate(true)));
         add(u);
+
+        renderRoadmap();
+        renderAbout();
+    }
+
+    // ------------------------------------------------------------------ IN ARBEIT + ÜBER
+
+    private static final String[][] ROADMAP = {
+            {"Windows-Version", "Setup für den PC – gleiche Überwachung für Bluetooth am Computer"},
+            {"Startbildschirm-Widget", "Verbindungsstatus auf einen Blick, ohne die App zu öffnen"},
+            {"Akkustand der Geräte", "Ladestand von Kopfhörern, Hörgeräten und Mäusen anzeigen"},
+            {"Sprachansage bei Abbruch", "Hinweis per Sprache, wenn eine Verbindung abreißt"},
+            {"English", "Englische Sprachversion"}
+    };
+
+    private void renderRoadmap() {
+        LinearLayout c = Ui.card(this, Ui.DIM);
+        title(c, "IN ARBEIT", Ui.DIM);
+        for (int i = 0; i < ROADMAP.length; i++) {
+            LinearLayout r = Ui.row(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+            LinearLayout tx = new LinearLayout(this);
+            tx.setOrientation(LinearLayout.VERTICAL);
+            tx.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+            tx.addView(Ui.text(this, ROADMAP[i][0], 16, Ui.TEXT, true));
+            tx.addView(Ui.text(this, ROADMAP[i][1], 13, Ui.DIM, false));
+            r.addView(tx);
+            r.addView(Ui.pill(this, "In Arbeit", Ui.DIM));
+            r.setAlpha(0.85f);
+            c.addView(r);
+            if (i < ROADMAP.length - 1) {
+                View ln = new View(this);
+                ln.setBackgroundColor(Ui.LINE);
+                c.addView(ln, new LinearLayout.LayoutParams(-1, Ui.dp(this, 1)));
+            }
+        }
+        add(c);
+    }
+
+    private void renderAbout() {
+        LinearLayout c = Ui.card(this, Ui.DIM);
+        title(c, "ÜBER", Ui.DIM);
+        LinearLayout r = Ui.row(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 6));
+        r.addView(Ui.btBadge(this, Ui.TEXT, 52));
+        LinearLayout tx = new LinearLayout(this);
+        tx.setOrientation(LinearLayout.VERTICAL);
+        tx.addView(Ui.text(this, "Simple Device Connect", 18, Ui.TEXT, true));
+        tx.addView(Ui.text(this, "Version " + BuildConfig.VERSION_NAME, 13, Ui.DIM, false));
+        tx.addView(Ui.text(this, "Hergestellt von 2h4ycompany", 13, Ui.DIM, false));
+        r.addView(tx);
+        c.addView(r);
+        dim(c, "© 2027 2h4ycompany. Alle Rechte vorbehalten.");
+        LinearLayout b = Ui.row(this);
+        b.addView(Ui.button(this, "Datenschutz", Ui.ACCENT, v -> showText("Datenschutz",
+                "Simple Device Connect sammelt keine persönlichen Daten.\n\n"
+                + "• Keine Werbung, kein Tracking, kein Konto.\n"
+                + "• Der Verbindungsverlauf bleibt ausschließlich auf diesem Gerät.\n"
+                + "• Internet wird nur genutzt, um bei GitHub nach Updates zu suchen.\n"
+                + "• Bluetooth-Berechtigungen dienen nur dazu, den Verbindungsstatus deiner gewählten Geräte zu lesen und sie neu zu verbinden.\n\n"
+                + "Hersteller: 2h4ycompany", false)));
+        b.addView(Ui.button(this, "Lizenzen", Ui.ACCENT, v -> showText("Rechtliches & Lizenzen",
+                "Simple Device Connect\n© 2027 2h4ycompany. Alle Rechte vorbehalten.\n"
+                + "Name, Gestaltung und Programmcode dieser App sind Eigentum von 2h4ycompany. Vervielfältigung, Veränderung oder Weitergabe nur mit schriftlicher Zustimmung.\n\n"
+                + "Marken\nBluetooth® ist eine eingetragene Marke der Bluetooth SIG, Inc. Genannte Geräte- und Herstellernamen sind Marken ihrer jeweiligen Inhaber. Es besteht keine Verbindung zu diesen Herstellern.\n\n"
+                + "Drittanbieter-Software\nShizuku API – Copyright (c) 2021 RikkaW – MIT License\n\n"
+                + "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\n"
+                + "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\n"
+                + "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.", false)));
+        c.addView(b);
+        add(c);
     }
 
     /** Gerätetyp wählen – darauf stellt sich die Wiederverbindung ein. */
@@ -1425,8 +1507,8 @@ public class MainActivity extends Activity {
         add(k);
 
         LinearLayout x = Ui.card(this, Ui.DIM);
-        title(x, "2HARD4YOU // MITTELTHÜRINGEN 777", Ui.MAGENTA);
-        dim(x, "Kein offizielles Produkt von KIND, Oticon, Starkey, audifon oder Phonak.");
+        title(x, "HERSTELLER", Ui.MAGENTA);
+        dim(x, "Simple Device Connect · Hergestellt von 2h4ycompany\n© 2027 2h4ycompany. Alle Rechte vorbehalten.");
         add(x);
     }
 

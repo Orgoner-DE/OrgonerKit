@@ -185,8 +185,8 @@ public final class Ui {
     public static LinearLayout card(Context c, int accent) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(c, 18);
-        l.setPadding(p, p, p, p);
+        int p = dp(c, 20);
+        l.setPadding(p, dp(c, 18), p, dp(c, 18));
         l.setBackground(glass(c, 26));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, 0, 0, dp(c, 12));
@@ -281,6 +281,48 @@ public final class Ui {
         lp.setMargins(0, 0, dp(c, 16), 0);
         t.setLayoutParams(lp);
         return t;
+    }
+
+    /** Bluetooth-Symbol als sauberer Vektor (statt Schriftzeichen) in einem getönten Kreis. */
+    public static View btBadge(Context c, int color, int sizeDp) {
+        final int col = color;
+        View v = new View(c);
+        v.setBackground(new Drawable() {
+            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override public void draw(Canvas cv) {
+                Rect b = getBounds();
+                float w = b.width(), cx = b.exactCenterX(), cy = b.exactCenterY(), r = w / 2f;
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(alpha(col, 0x40));
+                cv.drawCircle(cx, cy, r - w * 0.01f, p);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(w * 0.022f);
+                p.setColor(alpha(col, 0x99));
+                cv.drawCircle(cx, cy, r - w * 0.02f, p);
+                // Rune
+                float hh = w * 0.27f, dx = w * 0.13f, x0 = cx - w * 0.02f;
+                android.graphics.Path path = new android.graphics.Path();
+                path.moveTo(x0 - dx, cy - hh * 0.5f);
+                path.lineTo(x0 + dx, cy + hh * 0.5f);
+                path.lineTo(x0, cy + hh);
+                path.lineTo(x0, cy - hh);
+                path.lineTo(x0 + dx, cy - hh * 0.5f);
+                path.lineTo(x0 - dx, cy + hh * 0.5f);
+                p.setColor(col);
+                p.setStrokeWidth(w * 0.065f);
+                p.setStrokeCap(Paint.Cap.ROUND);
+                p.setStrokeJoin(Paint.Join.ROUND);
+                cv.drawPath(path, p);
+            }
+            @Override public void setAlpha(int a) {}
+            @Override public void setColorFilter(ColorFilter cf) {}
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp));
+        lp.gravity = Gravity.CENTER;
+        lp.setMargins(0, 0, dp(c, 16), 0);
+        v.setLayoutParams(lp);
+        return v;
     }
 
     public static void check(CheckBox cb) {
