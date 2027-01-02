@@ -1,1 +1,1 @@
-["Erste Version: Suche nach Bluetooth LE und klassischem Bluetooth, Radar, Filter, Tracker-Erkennung, Orten mit Ton, Export.", "ESP32 als zweiter Empfänger über USB oder WLAN."]
+["Geräte ohne gemeldete Signalstärke stehen nicht mehr auf „weg“, sondern auf „empfangen“.", "Hinweis auf neue ESP32-Firmware. Beim Firmware-Update bleiben deine WLAN-Daten erhalten."]

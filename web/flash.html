@@ -7,6 +7,8 @@
 <div class="box"><esp-web-install-button manifest="firmware/manifest.json"><button slot="activate" class="go">ESP32 verbinden und flashen</button><p slot="unsupported">Dieser Browser kann nicht auf USB zugreifen. Öffne die Seite in Chrome oder Edge am PC.</p><p slot="not-allowed">Die Seite muss über https geladen sein.</p></esp-web-install-button></div>
 <h2>So geht es</h2>
 <ol><li>ESP32 anstecken und auf den Knopf drücken.</li><li>Den Anschluss wählen, meist „CP210x“, „CH340“ oder „USB JTAG“.</li><li>„Install“ bestätigen. Die Seite erkennt den Chip selbst und wählt die passende Firmware.</li><li>Startet das Flashen nicht, halte die Taste BOOT am Board gedrückt, bis die Übertragung läuft.</li></ol>
+<h2>Firmware aktualisieren</h2>
+<p>Geht genauso. Fragt die Seite, ob sie das Gerät löschen soll („Erase device“), lass den Haken beim Update weg. Dann bleiben Netzname und Passwort deines ESP32 erhalten. Nur beim allerersten Flashen ist Löschen sinnvoll.</p>
 <h2>Welcher Chip kann was?</h2>
 <table><tr><th>Chip</th><th>Bluetooth LE</th><th>Klassisch</th></tr><tr><td>ESP32</td><td>ja</td><td>ja</td></tr><tr><td>ESP32-S3, C3, C6</td><td>ja</td><td>nein</td></tr><tr><td>ESP32-S2, ESP8266</td><td>nein</td><td>nein</td></tr></table>
 <p>Für Lautsprecher und Kopfhörer brauchst du also den ersten ESP32, oft als „ESP32 DevKit“ oder „ESP-WROOM-32“ verkauft.</p>

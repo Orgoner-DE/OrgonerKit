@@ -100,7 +100,7 @@ final class Radio {
         @SuppressWarnings("deprecation") @Override public void onReceive(Context c, Intent i) {
             String a = String.valueOf(i.getAction()); BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
             switch (a) {
-                case BluetoothDevice.ACTION_FOUND: if (on && d != null) { short r = i.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE); classic(d, r == Short.MIN_VALUE ? null : (int) r, i.getStringExtra(BluetoothDevice.EXTRA_NAME)); } break;
+                case BluetoothDevice.ACTION_FOUND: if (on && d != null) { short r = i.getShortExtra(BluetoothDevice.EXTRA_RSSI, Short.MIN_VALUE); classic(d, r == Short.MIN_VALUE ? 127 : (int) r, i.getStringExtra(BluetoothDevice.EXTRA_NAME)); } break;
                 case BluetoothDevice.ACTION_NAME_CHANGED: if (on && d != null) classic(d, null, i.getStringExtra(BluetoothDevice.EXTRA_NAME)); break;
                 case BluetoothAdapter.ACTION_DISCOVERY_FINISHED: if (on && br) h.postDelayed(discover, le ? 9000 : 1500); break; // Pause, damit LE wieder voll hoert
                 case BluetoothAdapter.ACTION_STATE_CHANGED: { int s = i.getIntExtra(BluetoothAdapter.EXTRA_STATE, 0); if (s == BluetoothAdapter.STATE_TURNING_OFF || s == BluetoothAdapter.STATE_OFF) { if (on) { halt(); state(null); } } if (s == BluetoothAdapter.STATE_ON || s == BluetoothAdapter.STATE_OFF) out.adapterChanged(); break; }

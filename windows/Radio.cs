@@ -80,9 +80,17 @@ namespace Blauzahn
         static int? Num(DeviceInformation i, string k) { object v; if (!i.Properties.TryGetValue(k, out v) || v == null) return null; try { return Convert.ToInt32(v); } catch (Exception) { return null; } }
         void Emit(DeviceInformation i)
         {
-            if (!Running) return; object v; string a = i.Properties.TryGetValue(Full[0], out v) ? v as string : null; if (a == null) return; bool paired = i.Properties.TryGetValue(Full[1], out v) && v is bool && (bool)v, here = !(i.Properties.TryGetValue(Full[2], out v) && v is bool && !(bool)v);
-            var o = new Dictionary<string, object> { { "k", "br" }, { "a", a }, { "b", paired } }; if (!string.IsNullOrEmpty(i.Name) && !i.Name.StartsWith("Bluetooth ", StringComparison.Ordinal)) o["n"] = i.Name; int? r = Num(i, Full[3]), M = Num(i, Full[4]), m = Num(i, Full[5]); if (here && r.HasValue && r < 0) o["r"] = r.Value; if (M > 0) o["c"] = M.Value << 8 | (m ?? 0) << 2;
+            if (!Running) return; object v; string a = i.Properties.TryGetValue(Full[0], out v) ? v as string : null; if (a == null) return; bool paired = i.Properties.TryGetValue(Full[1], out v) && v is bool && (bool)v, known = i.Properties.TryGetValue(Full[2], out v) && v is bool, here = known ? (bool)v : !paired; if (!here && !paired) return;
+            var o = new Dictionary<string, object> { { "k", "br" }, { "a", a }, { "b", paired } }; if (!string.IsNullOrEmpty(i.Name) && !i.Name.StartsWith("Bluetooth ", StringComparison.Ordinal)) o["n"] = i.Name; int? r = Num(i, Full[3]), M = Num(i, Full[4]), m = Num(i, Full[5]); if (here) o["r"] = r.HasValue && r < 0 ? r.Value : 127; // 127: gefunden, aber Windows nennt keine Signalstaerke
+            if (M > 0) o["c"] = M.Value << 8 | (m ?? 0) << 2;
             lock (lk) batch["c" + a] = o;
+        }
+        /// Nur fuer den Selbsttest: nimmt Windows die Abfragen an? Antwort je Suchart, auch ohne Bluetooth-Adapter
+        public static async Task<string> Probe()
+        {
+            var r = new List<string>(); foreach (var p in new[] { Full, Full.Take(4).ToArray() }) try { var w = DeviceInformation.CreateWatcher(BrProtocol, p, DeviceInformationKind.AssociationEndpoint); bool done = false; w.Added += (a, b) => { }; w.EnumerationCompleted += (a, b) => done = true; w.Start(); await Task.Delay(2500); r.Add("klassisch/" + p.Length + " " + w.Status + (done ? " fertig" : "")); w.Stop(); } catch (Exception e) { r.Add("klassisch/" + p.Length + " FEHLER " + e.Message); }
+            try { var w = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Active }; string er = ""; w.Stopped += (a, b) => er = " " + b.Error; w.Start(); await Task.Delay(1500); r.Add("LE " + w.Status + er); w.Stop(); } catch (Exception e) { r.Add("LE FEHLER " + e.Message); }
+            return string.Join("; ", r);
         }
         void Flush() { object[] d; lock (lk) { if (batch.Count == 0) return; d = batch.Values.ToArray(); batch.Clear(); } send(new { ev = "seen", d }); }
     }

@@ -1,6 +1,6 @@
 name: Blauzahn bauen
 on:
-  push: { branches: [blauzahn], paths-ignore: ['README.md'] }
+  push: { branches: [blauzahn], paths-ignore: ['README.md', '.github/workflows/live.yml', 'test/live*'] }
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: blauzahn, cancel-in-progress: true }
@@ -61,8 +61,9 @@ jobs:
         shell: pwsh
         run: |
           $s = Get-Item out/*.exe; $p = Start-Process $s /S -Wait -PassThru; "Setup: $($p.ExitCode)"; $d = "$env:LOCALAPPDATA\Programs\2H4Y Blauzahn"; Get-ChildItem $d -Recurse -File | Select-Object Length, FullName | Format-Table -AutoSize | Out-String -Width 200
-          $o = "$pwd\out\win.png"; $p = Start-Process "$d\Blauzahn.exe" "--selftest `"$o`"" -PassThru; if (!$p.WaitForExit(90000)) { $p.Kill(); "::error::haengt"; exit 1 }; "Programm: $($p.ExitCode)"; Get-Content "$o.json", "$o.err.txt" -ErrorAction SilentlyContinue
+          $e = Start-Process node "test/esp-attrappe.mjs 8192" -PassThru -WindowStyle Hidden; $o = "$pwd\out\win.png"; $p = Start-Process "$d\Blauzahn.exe" "--selftest `"$o`" http://127.0.0.1:8192" -PassThru; if (!$p.WaitForExit(90000)) { $p.Kill(); "::error::haengt"; exit 1 }; "Programm: $($p.ExitCode)"; Get-Content "$o.json", "$o.err.txt" -ErrorAction SilentlyContinue
           if ($p.ExitCode -or !(Test-Path $o)) { Get-Content "$o.err.txt" -ErrorAction SilentlyContinue | Select-Object -First 6 | ForEach-Object { "::error::$_" }; "::error::Code $($p.ExitCode)"; exit 1 }
+          $e | Stop-Process; $j = Get-Content "$o.json" -Raw | ConvertFrom-Json; "ESP: $($j.esp)  Abfragen: $($j.probe)"; if ($j.esp -notmatch "BT SPEAKER" -or $j.esp -notmatch "empfangen" -or $j.espZu -notmatch "false") { "::error::ESP-Verbindung $($j.esp)"; exit 1 }; if ($j.probe -match "FEHLER") { "::error::$($j.probe)"; exit 1 }
           $u = Start-Process $s "/S /UPDATE" -PassThru; if (!$u.WaitForExit(60000)) { "::error::Update-Setup haengt"; exit 1 }; Start-Sleep 5; # -Wait wuerde auch auf das gestartete Programm warten
           $r = Get-Process Blauzahn -ErrorAction SilentlyContinue; if (!$r) { "::error::startet nach dem Update nicht"; exit 1 }; $r | Stop-Process; Start-Sleep 3
           $u = Start-Process "$d\Uninstall.exe" "/S _?=$d" -PassThru; if (!$u.WaitForExit(60000)) { "::error::Deinstallation haengt"; exit 1 }; $rest = @(Get-ChildItem $d -Recurse -File -ErrorAction SilentlyContinue | Where-Object Name -ne 'Uninstall.exe'); "Reste: $($rest.Count)"; if ($rest.Count) { $rest.FullName | ForEach-Object { "::error::Rest $_" }; exit 1 }
@@ -81,7 +82,9 @@ jobs:
         run: |
           node tools/build-ui.mjs; . $IDF_PATH/export.sh > /dev/null; cd esp; set -o pipefail
           idf.py -B build -D SDKCONFIG=build/sdkconfig set-target ${{ matrix.chip }} build 2>&1 | tee log.txt || { grep -E "error|Error|undefined|overflow|warning: unknown" log.txt | head -25 | sed 's/^/::error::/'; exit 1; }
-          cd build; mkdir -p ../../out; esptool.py --chip ${{ matrix.chip }} merge_bin -o ../../out/blauzahn-${{ matrix.chip }}.bin @flash_args; cd ..; idf.py -B build -D SDKCONFIG=build/sdkconfig size 2>/dev/null | tail -45 > ../out/size-${{ matrix.chip }}.txt; cat ../out/size-*.txt; grep -E "CLASSIC_ENABLED|MODE_BTDM|BLE_42|BLE_50|GATTS_ENABLE|SECONDARY" build/sdkconfig >> ../out/size-${{ matrix.chip }}.txt
+          cd build; mkdir -p ../../out; esptool.py --chip ${{ matrix.chip }} merge_bin -o ../../out/blauzahn-${{ matrix.chip }}.bin @flash_args; cat flash_args
+          # Einzelteile fuer die Flash-Seite: so bleibt der Bereich mit den WLAN-Daten (nvs) beim Update unberuehrt
+          cp bootloader/bootloader.bin ../../out/teil-${{ matrix.chip }}-boot.bin; cp partition_table/partition-table.bin ../../out/teil-${{ matrix.chip }}-partitionen.bin; cp blauzahn.bin ../../out/teil-${{ matrix.chip }}-app.bin; cd ..; idf.py -B build -D SDKCONFIG=build/sdkconfig size 2>/dev/null | tail -45 > ../out/size-${{ matrix.chip }}.txt; cat ../out/size-*.txt; grep -E "CLASSIC_ENABLED|MODE_BTDM|BLE_42|BLE_50|GATTS_ENABLE|SECONDARY" build/sdkconfig >> ../out/size-${{ matrix.chip }}.txt
       - uses: actions/upload-artifact@v4
         with: { name: 'esp-${{ matrix.chip }}', path: out/*.* }
   release:
@@ -94,15 +97,15 @@ jobs:
       # Ein Release entsteht nur bei Commits mit [release], sonst passt die Pruefsumme der Update-Quelle nicht mehr
       - env: { GH_TOKEN: '${{ github.token }}', REL: "${{ contains(github.event.head_commit.message, '[release]') }}" }
         run: |
-          V=$(cat VERSION); TAG=blauzahn-v$V; mkdir -p dist/firmware dist/test; cp in/android/*.apk in/windows/*.exe dist/; cp in/esp-*/*.bin dist/firmware/; cp in/esp-*/size*.txt in/windows/win.png* dist/test/; cp -r in/android/emu dist/test/
+          V=$(cat VERSION); TAG=blauzahn-v$V; mkdir -p dist/firmware dist/test; cp in/android/*.apk in/windows/*.exe dist/; cp in/esp-*/blauzahn-*.bin in/esp-*/teil-*.bin dist/firmware/; cp in/esp-*/size*.txt in/windows/win.png* dist/test/; cp -r in/android/emu dist/test/
           python3 - "$V" "$TAG" <<'P'
           import sys,json,hashlib,datetime,os
           v,t=sys.argv[1:]; b=f'https://github.com/{os.environ["GITHUB_REPOSITORY"]}/releases/download/{t}/'.replace('orgonerkit','OrgonerKit')
           f=lambda n:{'url':b+n,'sha256':hashlib.sha256(open('dist/'+n,'rb').read()).hexdigest(),'size':os.path.getsize('dist/'+n)}
           json.dump({'version':v,'date':datetime.date.today().isoformat(),'notes':json.load(open('CHANGES.json')),'android':f(f'2H4Y-Blauzahn-{v}.apk'),'windows':f(f'2H4Y-Blauzahn-Setup-{v}.exe'),'firmware':v},open('dist/version.json','w'),ensure_ascii=False,indent=1)
           F=[('ESP32','esp32'),('ESP32-S3','esp32s3'),('ESP32-C3','esp32c3'),('ESP32-C6','esp32c6')]
-          json.dump({'name':'2H4Y Blauzahn','version':v,'new_install_prompt_erase':True,'builds':[{'chipFamily':a,'parts':[{'path':f'blauzahn-{c}.bin','offset':0}]} for a,c in F]},open('dist/firmware/manifest.json','w'),indent=1)
+          json.dump({'name':'2H4Y Blauzahn','version':v,'new_install_prompt_erase':True,'builds':[{'chipFamily':a,'parts':[{'path':f'teil-{c}-boot.bin','offset':0x1000 if c=='esp32' else 0},{'path':f'teil-{c}-partitionen.bin','offset':0x8000},{'path':f'teil-{c}-app.bin','offset':0x10000}]} for a,c in F]},open('dist/firmware/manifest.json','w'),indent=1)
           P
           cat dist/version.json; python3 -c "import json;print('\n'.join('- '+x for x in json.load(open('CHANGES.json'))))" > notes.md
-          if [ "$REL" != true ]; then echo Testlauf ohne Release; elif gh release view $TAG >/dev/null 2>&1; then gh release upload $TAG dist/*.apk dist/*.exe dist/firmware/*.bin --clobber; else gh release create $TAG --target "$GITHUB_SHA" --title "2H4Y Blauzahn $V" --notes-file notes.md --latest=false dist/*.apk dist/*.exe dist/firmware/*.bin; fi
+          if [ "$REL" != true ]; then echo Testlauf ohne Release; elif gh release view $TAG >/dev/null 2>&1; then gh release upload $TAG dist/*.apk dist/*.exe dist/firmware/blauzahn-*.bin --clobber; else gh release create $TAG --target "$GITHUB_SHA" --title "2H4Y Blauzahn $V" --notes-file notes.md --latest=false dist/*.apk dist/*.exe dist/firmware/blauzahn-*.bin; fi
           cd dist; git init -q -b blauzahn-dist; git config user.name Orgoner; git config user.email orgoner@users.noreply.github.com; git add -A; git commit -qm "Blauzahn $V, gebaut aus $GITHUB_SHA"; git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" blauzahn-dist

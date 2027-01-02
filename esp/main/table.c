@@ -17,11 +17,11 @@ static dev_t_ *slot(table_t *t, const uint8_t a[6], uint8_t br, uint32_t now) {
         if (age(now, d->last_ms) > age(now, old->last_ms)) old = d;
     }
     dev_t_ *d = free_ ? free_ : old;      // voll: das am laengsten stille Geraet weicht
-    memset(d, 0, sizeof *d); memcpy(d->a, a, 6); d->br = br; d->used = true;
+    memset(d, 0, sizeof *d); memcpy(d->a, a, 6); d->br = br; d->used = true; d->rssi = 127;   // 127: Staerke noch unbekannt
     return d;
 }
 static void touch(table_t *t, dev_t_ *d, int rssi, uint32_t now, bool changed) {
-    if (rssi >= -127 && rssi <= 20 && !(rssi == 0 && d->rssi)) d->rssi = (int8_t)rssi;
+    if (rssi >= -127 && rssi <= 20) d->rssi = (int8_t)rssi;
     d->last_ms = now; d->seq = ++t->seq;
     if (changed || !d->full_seq) { d->full_seq = d->seq; d->sent_full = false; }
 }

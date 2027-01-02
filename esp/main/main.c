@@ -77,7 +77,7 @@ static uint8_t ask[6];
 static uint8_t no_name[8][6]; static int n_no_name;
 static void br_cb(esp_bt_gap_cb_event_t e, esp_bt_gap_cb_param_t *p) {
     if (e == ESP_BT_GAP_DISC_RES_EVT && on) {
-        uint32_t cod = 0; int rssi = 0, nl = 0; const uint8_t *nm = NULL;
+        uint32_t cod = 0; int rssi = 127, nl = 0; const uint8_t *nm = NULL;
         for (int i = 0; i < p->disc_res.num_prop; i++) {
             esp_bt_gap_dev_prop_t *q = &p->disc_res.prop[i];
             if (q->type == ESP_BT_GAP_DEV_PROP_COD) cod = *(uint32_t *)q->val;
@@ -90,7 +90,7 @@ static void br_cb(esp_bt_gap_cb_event_t e, esp_bt_gap_cb_param_t *p) {
         xSemaphoreGive(mx);
     } else if (e == ESP_BT_GAP_DISC_STATE_CHANGED_EVT && p->disc_st_chg.state == ESP_BT_GAP_DISCOVERY_STOPPED) xEventGroupSetBits(ev, EV_BR_DONE);
     else if (e == ESP_BT_GAP_READ_REMOTE_NAME_EVT) {
-        if (p->read_rmt_name.stat == ESP_BT_STATUS_SUCCESS) { int l = strnlen((char *)p->read_rmt_name.rmt_name, 248); xSemaphoreTake(mx, portMAX_DELAY); table_br(&T, ask, 0, p->read_rmt_name.rmt_name, l, 0, ms()); xSemaphoreGive(mx); }
+        if (p->read_rmt_name.stat == ESP_BT_STATUS_SUCCESS) { int l = strnlen((char *)p->read_rmt_name.rmt_name, 248); xSemaphoreTake(mx, portMAX_DELAY); table_br(&T, ask, 0, p->read_rmt_name.rmt_name, l, 127, ms()); xSemaphoreGive(mx); }
         xEventGroupSetBits(ev, EV_NAME);
     }
 }

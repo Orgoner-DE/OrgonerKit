@@ -16,7 +16,7 @@ namespace Blauzahn
     /// ESP32 als zweiter Empfaenger: USB (COM-Port) oder sein eigenes WLAN
     sealed class Esp
     {
-        readonly Action<object> send; SerialPort port; volatile int run; volatile bool wifi; static readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(4), BaseAddress = new Uri("http://192.168.4.1") };
+        readonly Action<object> send; SerialPort port; volatile int run; volatile bool wifi; public static string Host = "http://192.168.4.1"; static readonly HttpClient http = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
         public Esp(Action<object> s) { send = s; }
 
         public static object[] Ports()
@@ -47,7 +47,7 @@ namespace Blauzahn
         public void Write(string line)
         {
             if (line.Length > 400) return; var p = port; bool w = wifi;
-            Task.Run(async () => { try { if (p != null) { var b = Encoding.ASCII.GetBytes(line + "\n"); p.Write(b, 0, b.Length); } else if (w) { var r = await http.PostAsync("/api/cmd", new StringContent(line, Encoding.ASCII, "application/json")); send(new { ev = "espLines", l = new[] { await r.Content.ReadAsStringAsync() } }); } } catch (Exception) { } });
+            Task.Run(async () => { try { if (p != null) { var b = Encoding.ASCII.GetBytes(line + "\n"); p.Write(b, 0, b.Length); } else if (w) { var r = await http.PostAsync(Host + "/api/cmd", new StringContent(line, Encoding.ASCII, "application/json")); send(new { ev = "espLines", l = new[] { await r.Content.ReadAsStringAsync() } }); } } catch (Exception) { } });
         }
 
         public void Wifi()
@@ -58,7 +58,7 @@ namespace Blauzahn
                 long seq = 0, boot = -1; int fail = 0; bool open = false;
                 while (me == run)
                 {
-                    try { var j = Json.Obj(await http.GetStringAsync("/api/poll?s=" + seq)); if (me != run) return; if (!open) { open = wifi = true; State("open", "wifi", null); } long bt = Convert.ToInt64(j["boot"]); if (bt != boot) { boot = bt; seq = 0; } else seq = Convert.ToInt64(j["seq"]); var l = (object[])j["l"]; if (l.Length > 0) send(new { ev = "espLines", l }); fail = 0; }
+                    try { var j = Json.Obj(await http.GetStringAsync(Host + "/api/poll?s=" + seq)); if (me != run) return; if (!open) { open = wifi = true; State("open", "wifi", null); } long bt = Convert.ToInt64(j["boot"]); if (bt != boot) { boot = bt; seq = 0; } else seq = Convert.ToInt64(j["seq"]); var l = (object[])j["l"]; if (l.Length > 0) send(new { ev = "espLines", l }); fail = 0; }
                     catch (Exception) { if (++fail >= (open ? 5 : 2)) { if (me == run) { bool o = open; Close(o ? "WLAN-Verbindung zum ESP32 verloren" : "Der ESP32 antwortet nicht. Ist der PC im Netz „BLAUZAHN-…“?"); } return; } }
                     await Task.Delay(fail > 0 ? 1200 : 500);
                 }

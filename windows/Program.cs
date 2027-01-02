@@ -28,7 +28,7 @@ namespace Blauzahn
         static int Main(string[] args)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
-            int st = Array.IndexOf(args, "--selftest"); string test = st >= 0 && args.Length > st + 1 ? args[st + 1] : null; bool first;
+            int st = Array.IndexOf(args, "--selftest"); string test = st >= 0 && args.Length > st + 1 ? args[st + 1] : null; bool first; if (test != null && args.Length > st + 2) Esp.Host = args[st + 2]; // Testgegenstelle statt echtem ESP32
             using (var mx = new Mutex(true, "2H4Y-Blauzahn-" + Environment.UserName, out first)) using (var show = new EventWaitHandle(false, EventResetMode.AutoReset, "2H4Y-Blauzahn-show-" + Environment.UserName))
             {
                 if (!first) { show.Set(); return 0; }
@@ -130,6 +130,8 @@ namespace Blauzahn
             {
                 await Task.Delay(4000); var c = web.CoreWebView2; var r = new Dictionary<string, object> { { "version", Program.Version }, { "hello", await c.ExecuteScriptAsync("H.ready+'|'+H.version+'|'+JSON.stringify(H.bt)") }, { "notice", await c.ExecuteScriptAsync("document.querySelector('#notice').innerText") } };
                 await c.ExecuteScriptAsync("H.call('scan',{on:true,le:true,br:true})"); await Task.Delay(6000); r["scan"] = await c.ExecuteScriptAsync("H.scanning+'|'+devs.size"); await c.ExecuteScriptAsync("H.call('scan',{on:false});H.call('ports')"); await Task.Delay(1500); r["ports"] = await c.ExecuteScriptAsync("JSON.stringify(ports)");
+                r["probe"] = await Radio.Probe();
+                if (!Esp.Host.Contains("192.168")) { await c.ExecuteScriptAsync("H.call('espWifi')"); await Task.Delay(4000); r["esp"] = await c.ExecuteScriptAsync("esp.on+'|'+(esp.info||{}).fw+'|'+[...document.querySelectorAll('#list li')].map(x=>x.innerText.replace(/\\n/g,' ')).join(';')"); await c.ExecuteScriptAsync("esp.close()"); await Task.Delay(800); r["espZu"] = await c.ExecuteScriptAsync("String(esp.on)"); }
                 await c.ExecuteScriptAsync("startDemo()"); await Task.Delay(7000); r["demo"] = await c.ExecuteScriptAsync("document.querySelectorAll('#list li').length"); r["oui"] = await c.ExecuteScriptAsync("BT.oui('24:0A:C4:00:00:01')"); r["store"] = await c.ExecuteScriptAsync("store.set('t',1);store.get('t',0)");
                 using (var s = File.Create(test)) await c.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, s); File.WriteAllText(test + ".json", Json.Str(r));
             }

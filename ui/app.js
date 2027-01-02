@@ -1,6 +1,6 @@
 /* 2H4Y // BLAUZAHN – Oberflaeche. Laeuft unveraendert in Android, Windows, auf dem ESP32 und im Browser. */
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const SITE = 'https://orgoner-de.github.io/blauzahn/', FEED = SITE + 'version.json', FLASH = SITE + 'flash.html';
 const $ = s => document.querySelector(s), esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const ico = n => '<svg aria-hidden="true"><use href="#i-' + n + '"/></svg>';
@@ -72,8 +72,8 @@ function ingest(src, m) {
   }
   const nm = m.n || (m.nx ? BT.parseAD((1 + m.nx.length / 2).toString(16).padStart(2, '0') + '09' + m.nx).name : '') || d.ad.name; if (nm && nm !== d.name) { d.name = nm; re = true; }
   if (re) { d.info = BT.classify(d); d.find = (d.name + ' ' + (nick[a] || '') + ' ' + a + ' ' + d.info.ven + ' ' + d.info.what).toLowerCase(); }
-  if (m.r != null && m.r > -128) { // 127 heisst: Chip kennt die Staerke nicht. Dann zaehlt das Geraet trotzdem als gesehen
-    if (m.r > 20) m.r = d.last ? d.sm : -90;
+  if (m.r > 20) { d.last = t; d.n++; d.unk = !Object.keys(d.rs).some(k => t - d.rs[k].t < 15000); } // 127 heisst: empfangen, aber ohne Staerke. Dann keinen Wert erfinden
+  else if (m.r != null && m.r > -128) { d.unk = false;
     const q = d.rs[src] || (d.rs[src] = { r: m.r, t: 0 }); q.r = t - q.t > 6000 ? m.r : q.r + (m.r - q.r) * .3; q.t = t; d.last = t; d.n++;
     let best = -200; for (const k in d.rs) if (t - d.rs[k].t < 6000 && d.rs[k].r > best) best = d.rs[k].r; d.sm = best;
     const L = d.hist; if (!L.length || t - L[L.length - 1][0] > 400) { L.push([t, d.sm]); if (L.length > KEEP) L.splice(0, 60); }
@@ -103,7 +103,7 @@ function paintRow(d, t) {
   put(r, 'use', '#i-' + i.cat, v => r.use.setAttribute('href', v));
   put(r, 'n', nm || label(d), v => r.n.textContent = v); put(r, 'an', !nm, v => r.n.classList.toggle('anon', v));
   const sub = nm ? [i.what, i.ven] : [i.ven && i.ven !== label(d) ? i.ven : '', d.a]; put(r, 's', (old && d.last ? 'zuletzt ' + ago(d.last) + ', ' : '') + (d.bonded ? 'gekoppelt, ' : '') + (sub.filter(Boolean).join(', ') || d.a), v => r.s.textContent = v);
-  put(r, 'v', d.last ? db(d.sm) + ' dBm' : 'weg', v => r.v.textContent = v); put(r, 'i', d.last && !old ? pct(d.sm).toFixed(2) : '0', v => r.i.style.setProperty('--v', v));
+  put(r, 'v', !d.last ? 'weg' : d.unk ? 'empfangen' : db(d.sm) + ' dBm', v => r.v.textContent = v); put(r, 'i', d.last && !old && !d.unk ? pct(d.sm).toFixed(2) : '0', v => r.i.style.setProperty('--v', v));
 }
 function paintList(force) {
   const t = now(); if (!force && !dirty && t - lastSort < 2500) return;
@@ -149,7 +149,7 @@ function draw(t) {
   for (const m of RM) { const r = rad(m) * R; c.strokeStyle = '#2d387c'; c.beginPath(); c.ellipse(X, Y, r * kx, r * ky, 0, 0, 7); c.stroke(); }
   c.strokeStyle = '#1f2860'; c.beginPath(); c.moveTo(X - R * kx, Y); c.lineTo(X + R * kx, Y); c.moveTo(X, Y - R * ky); c.lineTo(X, Y + R * ky); c.stroke();
   c.textAlign = 'center'; for (const m of RM) { const y = Y - rad(m) * R * ky; c.fillStyle = '#0b0f2a'; c.fillRect(X - 17, y - 8, 34, 16); c.fillStyle = '#a3adde'; c.fillText(m + ' m', X, y); }
-  hits = []; const L = []; for (const d of devs.values()) if (d.last && t - d.last < GONE && vis(d) && (!query || d.find.indexOf(query) >= 0)) L.push(d); L.sort((a, b) => a.sm - b.sm);
+  hits = []; const L = []; for (const d of devs.values()) if (d.last && !d.unk && t - d.last < GONE && vis(d) && (!query || d.find.indexOf(query) >= 0)) L.push(d); L.sort((a, b) => a.sm - b.sm);
   const boxes = []; for (const m of RM) boxes.push([X - 17, Y - rad(m) * R * ky, 34]); for (const d of L) {
     const goal = Math.min(1, rad(BT.meters(d.sm, d))); d.rr = d.rr == null ? goal : d.rr + (goal - d.rr) * .12; const r = d.rr * R, x = X + Math.cos(d.ang) * r * kx, y = Y + Math.sin(d.ang) * r * ky, al = Math.max(.18, 1 - Math.max(0, t - d.last - 4000) / GONE * 1.4), tr = d.info.cat === 'tracker'; hits.push([x, y, d]);
     c.globalAlpha = al; c.fillStyle = tr ? '#ffc640' : d.br ? '#ff4fc0' : '#1fe0ff'; const z = d === sel ? 8 : d.sm > -60 ? 6 : 4.5; c.beginPath(); if (tr) { c.moveTo(x, y - z * 1.3); c.lineTo(x + z * 1.3, y); c.lineTo(x, y + z * 1.3); c.lineTo(x - z * 1.3, y); } else c.arc(x, y, z, 0, 7); c.fill(); boxes.push([x - z, y, z * 2, d]);
@@ -190,7 +190,7 @@ function paintDetail(force) {
       '<div class="acts"><button class="go" data-x="find">Orten</button>' + (H.native && !d.bonded && (d.br || d.cn !== false) && !demo ? '<button class="plain" data-x="pair">' + (H.kind === 'windows' ? 'In Windows koppeln' : 'Koppeln') + '</button>' : '') + '<button class="plain" data-x="nick">' + (nick[d.a] ? 'Namen ändern' : 'Eigenen Namen geben') + '</button><button class="plain" data-x="copy">Adresse kopieren</button></div>' +
       '<form id="nf" hidden class="bar" style="padding:8px 0"><input id="nick" maxlength="40" aria-label="Eigener Name" placeholder="Zum Beispiel Küchenbox"><button class="go">Speichern</button></form><dl>' + R.map(r => '<dt>' + r[0] + '</dt><dd>' + r[1] + '</dd>').join('') + '</dl>';
   }
-  const live = now() - d.last < FRESH; $('#dR').textContent = d.last ? db(d.sm) + ' dBm' : 'Kein Signal'; $('#dM').textContent = !d.last ? 'gekoppelt, aber nicht in Reichweite' : live ? BT.near(BT.meters(d.sm, d)) : 'zuletzt ' + ago(d.last);
+  const live = now() - d.last < FRESH; $('#dR').textContent = !d.last ? 'Kein Signal' : d.unk ? 'Empfangen' : db(d.sm) + ' dBm'; $('#dM').textContent = !d.last ? (d.bonded ? 'gekoppelt, aber nicht in Reichweite' : 'nicht in Reichweite') : d.unk ? 'Signalstärke unbekannt, deshalb nicht auf dem Radar' : live ? BT.near(BT.meters(d.sm, d)) : 'zuletzt ' + ago(d.last);
   const src = Object.keys(d.rs).filter(k => now() - d.rs[k].t < 10000); $('#dT').textContent = d.last ? 'Erstmals gesehen ' + new Date(d.first).toLocaleTimeString('de-DE') + ', ' + d.n + ' Pakete' + (src.length > 1 ? '. ' + ME + ' ' + db(d.rs.me.r) + ' dBm, ESP32 ' + db(d.rs.esp.r) + ' dBm' : src[0] === 'esp' && H.kind !== 'esp' ? ', empfangen vom ESP32' : '') : ''; spark(d);
 }
 function spark(d) {
@@ -214,11 +214,11 @@ function startFinder(d) {
   fEl.addEventListener('click', e => { const x = e.target.dataset.x; if (x === 'end') stopFinder(); if (x === 'snd') { S.sound = !S.sound; save(); sl(); } }); fEl.querySelector('.go').focus();
   try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); } catch (e) { } if (!active()) toggle(true); tickF(); finderHit();
 }
-function finderHit() { const d = finder, v = d.sm; fEl.querySelector('b').textContent = d.last ? db(v) : '–'; fEl.querySelector('.orb').style.setProperty('--v', pct(v).toFixed(2)); if (v > fBest) fBest = v; fPrev.push([now(), v]); while (fPrev.length && now() - fPrev[0][0] > 3500) fPrev.shift(); }
+function finderHit() { const d = finder, v = d.sm; fEl.querySelector('b').textContent = d.last && !d.unk ? db(v) : '–'; fEl.querySelector('.orb').style.setProperty('--v', pct(v).toFixed(2)); if (v > fBest) fBest = v; fPrev.push([now(), v]); while (fPrev.length && now() - fPrev[0][0] > 3500) fPrev.shift(); }
 function tickF() {
   if (!finder) return; const d = finder, gone = now() - d.last > FRESH, k = pct(d.sm), dv = fPrev.length > 3 ? fPrev[fPrev.length - 1][1] - fPrev[0][1] : 0;
-  fEl.querySelector('p').textContent = gone ? 'Kein Signal. Geh ein Stück weiter und warte kurz.' : d.sm > -45 ? 'Ganz nah. Es liegt direkt vor dir.' : dv > 2.5 ? 'Wärmer, ' + BT.near(BT.meters(d.sm, d)) : dv < -2.5 ? 'Kälter, ' + BT.near(BT.meters(d.sm, d)) : 'Langsam bewegen, ' + BT.near(BT.meters(d.sm, d));
-  if (!gone && S.sound && ac && ac.state === 'running') { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.frequency.value = 420 + 900 * k; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.18, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + .07); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .08); }
+  fEl.querySelector('p').textContent = d.unk ? 'Dieses Gerät meldet gerade keine Signalstärke. Orten geht erst, wenn eine ankommt.' : gone ? 'Kein Signal. Geh ein Stück weiter und warte kurz.' : d.sm > -45 ? 'Ganz nah. Es liegt direkt vor dir.' : dv > 2.5 ? 'Wärmer, ' + BT.near(BT.meters(d.sm, d)) : dv < -2.5 ? 'Kälter, ' + BT.near(BT.meters(d.sm, d)) : 'Langsam bewegen, ' + BT.near(BT.meters(d.sm, d));
+  if (!gone && !d.unk && S.sound && ac && ac.state === 'running') { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime; o.frequency.value = 420 + 900 * k; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.18, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + .07); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .08); }
   fTimer = setTimeout(tickF, gone ? 1000 : 1150 - 1030 * k);
 }
 function stopFinder() { clearTimeout(fTimer); finder = null; if (fEl) fEl.remove(); fEl = null; if (ac) ac.suspend(); kick(); }
@@ -243,7 +243,8 @@ const esp = {
   },
   close() { if (this.via === 'serial') { try { this.rd.cancel(); } catch (e) { } } else H.call('espClose'); }
 };
-function paintEsp() { const b = $('#bEsp'); b.classList.toggle('on', esp.on); $('#espLbl').textContent = esp.on ? 'ESP32 aktiv' : esp.busy ? 'Verbinde …' : 'ESP32 verbinden'; b.setAttribute('aria-label', $('#espLbl').textContent); if (dlgKind === 'esp') espDialog(); emptyKey = ''; dirty = true; }
+function paintEsp() { const b = $('#bEsp'); b.classList.toggle('on', esp.on); $('#espLbl').textContent = esp.on ? (esp.info && fwNew(esp.info) ? 'ESP32 aktiv, Update da' : 'ESP32 aktiv') : esp.busy ? 'Verbinde …' : 'ESP32 verbinden'; b.setAttribute('aria-label', $('#espLbl').textContent); if (dlgKind === 'esp') espDialog(); emptyKey = ''; dirty = true; }
+const fwNew = i => { const w = [VERSION, store.get('fw', '0')].reduce((a, b) => newer(b, a) ? b : a); return i.fw && newer(w, i.fw) ? w : ''; };
 const openEsp = () => { if (H.native) H.call('ports'); espDialog(); };
 $('#bEsp').addEventListener('click', openEsp);
 function espDialog() {
@@ -251,6 +252,7 @@ function espDialog() {
   const head = '<p>Ein ESP32 ist ein zweiter Empfänger. Stell ihn in einen anderen Raum oder nutze ihn, wenn dein ' + (H.kind === 'windows' ? 'PC kein Bluetooth hat' : 'Gerät schlecht empfängt') + '.</p>'; let h = '';
   if (esp.on) {
     h = '<p><b>Verbunden</b> per ' + (esp.via === 'wifi' || esp.via === 'self' ? 'WLAN' : 'USB') + (i ? '. Chip ' + esc(i.chip) + ', Firmware ' + esc(i.fw) + (i.br ? '. Hört Bluetooth LE und klassisches Bluetooth.' : '. Dieser Chip hört nur Bluetooth LE.') : '. Warte auf Antwort …') + '</p>';
+    if (i && fwNew(i)) h += '<p class="fw"><b>Firmware ' + esc(fwNew(i)) + ' ist da.</b> Spiel sie am PC über die Flash-Seite auf und lösche dabei nichts, dann bleiben deine WLAN-Daten erhalten.</p><div class="acts"><button class="plain" data-e="flash">Flash-Seite öffnen</button></div>';
     if (i && i.ssid) h += '<h3>WLAN des ESP32</h3><p>' + (i.wifi ? 'Netz „' + esc(i.ssid) + '“, im Browser erreichbar unter http://192.168.4.1' : 'Ausgeschaltet. Das spart Strom und verbessert den Empfang.') + '</p>' + (esp.via === 'usb' || esp.via === 'serial' ? '<div class="pair"><label>Netzname<input id="ws" maxlength="31" value="' + esc(i.ssid) + '"></label><label>Neues Passwort<input id="wp" maxlength="63" placeholder="mindestens 8 Zeichen" autocomplete="off"></label></div><div class="acts"><button class="plain" data-e="ap">WLAN-Daten speichern</button><button class="plain" data-e="wifi">' + (i.wifi ? 'WLAN ausschalten' : 'WLAN einschalten') + '</button></div>' : '');
     if (esp.via !== 'self') h += '<div class="acts"><button class="plain" data-e="off">Verbindung trennen</button></div>';
   } else {
@@ -296,7 +298,7 @@ function updHtml() {
 function setUpd(u) { upd = u; $('#updDot').hidden = u.state !== 'new'; const e = $('#upd'); if (e && dlgKind === 'set') e.innerHTML = updHtml(); }
 async function checkUpdate(manual) {
   if (upd.state === 'load') return; setUpd({ state: 'check' });
-  try { const r = await fetch(FEED + '?t=' + now(), { cache: 'no-store' }); if (!r.ok) throw 0; const f = await r.json(); store.set('updAt', now()); if (newer(f.version, H.version || VERSION)) { setUpd({ state: 'new', f }); if (!manual && $('#notice').hidden) notice('Version ' + f.version + ' ist da.', 'Ansehen', () => { settings(); hideNotice('upd'); }, 'upd'); } else setUpd({ state: 'idle', msg: 'Du hast die neueste Version.' }); }
+  try { const r = await fetch(FEED + '?t=' + now(), { cache: 'no-store' }); if (!r.ok) throw 0; const f = await r.json(); store.set('updAt', now()); if (/^[\d.]+$/.test(f.firmware)) store.set('fw', f.firmware); if (newer(f.version, H.version || VERSION)) { setUpd({ state: 'new', f }); if (!manual && $('#notice').hidden) notice('Version ' + f.version + ' ist da.', 'Ansehen', () => { settings(); hideNotice('upd'); }, 'upd'); } else setUpd({ state: 'idle', msg: 'Du hast die neueste Version.' }); }
   catch (e) { setUpd({ state: 'idle', msg: manual ? 'Keine Verbindung zum Update-Server. Prüfe dein Internet.' : '' }); }
 }
 function startUpdate() { const f = upd.f, p = f[H.kind]; if (!H.native) return location.reload(); if (!p) return link(SITE); setUpd({ state: 'load', f, pct: 0 }); H.call('update', { url: p.url, sha256: p.sha256, version: f.version }); }
@@ -305,7 +307,7 @@ function updProgress(m) { if (upd.state !== 'load') return; if (m.err) { const f
 /* ---------- Speichern ---------- */
 const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '_' + z(d.getHours()) + z(d.getMinutes()); };
 function saveFile(name, mime, text) { if (!devs.size) return toast('Es gibt noch nichts zu speichern'); if (H.native) return H.call('save', { name, mime, text }); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
-const flat = d => ({ adresse: d.a, name: title(d), art: d.info.what || BT.CATS[d.info.cat], hersteller: d.info.ven, funk: d.le && d.br ? 'LE+Klassisch' : d.br ? 'Klassisch' : 'LE', signal_dbm: d.last ? Math.round(d.sm) : '', entfernung_ca_m: d.last ? +BT.meters(d.sm, d).toFixed(1) : '', zuerst: new Date(d.first).toISOString(), zuletzt: d.last ? new Date(d.last).toISOString() : '', pakete: d.n, gekoppelt: d.bonded ? 'ja' : 'nein', dienste: d.ad.u.map(u => typeof u === 'string' ? u : '0x' + u.toString(16)).join(' '), rohdaten: d.p || '' });
+const flat = d => ({ adresse: d.a, name: title(d), art: d.info.what || BT.CATS[d.info.cat], hersteller: d.info.ven, funk: d.le && d.br ? 'LE+Klassisch' : d.br ? 'Klassisch' : 'LE', signal_dbm: d.last && !d.unk ? Math.round(d.sm) : '', entfernung_ca_m: d.last && !d.unk ? +BT.meters(d.sm, d).toFixed(1) : '', zuerst: new Date(d.first).toISOString(), zuletzt: d.last ? new Date(d.last).toISOString() : '', pakete: d.n, gekoppelt: d.bonded ? 'ja' : 'nein', dienste: d.ad.u.map(u => typeof u === 'string' ? u : '0x' + u.toString(16)).join(' '), rohdaten: d.p || '' });
 function exportCsv() { const L = [...devs.values()].map(flat); if (!L.length) return toast('Es gibt noch nichts zu speichern'); const q = v => { v = String(v); if (/^[=+@\t\r]/.test(v) || (/^-/.test(v) && isNaN(v))) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }; saveFile('blauzahn_' + stamp() + '.csv', 'text/csv', '\ufeff' + [Object.keys(L[0]).join(';'), ...L.map(o => Object.values(o).map(q).join(';'))].join('\r\n')); }
 function exportJson() { saveFile('blauzahn_' + stamp() + '.json', 'application/json', JSON.stringify([...devs.values()].map(flat), null, 1)); }
 
