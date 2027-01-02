@@ -31,8 +31,8 @@ jobs:
           gradle lintRelease --no-daemon > lint.log 2>&1 || true
           F=$(ls app/build/reports/lint-results-release.txt 2>/dev/null || ls app/build/reports/lint-results*.txt 2>/dev/null | head -1)
           if [ -n "$F" ]; then
-            grep -E ": (Error|Warning):" "$F" | grep -vE "OldTargetApi|ExpiredTargetSdkVersion|SetTextI18n|HardcodedText|IconMissingDensityFolder|IconLauncherShape|ObsoleteSdkInt|GradleDependency|NewerVersionAvailable|Overdraw|RtlHardcoded|ContentDescription|UseCompoundDrawables|DefaultLocale|IconLocation|SmallSp" | head -45 | while IFS= read -r l; do echo "::warning::$l"; done
-            grep -cE ": Error:" "$F" | sed 's/^/Lint-Fehler: /'
+            echo "::warning::LINT-ZUSAMMENFASSUNG $(grep -oE '\[[A-Za-z]+\]$' "$F" | sort | uniq -c | sort -rn | tr '\n' ' ')"
+            grep -E ": Error:" "$F" | grep -v "MissingPermission" | head -8 | while IFS= read -r l; do echo "::warning::$l"; done
           else tail -30 lint.log; fi
       - name: Fehler als Annotation melden
         if: failure()
