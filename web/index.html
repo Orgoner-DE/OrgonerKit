@@ -1499,13 +1499,11 @@ $("#btnQuit").onclick=()=>{ G.sim.paused=true; $("#ovPause").classList.remove("h
 async function checkUpdate(){
   const b=$("#updBody"); b.innerHTML="Suche nach Updates…"; $("#ovUpd").classList.remove("hidden");
   try{
-    const res=await fetch(`https://api.github.com/repos/${GH_REPO}/releases?per_page=30`,{headers:{Accept:"application/vnd.github+json"}});
+    const res=await fetch(`https://api.github.com/repos/${GH_REPO}/releases/tags/${GH_TAG_PREFIX}latest`,{headers:{Accept:"application/vnd.github+json"},cache:"no-store"});
+    if(res.status===404){ b.innerHTML=`Keine Online-Version gefunden.<br>Aktuell installiert: <b>v${VERSION}</b>.`; return; }
     if(!res.ok) throw new Error("HTTP "+res.status);
-    const rel=(await res.json()).filter(r=>r.tag_name&&r.tag_name.indexOf(GH_TAG_PREFIX)===0);
-    if(!rel.length){ b.innerHTML=`Keine Online-Version gefunden.<br>Aktuell installiert: <b>v${VERSION}</b>.`; return; }
-    rel.sort((a,b)=>vn(b.tag_name)-vn(a.tag_name));
-    const latest=rel[0]; const lv=latest.tag_name.replace(GH_TAG_PREFIX,"");
-    const newer = vn(latest.tag_name) > vnStr(VERSION);
+    const latest=await res.json(), lv=(/\d+\.\d+\.\d+/.exec(latest.name||"")||[VERSION])[0];
+    const newer = vnStr(lv) > vnStr(VERSION);
     const apk=(latest.assets||[]).find(a=>/\.apk$/i.test(a.name));
     const exe=(latest.assets||[]).find(a=>/\.exe$/i.test(a.name));
     b.innerHTML = (newer?`<b style="color:var(--ok)">Neue Version ${lv} verfügbar!</b>`:`Du hast die neueste Version (v${VERSION}).`)
@@ -1519,7 +1517,6 @@ async function checkUpdate(){
     b.innerHTML=`Keine Verbindung zum Update-Server.<br>Aktuell installiert: <b>v${VERSION}</b>.<br><span style="color:var(--mut)">(${e.message})</span>`;
   }
 }
-function vn(tag){ return vnStr(tag.replace(GH_TAG_PREFIX,"")); }
 function vnStr(v){ const p=(v||"0").split(".").map(n=>parseInt(n,10)||0); return p[0]*1e6+p[1]*1e3+(p[2]||0); }
 $("#btnUpdate").onclick=checkUpdate;
 $("#updClose").onclick=()=>$("#ovUpd").classList.add("hidden");
