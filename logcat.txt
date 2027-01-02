@@ -1,0 +1,5 @@
+--------- beginning of main
+--------- beginning of system
+--------- beginning of kernel
+01-02 16:00:14.055  3203  3203 E chromium: [ERROR:filesystem_posix.cc(62)] mkdir /data/user/0/de.h4y.schichtwerk/cache/WebView/Crashpad: No such file or directory (2)
+01-02 16:00:14.157  3203  3290 W chromium: [WARNING:dns_config_service_posix.cc(341)] Failed to read DnsConfig.

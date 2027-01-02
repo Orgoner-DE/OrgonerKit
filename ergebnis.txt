@@ -1,0 +1,3 @@
+ok Hinweis bei zu altem WebView
+ALLES OK
+Ende 0
