@@ -1,0 +1,16 @@
+tap 'Allow' -> 260 426
+NICHT GEFUNDEN: 'Zulassen'
+Waechter laeuft
+tap 'Autoverbindung' -> 137 430
+tap 'Autoverbindung' -> 137 430
+NICHT GEFUNDEN: 'Große Schrift'
+NICHT GEFUNDEN: 'Große Schrift'
+tap 'Lizenzen' -> 201 485
+tap 'Fehler melden / Feedback' -> 160 491
+tap 'Profi' -> 230 127
+tap 'Verlauf & Bericht' -> 160 258
+tap 'Verlauf & Bericht' -> 160 258
+tap 'Tune-up, Eingriffe & Systemrechte' -> 160 425
+== Praxistest
+Waechter nach Praxistest: laeuft
+               TOTAL:    31317       TOTAL SWAP PSS:      435
