@@ -177,9 +177,21 @@ document.getElementById('menupop').addEventListener('click', e=>{
   if(a==='home'&&act) act.wv.loadURL(HOME);
   else if(a==='grab-audio'&&act){ M&&M.grab(act.wv.getURL(),'audio'); openPanel(); }
   else if(a==='downloads') M&&M.openDownloads();
-  else if(a==='update') M&&M.openExternal('https://github.com/Orgoner-DE/OrgonerKit/releases?q=phantomnet');
+  else if(a==='update') sucheUpdate();
   else if(a==='about') alert('PhantomNet 1.0.0\n2HARD4YOU // Mittelthüringen 777\nStealth Browser 2027\n\nTabs · Tracker-sauber · integrierter Download-Manager + Medien-Grabber (yt-dlp).');
 });
+
+// ---------- update ----------
+async function sucheUpdate(){
+  try{
+    const r=await fetch('https://api.github.com/repos/Orgoner-DE/OrgonerKit/releases/tags/phantomnet-latest',{cache:'no-store'});
+    if(!r.ok) throw new Error('GitHub antwortet mit '+r.status);
+    const j=await r.json(), neu=(/\d+\.\d+\.\d+/.exec(j.name)||[])[0], da=await M.version();
+    const rang=v=>v.split('.').reduce((s,t)=>s*1000+ +t,0), exe=(j.assets||[]).find(a=>/\.exe$/i.test(a.name));
+    if(!neu||!exe||rang(neu)<=rang(da)) return alert('Du hast die neueste Version ('+da+').');
+    if(confirm('Version '+neu+' ist da, installiert ist '+da+'.\n\nSetup jetzt laden? Danach PhantomNet schließen und das Setup starten. Einstellungen bleiben erhalten.')) { M.downloadUrl(exe.browser_download_url); openPanel(); }
+  }catch(e){ alert('Update-Suche ging nicht: '+e.message); }
+}
 
 // ---------- download / grab panel ----------
 const list=document.getElementById('list'), emptyEl=document.getElementById('empty');

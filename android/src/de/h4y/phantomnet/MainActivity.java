@@ -415,7 +415,33 @@ public class MainActivity extends Activity {
         toast(on?"Inkognito AN – keine Cookies/Cache":"Inkognito aus");
     }
     private void checkUpdate(){
-        try{ startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/Orgoner-DE/OrgonerKit/releases?q=phantomnet"))); }catch(Throwable t){}
+        toast("Suche nach Update …");
+        new Thread(new Runnable(){ public void run(){
+            String neu=null,url=null,fehler=null;
+            try{
+                java.net.HttpURLConnection c=(java.net.HttpURLConnection)new java.net.URL("https://api.github.com/repos/Orgoner-DE/OrgonerKit/releases/tags/phantomnet-latest").openConnection();
+                c.setConnectTimeout(10000); c.setReadTimeout(15000); c.setRequestProperty("User-Agent","PhantomNet");
+                if(c.getResponseCode()!=200) throw new java.io.IOException("GitHub antwortet mit "+c.getResponseCode());
+                org.json.JSONObject j=new org.json.JSONObject(new java.util.Scanner(c.getInputStream(),"UTF-8").useDelimiter("\\A").next());
+                java.util.regex.Matcher m=java.util.regex.Pattern.compile("\\d+\\.\\d+\\.\\d+").matcher(j.optString("name"));
+                if(m.find()) neu=m.group();
+                org.json.JSONArray a=j.getJSONArray("assets");
+                for(int i=0;i<a.length();i++) if(a.getJSONObject(i).getString("name").endsWith(".apk")) url=a.getJSONObject(i).getString("browser_download_url");
+            }catch(Throwable t){ fehler=t.getMessage(); }
+            final String v=neu,u=url,f=fehler;
+            runOnUiThread(new Runnable(){ public void run(){
+                if(isFinishing()) return;
+                if(v==null||u==null){ toast("Update-Suche ging nicht"+(f==null?"":": "+f)); return; }
+                if(rang(v)<=rang(VERSION)){ toast("Du hast die neueste Version (v"+VERSION+")"); return; }
+                new AlertDialog.Builder(MainActivity.this).setTitle("Version "+v+" ist da")
+                  .setMessage("Installiert ist v"+VERSION+". Nach dem Laden die Benachrichtigung antippen. Einstellungen bleiben erhalten.")
+                  .setPositiveButton("Herunterladen",new android.content.DialogInterface.OnClickListener(){ public void onClick(android.content.DialogInterface d,int w){ enqueue(u,null,"application/vnd.android.package-archive"); } })
+                  .setNegativeButton("Später",null).show();
+            }});
+        }}).start();
+    }
+    private static long rang(String v){
+        long r=0; for(String t:v.split("\\.")) r=r*1000+Long.parseLong(t); return r;
     }
     private void about(){
         new AlertDialog.Builder(this)

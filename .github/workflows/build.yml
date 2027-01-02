@@ -9,52 +9,79 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: phantomnet
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Read version
         id: ver
-        run: echo "v=$(cat VERSION | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+        run: echo "v=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Nächste Version
+        id: neu
+        uses: Orgoner-DE/OrgonerKit/version@pipeline
+        with:
+          vorsatz: phantomnet-
+          basis: ${{ steps.ver.outputs.v }}
+
+      - name: Version überall eintragen
+        env:
+          V: ${{ steps.neu.outputs.version }}
+          CODE: ${{ steps.neu.outputs.code }}
+        run: |
+          sed -i "s/android:versionCode=\"[^\"]*\" android:versionName=\"[^\"]*\"/android:versionCode=\"$CODE\" android:versionName=\"$V\"/" android/AndroidManifest.xml
+          sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$V\"/" windows/package.json
+          sed -i "s/^!define VERSION \"[^\"]*\"/!define VERSION \"$V\"/" windows/installer.nsi
+          sed -i "s/Version(1,0,0,0,/Version(${V//./,},0,/; s/Version:'1\.0\.0'/Version:'$V'/" windows/patch_exe.js
+          sed -i "s/String VERSION = \"[^\"]*\"/String VERSION = \"$V\"/" android/src/de/h4y/phantomnet/MainActivity.java
+          sed -i "s/PhantomNet 1\.0\.0/PhantomNet $V/" windows/app/shell.html
+          git diff --stat; test "$(git diff --name-only | wc -l)" -ge 5 || [ "$V" = "$(tr -d '[:space:]' < VERSION)" ]
+
+      - name: Code und Oberfläche prüfen
+        run: node --check windows/main.js && node --check windows/preload.js && node --check windows/webview-preload.js
+
+      - name: Oberfläche im Browser prüfen
+        uses: Orgoner-DE/OrgonerKit/webtest@pipeline
+        with:
+          html: web/index.html
 
       - name: Set up JDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: '17' }
 
       - name: Set up Node
-        uses: actions/setup-node@v4
-        with: { node-version: '20' }
+        uses: actions/setup-node@v7
+        with: { node-version: '22' }
 
       - name: Install Android + packaging tools
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq android-sdk-platform-23 aapt apksigner zipalign dalvik-exchange nsis unzip
 
-      - name: Prepare signing keystore
+      - name: Signaturschlüssel
         id: ks
-        env:
-          KSB64: ${{ secrets.PHANTOMNET_KEYSTORE_B64 }}
-        run: |
-          mkdir -p keys
-          if [ -n "$KSB64" ]; then
-            echo "$KSB64" | base64 -d > keys/phantomnet.keystore
-            echo "Using persistent release keystore (stable in-place updates)."
-          else
-            keytool -genkeypair -v -keystore keys/phantomnet.keystore -alias phantomnet \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass h4y-phantomnet -keypass h4y-phantomnet \
-              -dname "CN=2HARD4YOU, O=2HARD4YOU, C=DE"
-            echo "::warning::No PHANTOMNET_KEYSTORE_B64 secret – ephemeral key used; APK updates may need reinstall."
-          fi
+        uses: Orgoner-DE/OrgonerKit/schluessel@pipeline
+        with:
+          b64: ${{ secrets.PHANTOMNET_KEYSTORE_B64 }}
+          passwort: ${{ secrets.PHANTOMNET_KEYSTORE_PASS }}
+          secrets: PHANTOMNET_KEYSTORE_B64 und PHANTOMNET_KEYSTORE_PASS
 
       - name: Build APK
-        env:
-          KSPASS: ${{ secrets.PHANTOMNET_KEYSTORE_PASS || 'h4y-phantomnet' }}
         run: |
           cd android
-          VER="${{ steps.ver.outputs.v }}" KS=../keys/phantomnet.keystore KSPASS="$KSPASS" ALIAS=phantomnet ./build_apk.sh
+          VER="${{ steps.neu.outputs.version }}" ALIAS="$KSALIAS" ./build_apk.sh
+
+      - name: App auf Android 15 starten
+        uses: Orgoner-DE/OrgonerKit/apptest@pipeline
+        with:
+          apk: out/PhantomNet-${{ steps.neu.outputs.version }}.apk
+          paket: de.h4y.phantomnet
 
       - name: Fetch media tools (yt-dlp + ffmpeg)
         run: |
@@ -79,15 +106,26 @@ jobs:
           node patch_exe.js
           makensis -V2 installer.nsi
 
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VER="${{ steps.ver.outputs.v }}"
-          TAG="phantomnet-$VER"
-          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
-          gh release create "$TAG" \
-            --title "PhantomNet $VER" \
-            --notes "Automatischer Build. Android-APK und Windows-Setup (mit yt-dlp + ffmpeg). Menü → 'Nach Update suchen'." \
-            out/PhantomNet-$VER.apk \
-            out/PhantomNet-Setup-$VER.exe
+      - name: Artefakt speichern
+        uses: actions/upload-artifact@v7
+        with:
+          name: phantomnet-${{ steps.neu.outputs.version }}
+          path: out
+          if-no-files-found: error
+
+      - name: Prüfen und veröffentlichen
+        if: steps.ks.outputs.da == 'true'
+        uses: Orgoner-DE/OrgonerKit/veroeffentlichen@pipeline
+        with:
+          app: phantomnet
+          titel: PhantomNet
+          version: ${{ steps.neu.outputs.version }}
+          ordner: out
+          ntfy: ${{ secrets.NTFY_TOPIC }}
+          text: |
+            Stealth-Browser mit Tabs, Tracker-Block, Download-Manager und Medien-Grabber.
+
+            - Android: PhantomNet-${{ steps.neu.outputs.version }}.apk
+            - Windows: PhantomNet-Setup-${{ steps.neu.outputs.version }}.exe
+
+            Updates findet die App selbst über die Update-Suche im Menü. Einstellungen bleiben erhalten.
