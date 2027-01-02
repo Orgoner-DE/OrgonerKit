@@ -35,7 +35,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $r = 'D:\vtest'; New-Item -ItemType Directory $r -Force | Out-Null; Copy-Item stick\* $r -Recurse -Force
-          '<?xml version="1.0" encoding="utf-8"?><unattend xmlns="urn:schemas-microsoft-com:unattend"><settings pass="oobeSystem"><component name="x"><OOBE><HideEULAPage>true</HideEULAPage></OOBE></component></settings></unattend>' | Set-Content "$r\autounattend.xml" -Encoding utf8
+          '<?xml version="1.0" encoding="utf-8"?><unattend xmlns="urn:schemas-microsoft-com:unattend"><settings pass="oobeSystem"><component name="x" xmlns:wcm="http://schemas.microsoft.com/WMIConfig/2002/State"><OOBE><HideEULAPage>true</HideEULAPage></OOBE></component></settings></unattend>' | Set-Content "$r\autounattend.xml" -Encoding utf8
           powershell -NoProfile -ExecutionPolicy Bypass -File "$r\2H4Y\WIN\StickDoc.ps1" -Run V4 -NoPause -Yes
           $o = "$r\sources\`$OEM`$\`$`$\Setup\Scripts"
           if ((Get-Content -LiteralPath "$o\2H4Y-Dev.txt") -join ',' -ne 'VS,CODE') { throw 'V4: Auswahl fehlt' }
