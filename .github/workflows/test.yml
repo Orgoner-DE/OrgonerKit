@@ -1,19 +1,32 @@
-name: SchichtWerk testen
+name: SchichtWerk testen, bauen, veroeffentlichen
 on:
   push: { branches: [schichtwerk], paths-ignore: ['README.md', 'CHANGELOG.md'] }
   workflow_dispatch:
 permissions: { contents: write }
+concurrency: { group: schichtwerk, cancel-in-progress: false }
+env: { ELECTRON_VERSION: 45.8.2, ELECTRON_WIN_SHA: 995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3 }
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs: { v: "${{ steps.v.outputs.version }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - id: basis
+        run: echo "v=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
+      - id: v
+        uses: Orgoner-DE/OrgonerKit/version@pipeline
+        with: { vorsatz: schichtwerk-v, basis: "${{ steps.basis.outputs.v }}" }
   android:
+    needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy: { fail-fast: false, matrix: { api: [30, 34] } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq android-sdk-platform-23 aapt apksigner zipalign dalvik-exchange
-      - run: npm ci --no-audit --no-fund
+      - run: npm version "${{ needs.version.outputs.v }}" --no-git-tag-version --allow-same-version && npm ci --no-audit --no-fund
       - run: |
           bash tools/fetch-engine.sh engine-dl
           python3 tools/build-data.py engine-dl/x vendor/orca/OrcaSlicer_de.po vendor/orca/settings-catalogue.json www
@@ -33,3 +46,37 @@ jobs:
           mkdir -p /tmp/r && cp -r test/out/emu/. /tmp/r/ 2>/dev/null || true; cd /tmp/r && git init -q -b r && git config user.name ci && git config user.email ci@users.noreply.github.com
           echo "SchichtWerk-Test, Android API ${{ matrix.api }}, Commit ${{ github.sha }}, Status ${{ job.status }}" > README.md; git add -A && git commit -qm "Testergebnis API ${{ matrix.api }}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:refs/heads/schichtwerk-tests-api${{ matrix.api }}
+  paket:
+    needs: [version, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq android-sdk-platform-23 aapt apksigner zipalign dalvik-exchange nsis unzip libcairo2
+          pip install --break-system-packages -q cairosvg pillow
+      - name: Oberflaeche und Rechenkern
+        run: |
+          npm version "${{ needs.version.outputs.v }}" --no-git-tag-version --allow-same-version && npm ci --no-audit --no-fund
+          bash tools/fetch-engine.sh engine-dl
+          python3 tools/build-data.py engine-dl/x vendor/orca/OrcaSlicer_de.po vendor/orca/settings-catalogue.json www
+          node tools/build-web.mjs
+      - name: Signaturschluessel
+        id: ks
+        uses: Orgoner-DE/OrgonerKit/schluessel@pipeline
+        with: { b64: "${{ secrets.SCHICHTWERK_KEYSTORE_B64 }}", passwort: "${{ secrets.SCHICHTWERK_KEYSTORE_PASS }}", secrets: SCHICHTWERK_KEYSTORE_B64 und SCHICHTWERK_KEYSTORE_PASS }
+      - name: APK
+        run: KEY="$KS" bash android/build.sh
+      - name: Windows-Setup
+        run: |
+          curl -sSL --fail -o /tmp/e.zip "https://github.com/electron/electron/releases/download/v$ELECTRON_VERSION/electron-v$ELECTRON_VERSION-win32-x64.zip"; echo "$ELECTRON_WIN_SHA  /tmp/e.zip" | sha256sum -c
+          ELECTRON=/tmp/e.zip bash windows/build.sh
+          rm -f dist/*.idsig; ls -la dist
+      - uses: actions/upload-artifact@v7
+        with: { name: "schichtwerk-${{ needs.version.outputs.v }}", path: dist, compression-level: 0, if-no-files-found: error }
+      - name: Pruefen und veroeffentlichen
+        if: steps.ks.outputs.da == 'true'
+        uses: Orgoner-DE/OrgonerKit/veroeffentlichen@pipeline
+        with: { app: schichtwerk, titel: SchichtWerk, version: "${{ needs.version.outputs.v }}", tag: "schichtwerk-v${{ needs.version.outputs.v }}", ordner: dist, ntfy: "${{ secrets.NTFY_TOPIC }}" }
