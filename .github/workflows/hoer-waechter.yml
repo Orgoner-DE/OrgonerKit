@@ -24,6 +24,16 @@ jobs:
         run: |
           set -o pipefail
           gradle assembleRelease --no-daemon 2>&1 | tee build.log
+      - name: Code-Prüfung (Lint)
+        if: success()
+        continue-on-error: true
+        run: |
+          gradle lintRelease --no-daemon > lint.log 2>&1 || true
+          F=$(ls app/build/reports/lint-results-release.txt 2>/dev/null || ls app/build/reports/lint-results*.txt 2>/dev/null | head -1)
+          if [ -n "$F" ]; then
+            grep -E ": (Error|Warning):" "$F" | grep -vE "OldTargetApi|ExpiredTargetSdkVersion|SetTextI18n|HardcodedText|IconMissingDensityFolder|IconLauncherShape|ObsoleteSdkInt|GradleDependency|NewerVersionAvailable|Overdraw|RtlHardcoded|ContentDescription|UseCompoundDrawables|DefaultLocale|IconLocation|SmallSp" | head -45 | while IFS= read -r l; do echo "::warning::$l"; done
+            grep -cE ": Error:" "$F" | sed 's/^/Lint-Fehler: /'
+          else tail -30 lint.log; fi
       - name: Fehler als Annotation melden
         if: failure()
         run: |
