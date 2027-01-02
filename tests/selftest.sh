@@ -23,6 +23,8 @@ if [ "$PH" = 1 ]; then
   chk "Secure Boot an"     'od -An -t u1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | awk "{exit !(\$5==1)}"'
   chk "Tastatur de"        'grep -q "XKBLAYOUT=\"de\"" /etc/default/keyboard'
   chk "Netzwerk (NM)"      'nm-online -q -t 60'
+  chk "Entwicklung: Menue da"  'type dev_menu >/dev/null && [ -f /usr/lib/2h4y/2H4Y-Dev.ps1 ]'
+  chk "Entwicklung: VS Code laden (liegt danach auf dem Stick)" 'dev_get_cli && [ -x /mnt/stick/2H4Y/DEV/linux/code ] && /mnt/stick/2H4Y/DEV/linux/code --version'
   chk "Stick-Platte erkannt" '[ "$(stick_disk)" = sda ]'
   chk "interne Platte vda" 'internal_disks | grep -qx vda'
 

@@ -48,6 +48,11 @@
           <Description>2H4Y StickDoc nach der Installation</Description>
           <CommandLine>cmd /c "for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\2H4Y\WIN10\NachInstallation.cmd call %d:\2H4Y\WIN10\NachInstallation.cmd %d"</CommandLine>
         </SynchronousCommand>
+        <SynchronousCommand wcm:action="add">
+          <Order>2</Order>
+          <Description>2H4Y Dev: Visual Studio einrichten, falls eingeschaltet</Description>
+          <CommandLine>cmd /c if exist %WINDIR%\Setup\Scripts\2H4Y-Dev.txt start "2H4Y Dev" powershell.exe -NoProfile -ExecutionPolicy Bypass -File %WINDIR%\Setup\Scripts\2H4Y-Dev.ps1 -Auto</CommandLine>
+        </SynchronousCommand>
       </FirstLogonCommands>
     </component>
   </settings>

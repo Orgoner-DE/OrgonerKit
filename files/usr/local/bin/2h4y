@@ -5,10 +5,12 @@
 #   2h4y bootdoc [fix]   Boot-Doktor
 #   2h4y scan [quick|full] [Pfad]
 #   2h4y rescue | disks | update | version
+#   2h4y dev [on|code|off|web|status]   Visual Studio fuer Windows-Installationen / VS Code
 . /usr/lib/2h4y/common.sh
 . /usr/lib/2h4y/winload.sh
 . /usr/lib/2h4y/bootdoc.sh
 . /usr/lib/2h4y/tools.sh
+. /usr/lib/2h4y/dev.sh
 
 banner() {
   clear
@@ -36,6 +38,7 @@ main_menu() {
       7 "Dateimanager    Midnight Commander" \
       8 "Berichte        ansehen" \
       9 "Speicher        Aenderungen dauerhaft (Persistenz)" \
+      E "Entwicklung     VS Code / Visual Studio" \
       F "Stick-Start     PC immer zuerst vom Stick starten" \
       B "BIOS-Start      Stick auch fuer alte PCs" \
       U "Update          2H4Y System aktualisieren" \
@@ -51,6 +54,7 @@ main_menu() {
       7) mc ;;
       8) reports_menu ;;
       9) persist_menu ;;
+      E) dev_menu ;;
       F) if [ "$H4Y_MODE" = wsl ]; then msg "In Windows: StickDoc > 2H4Y System > 'Stick-Start erzwingen'."; else force_menu; fi ;;
       B) clear; biosboot_run; pause ;;
       U) clear; update_run; pause ;;
@@ -70,6 +74,7 @@ case "$1" in
   rescue)  rescue_run ;;
   disks)   H4Y_YES=1 disks_report ;;
   update)  update_run ;;
+  dev)     case "$2" in on) dev_win_stick "VS CODE" ;; code) dev_win_stick CODE ;; off) dev_win_stick "" ;; web) dev_web ;; *) dev_status ;; esac ;;
   force)   case "$2" in on) force_on ;; off) force_off ;; *) force_status ;; esac ;;
   version) echo "2H4Y System $H4Y_VER ($H4Y_MODE)" ;;
   "")
