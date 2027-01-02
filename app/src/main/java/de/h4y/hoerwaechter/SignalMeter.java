@@ -19,6 +19,7 @@ import java.util.Collections;
  * Der Filter auf die Geräteadresse läuft im Bluetooth-Chip (Hardware-Filter), die App wird nur bei Treffern geweckt.
  * Kein Dauer-Scan im Hintergrund.
  */
+@android.annotation.SuppressLint("MissingPermission") // jede Stelle prüft die Berechtigung vorher oder fängt die Ausnahme ab
 public final class SignalMeter {
     private SignalMeter() {}
 
@@ -27,6 +28,7 @@ public final class SignalMeter {
     public static volatile String lastAddr;
     private static BluetoothLeScanner scanner;
     private static ScanCallback cb;
+    private static String scanAddr;
 
     public static boolean supported(Context c) {
         if (Build.VERSION.SDK_INT < 31) return false; // davor verlangt Android dafür den Standort
@@ -39,6 +41,8 @@ public final class SignalMeter {
     }
 
     public static synchronized void start(Context ctx, String addr) {
+        // Android sperrt Apps, die öfter als 5× in 30 s eine Suche starten – läuft sie schon für dieses Gerät, nichts tun
+        if (cb != null && addr != null && addr.equals(scanAddr)) return;
         stop();
         if (addr == null || !supported(ctx)) return;
         try {
@@ -61,6 +65,7 @@ public final class SignalMeter {
                     .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
                     .setReportDelay(0).build();
             scanner.startScan(Collections.singletonList(f), s, cb);
+            scanAddr = addr;
         } catch (Exception e) { scanner = null; cb = null; }
     }
 
@@ -68,6 +73,7 @@ public final class SignalMeter {
         try { if (scanner != null && cb != null) scanner.stopScan(cb); } catch (Exception ignored) {}
         scanner = null;
         cb = null;
+        scanAddr = null;
     }
 
     public static String quality(int rssi) {

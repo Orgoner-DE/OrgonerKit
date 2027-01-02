@@ -33,6 +33,19 @@ tap "Verlauf & Bericht"; sleep 2; shot 06_verlauf
 tap "Verlauf & Bericht"; sleep 1; tap "Tune-up, Eingriffe & Systemrechte"; sleep 3; shot 07_tools
 adb shell cmd uimode night yes; sleep 2; adb shell am force-stop $P; adb shell am start -n $P/.MainActivity; sleep 6; shot 08_dunkel
 adb shell cmd uimode night no
+
+# ---- Praxistest unter echten Bedingungen ----
+echo "== Praxistest" >> $OUT/steps.txt
+adb shell am start -n $P/.MainActivity --ei tab 1; sleep 1
+for i in 1 2 3 4 5 6 7; do adb shell am start -n $P/.MainActivity --ei tab 0; adb shell am start -n $P/.MainActivity --ei tab 1; done; sleep 2; shot 20_monitor_schnell
+adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 1; sleep 3; shot 21_quer
+adb shell settings put system user_rotation 0; sleep 2
+adb shell input keyevent HOME; sleep 3; adb shell am start -n $P/.MainActivity; sleep 3; shot 22_zurueck
+adb shell input keyevent HOME; sleep 2; adb shell am kill $P; sleep 2; adb shell am start -n $P/.MainActivity; sleep 5; shot 23_nach_beenden
+if [ "$API" -ge 33 ]; then adb shell cmd bluetooth_manager disable; sleep 4; adb shell am start -n $P/.MainActivity --ei tab 0; sleep 3; shot 24_bt_aus; adb shell cmd bluetooth_manager enable; sleep 4; shot 25_bt_wieder_an; fi
+if [ "$API" -ge 31 ]; then adb shell pm revoke $P android.permission.BLUETOOTH_CONNECT; sleep 2; adb shell am start -n $P/.MainActivity --ei tab 0; sleep 4; shot 26_ohne_berechtigung; adb shell pm grant $P android.permission.BLUETOOTH_CONNECT; fi
+adb shell dumpsys activity services $P | grep -q WatchService && echo "Waechter nach Praxistest: laeuft" >> $OUT/steps.txt || echo "Waechter nach Praxistest: AUS" >> $OUT/steps.txt
+adb shell dumpsys meminfo $P | grep -E "TOTAL PSS|TOTAL:" | head -2 >> $OUT/steps.txt
 adb shell dumpsys batterystats --charged $P 2>/dev/null | grep -iE "wake|bluetooth|scan" | head -30 > $OUT/akku.txt
 adb logcat -d > $OUT/logcat.txt
 grep -n "FATAL EXCEPTION" -A25 $OUT/logcat.txt | grep -B3 -A25 "$P" > $OUT/crash.txt

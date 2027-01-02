@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothDevice;
 import android.content.Context;
 
 /** Gerätetypen – die App stellt sich je nach bestätigtem Typ auf die passende Wiederverbindung ein. */
+@android.annotation.SuppressLint("MissingPermission") // jede Stelle prüft die Berechtigung vorher oder fängt die Ausnahme ab
 public final class DevType {
     private DevType() {}
 

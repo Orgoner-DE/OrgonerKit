@@ -19,6 +19,7 @@ import java.lang.reflect.Method;
  *  - Kopplung entfernen / neu koppeln.
  * Verbindungen auf Profil-Ebene (ASHA/LE Audio) direkt schalten kann keine normale App (BLUETOOTH_PRIVILEGED).
  */
+@android.annotation.SuppressLint("MissingPermission") // jede Stelle prüft die Berechtigung vorher oder fängt die Ausnahme ab
 public final class Healer {
     private Healer() {}
 
@@ -154,7 +155,7 @@ public final class Healer {
                 finished[0] = true;
                 try { if (g[0] != null) { g[0].disconnect(); g[0].close(); } } catch (Exception ignored) {}
                 EventLog.add(c, EventLog.HEAL, addr, name, name + " antwortet nicht (aus, im Ladegerät oder außer Reichweite?)", 0);
-                post(done, false, name + " antwortet nicht. Hörgerät neu starten (Batteriefach/Ladegerät) und erneut versuchen.");
+                post(done, false, name + " antwortet nicht. Gerät aus- und wieder einschalten und erneut versuchen.");
             }
         }, 15_000);
     }

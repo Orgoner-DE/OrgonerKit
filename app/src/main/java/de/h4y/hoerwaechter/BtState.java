@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * ASHA (BluetoothProfile.HEARING_AID), LE Audio (BluetoothProfile.LE_AUDIO, ab Android 13)
  * und die Bluetooth-Grundverbindung (ACL). Ohne Root kann keine App Verbindungen erzwingen.
  */
+@android.annotation.SuppressLint("MissingPermission") // jede Stelle prüft die Berechtigung vorher oder fängt die Ausnahme ab
 public final class BtState {
     private static BtState inst;
 

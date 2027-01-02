@@ -20,6 +20,7 @@ import java.util.Set;
  * sobald das Hörgerät wieder in Reichweite ist – Android baut danach das Hörgeräte-Profil auf.
  * Das Handy bleibt dabei unsichtbar (nicht auffindbar); es wird nur das bereits gekoppelte Gerät angenommen.
  */
+@android.annotation.SuppressLint("MissingPermission") // jede Stelle prüft die Berechtigung vorher oder fängt die Ausnahme ab
 public final class RangeGuard {
 
     public interface Listener { void inRange(String addr, String name); }

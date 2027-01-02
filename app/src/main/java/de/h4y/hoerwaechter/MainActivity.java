@@ -29,6 +29,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
+@android.annotation.SuppressLint("MissingPermission") // jede Stelle prüft die Berechtigung vorher oder fängt die Ausnahme ab
 public class MainActivity extends Activity {
 
     private static final String[] TABS = {"Start", "Monitor", "Einstellungen"};
@@ -719,7 +720,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
         tlp.setMargins(0, 0, 0, Ui.dp(this, 12));
         tiles.setLayoutParams(tlp);
-        String since = connectedSince().replace("seit ", "");
+        String since = connectedSince().startsWith("seit ") ? connectedSince().substring(5) : "";
         tile(tiles, "Verbunden", p != null && p.connected() && !since.isEmpty() ? since : "—", Ui.TEXT, "am Stück", false);
         tile(tiles, "Abbrüche", String.valueOf(st.drops24h), Ui.TEXT, "heute", false);
         tile(tiles, "Neu verbunden", lastBack > 0 ? "in " + EventLog.fmtDur(lastBack) : "—", Ui.TEXT, "zuletzt", true);

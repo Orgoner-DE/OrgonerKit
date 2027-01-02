@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
  * Wird von Shizuku in einem eigenen Prozess mit Shell-Rechten (uid 2000) oder Root (uid 0) gestartet.
  * Die Shell besitzt BLUETOOTH_PRIVILEGED – damit lassen sich die Hörgeräte-Profile direkt schalten.
  */
+@android.annotation.SuppressLint("MissingPermission") // jede Stelle prüft die Berechtigung vorher oder fängt die Ausnahme ab
 public class SysService extends ISysService.Stub {
 
     private final Context base;
@@ -71,6 +72,7 @@ public class SysService extends ISysService.Stub {
     }
 
     /** Context, der sich als Shell-Paket ausgibt – sonst lehnt der Bluetooth-Dienst die Herkunft ab. */
+    @android.annotation.TargetApi(31)
     private Context shellContext() {
         final String pkg = callerPackage();
         return new ContextWrapper(base) {
@@ -81,6 +83,7 @@ public class SysService extends ISysService.Stub {
         };
     }
 
+    @android.annotation.TargetApi(31)
     private static AttributionSource shellAttribution() {
         return new AttributionSource.Builder(Process.myUid()).setPackageName(callerPackage()).build();
     }

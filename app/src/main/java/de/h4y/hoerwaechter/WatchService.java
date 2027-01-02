@@ -27,6 +27,7 @@ import java.util.Map;
  * Hintergrund-Wächter: reagiert auf Bluetooth-Meldungen, protokolliert Abbrüche mit Ausfallzeit
  * und meldet sie per Benachrichtigung. Sendet nichts an die Hörgeräte.
  */
+@android.annotation.SuppressLint("MissingPermission") // jede Stelle prüft die Berechtigung vorher oder fängt die Ausnahme ab
 public class WatchService extends Service {
     public static volatile boolean running;
     public static volatile long startedAt;
@@ -72,6 +73,8 @@ public class WatchService extends Service {
     private final Map<String, Long> windowStart = new HashMap<>();
     private final Map<String, Long> lastWindow = new HashMap<>();
     private final Map<String, Runnable> passiveEnd = new HashMap<>();
+    /** Fenster, die durch einen echten Abbruch ausgelöst wurden (nur dann ist ein Bluetooth-Neustart sinnvoll). */
+    private final java.util.Set<String> fromDrop = new java.util.HashSet<>();
 
     private BtState.Dev find(String addr) {
         for (BtState.Dev d : BtState.get(this).snapshot()) if (d.addr.equals(addr)) return d;
@@ -86,12 +89,15 @@ public class WatchService extends Service {
 
     private int windowSecNow() { return Prefs.windowSec(this); }
 
-    private void startWindow(String addr, String name, String who) {
+    private void startWindow(String addr, String name, String who) { startWindow(addr, name, who, true); }
+
+    private void startWindow(String addr, String name, String who, boolean drop) {
         if (!running || windowStart.containsKey(addr) || !Prefs.autoHeal(this)) return;
         long now = System.currentTimeMillis();
         windowStart.put(addr, now);
         lastWindow.put(addr, now);
-        EventLog.add(this, EventLog.HEAL, addr, name, "Autoverbindung: " + windowSecNow() + " s Wiederverbinden", 0);
+        if (drop) { fromDrop.add(addr); EventLog.add(this, EventLog.HEAL, addr, name, "Autoverbindung: " + windowSecNow() + " s Wiederverbinden", 0); }
+        else fromDrop.remove(addr);
         attempt(addr, name, who);
     }
 
@@ -113,7 +119,8 @@ public class WatchService extends Service {
     }
 
     private void afterWindow(String addr, String name, String who) {
-        if (Prefs.restartLast(this)) { healedDirect.add(addr); tryHeal(addr, who); }
+        // Bluetooth-Neustart nur nach echtem Abbruch – nie, weil ein ausgeschaltetes Gerät beim Bildschirm-an fehlt
+        if (Prefs.restartLast(this) && fromDrop.remove(addr)) { healedDirect.add(addr); tryHeal(addr, who); }
         int pm = Prefs.passiveMin(this);
         if (pm > 0 && guard != null && Prefs.rangeGuard(this) && DevType.leNudge(DevType.of(this, addr))) {
             guard.arm(addr, name);
@@ -128,8 +135,6 @@ public class WatchService extends Service {
             };
             passiveEnd.put(addr, r);
             h.postDelayed(r, pm * 60_000L);
-        } else {
-            EventLog.add(this, EventLog.RAW, addr, name, name + " nicht erreichbar – neuer Versuch beim Einschalten des Bildschirms", 0);
         }
     }
 
@@ -147,7 +152,7 @@ public class WatchService extends Service {
             if (d.connected()) continue;
             Long lw = lastWindow.get(d.addr);
             if (lw != null && now - lw < 120_000) continue;
-            startWindow(d.addr, d.name, d.name);
+            startWindow(d.addr, d.name, d.name, false);
         }
     }
     private long sysReadySince;
