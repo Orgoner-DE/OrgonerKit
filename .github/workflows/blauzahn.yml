@@ -29,7 +29,7 @@ jobs:
         run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Emulator
         uses: reactivecircus/android-emulator-runner@v2
-        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, force-avd-creation: true, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim', script: 'bash test/emulator.sh > emu.log 2>&1 || { tail -12 emu.log | sed "s/^/::error::/"; cp emu.log out/emu/; exit 1; }' }
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, force-avd-creation: true, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -packet-streamer-endpoint default', script: 'bash test/emulator.sh > emu.log 2>&1 || { tail -12 emu.log | sed "s/^/::error::/"; cp emu.log out/emu/; exit 1; }' }
       - if: always()
         run: mkdir -p out/emu; cp emu.log out/emu/ || true
       - if: always()
