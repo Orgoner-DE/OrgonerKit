@@ -192,8 +192,8 @@ main{max-width:1240px;margin:auto;padding:0 16px 40px;display:grid;gap:14px}
 <script>
 {
 const VERSION='1.0.0';
-const UPDATE_URL='https://orgoner-de.github.io/techno-rig/version.json';
-const RELEASE_URL='https://github.com/Orgoner-DE/OrgonerKit/releases';
+const UPDATE_URL='https://api.github.com/repos/Orgoner-DE/OrgonerKit/releases/tags/techno-rig-latest';
+let RELEASE_URL='https://github.com/Orgoner-DE/OrgonerKit/releases/tag/techno-rig-latest';
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -379,8 +379,8 @@ let rsArm=0;$('reset').onclick=()=>{if(Date.now()-rsArm>3000){rsArm=Date.now();$
 const sk=$('skin');try{const v=localStorage.getItem('2h4y-rig-skin');if(v!=null)sk.value=v}catch(e){}document.body.dataset.skin=sk.value;
 sk.onchange=()=>{document.body.dataset.skin=sk.value;try{localStorage.setItem('2h4y-rig-skin',sk.value)}catch(e){}};
 const newer=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0);return false};
-let updV=null;async function checkUpdate(manual){try{const j=await(await fetch(UPDATE_URL+'?t='+Date.now(),{cache:'no-store'})).json();
- if(newer(j.version,VERSION)){updV=j.version;$('updTxt').textContent='Neue Version '+j.version+(j.notes?': '+j.notes:'');$('upd').style.display='block'}else if(manual)log('Neueste Version ('+VERSION+').')}
+let updV=null;async function checkUpdate(manual){try{const j=await(await fetch(UPDATE_URL,{cache:'no-store'})).json(),v=/\d+\.\d+\.\d+/.exec(j.name)[0];
+ if(newer(v,VERSION)){updV=v;const art=/Android/.test(navigator.userAgent)?/\.apk$/:/Windows/.test(navigator.userAgent)?/\.exe$/:null,d=art&&j.assets.find(a=>art.test(a.name));if(d)RELEASE_URL=d.browser_download_url;$('updTxt').textContent='Neue Version '+v;$('upd').style.display='block'}else if(manual)log('Neueste Version ('+VERSION+').')}
  catch(e){if(manual)log('Update-Prüfung nicht möglich (offline oder Vorschau).')}}
 $('updBtn').onclick=()=>checkUpdate(true);
 $('updGo').onclick=()=>{save();if(window.__native)location.href=RELEASE_URL;else if(location.protocol==='file:'){if(!window.open(RELEASE_URL,'_blank'))location.href=RELEASE_URL}else location.href=location.pathname+'?v='+encodeURIComponent(updV||Date.now())};
