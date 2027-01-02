@@ -78,12 +78,24 @@ public class WatchService extends Service {
         return null;
     }
 
+    private boolean powerSave() {
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        return pm != null && pm.isPowerSaveMode();
+    }
+
+    private boolean deviceIdle() {
+        android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+        return pm != null && pm.isDeviceIdleMode();
+    }
+
+    private int windowSecNow() { return powerSave() ? Math.min(15, Prefs.windowSec(this)) : Prefs.windowSec(this); }
+
     private void startWindow(String addr, String name, String who) {
         if (!running || windowStart.containsKey(addr) || !Prefs.autoHeal(this)) return;
         long now = System.currentTimeMillis();
         windowStart.put(addr, now);
         lastWindow.put(addr, now);
-        EventLog.add(this, EventLog.HEAL, addr, name, "Autoverbindung: " + Prefs.windowSec(this) + " s Wiederverbinden", 0);
+        EventLog.add(this, EventLog.HEAL, addr, name, "Autoverbindung: " + windowSecNow() + " s Wiederverbinden" + (powerSave() ? " (Energiesparen)" : ""), 0);
         attempt(addr, name, who);
     }
 
@@ -92,7 +104,7 @@ public class WatchService extends Service {
         if (!running || st == null) return;
         BtState.Dev me = find(addr);
         if (me == null || me.connected()) { windowStart.remove(addr); return; }
-        if (System.currentTimeMillis() - st >= Prefs.windowSec(this) * 1000L) {
+        if (System.currentTimeMillis() - st >= windowSecNow() * 1000L) {
             windowStart.remove(addr);
             afterWindow(addr, name, who);
             return;
@@ -106,7 +118,7 @@ public class WatchService extends Service {
 
     private void afterWindow(String addr, String name, String who) {
         if (Prefs.restartLast(this)) { healedDirect.add(addr); tryHeal(addr, who); }
-        int pm = Prefs.passiveMin(this);
+        int pm = powerSave() ? 0 : Prefs.passiveMin(this);
         if (pm > 0 && guard != null && Prefs.rangeGuard(this) && DevType.leNudge(DevType.of(this, addr))) {
             guard.arm(addr, name);
             Runnable old = passiveEnd.remove(addr);
@@ -165,9 +177,12 @@ public class WatchService extends Service {
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
-            autoSystem();
-            BtState.get(WatchService.this).connectProxies();
-            evaluate();
+            // Akku: im Tiefschlaf (Doze) oder ohne gewählte Geräte nichts tun – System-Ereignisse wecken uns ohnehin
+            if (!deviceIdle() && !Prefs.watched(WatchService.this).isEmpty()) {
+                autoSystem();
+                BtState.get(WatchService.this).connectProxies();
+                evaluate();
+            }
             h.postDelayed(this, pollMs());
         }
     };

@@ -158,6 +158,12 @@ public final class Prefs {
     /** Beim Einschalten des Bildschirms erneut kurz versuchen. */
     public static boolean screenRetry(Context c) { return sp(c).getBoolean("screen_retry", true); }
     public static void setScreenRetry(Context c, boolean v) { sp(c).edit().putBoolean("screen_retry", v).apply(); }
+    public static boolean startSound(Context c) { return sp(c).getBoolean("start_sound", true); }
+    public static void setStartSound(Context c, boolean v) { sp(c).edit().putBoolean("start_sound", v).apply(); }
+    public static boolean bigText(Context c) { return sp(c).getBoolean("big_text", false); }
+    public static void setBigText(Context c, boolean v) { sp(c).edit().putBoolean("big_text", v).apply(); }
+    public static boolean anim(Context c) { return sp(c).getBoolean("anim", true); }
+    public static void setAnim(Context c, boolean v) { sp(c).edit().putBoolean("anim", v).apply(); }
     public static int battAsked(Context c) { return sp(c).getInt("batt_asked", 0); }
     public static void setBattAsked(Context c, int v) { sp(c).edit().putInt("batt_asked", v).apply(); }
     public static boolean introDone(Context c) { return sp(c).getBoolean("intro2_done", false); }

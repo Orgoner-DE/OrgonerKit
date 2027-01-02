@@ -14,13 +14,15 @@ tap() {
   XY=$(python3 .github/tap.py $OUT/ui.xml "$1")
   if [ -n "$XY" ]; then adb shell input tap $XY; echo "tap '$1' -> $XY" >> $OUT/steps.txt; else echo "NICHT GEFUNDEN: '$1'" >> $OUT/steps.txt; fi
 }
-adb shell am start -n $P/.MainActivity; sleep 0.6; shot 00_intro; sleep 5
+adb shell am start -n $P/.MainActivity; sleep 1.3; shot 00_intro; sleep 5
 tap "Allow"; tap "Zulassen"; sleep 3; shot 01_start
 adb shell dumpsys activity services $P > $OUT/services.txt
 grep -q "WatchService" $OUT/services.txt && echo "Waechter laeuft" >> $OUT/steps.txt || echo "WAECHTER LAEUFT NICHT" >> $OUT/steps.txt
 tap "Autoverbindung"; sleep 2; shot 02_auto_aus
 tap "Autoverbindung"; sleep 2; shot 03_auto_an
 adb shell am start -n $P/.MainActivity --ei tab 1; sleep 3; shot 04_einfach
+adb shell input swipe 160 560 160 100 300; sleep 1; shot 04b_einfach_unten
+tap "Große Schrift"; sleep 2; shot 04c_gross; tap "Große Schrift"; sleep 1
 tap "Profi"; sleep 2; shot 05_profi
 adb shell input swipe 160 560 160 100 300; sleep 1; adb shell input swipe 160 560 160 100 300; sleep 1
 tap "Verlauf & Bericht"; sleep 2; shot 06_verlauf

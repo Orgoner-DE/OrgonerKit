@@ -29,6 +29,9 @@ public final class Ui {
     private Ui() {}
 
     public static boolean DARK;
+    /** Schriftfaktor: 1.0 normal, 1.15 „Große Schrift“ (zusätzlich zur System-Schriftgröße). */
+    public static float SCALE = 1f;
+    private static boolean ANIM = true;
     public static int BG, CARD, LINE, ACCENT, CYAN, MAGENTA, TEXT, DIM, OK, BAD, WARN, ON_PRIMARY, PRIMARY_BG;
 
     static { apply(true); }
@@ -37,6 +40,8 @@ public final class Ui {
     public static void init(Context c) {
         int m = c.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         apply(m == Configuration.UI_MODE_NIGHT_YES);
+        SCALE = Prefs.bigText(c) ? 1.15f : 1f;
+        ANIM = animationsAllowed(c);
     }
 
     private static void apply(boolean dark) {
@@ -53,7 +58,7 @@ public final class Ui {
             ON_PRIMARY = Color.WHITE;
         } else {
             BG = Color.parseColor("#5B7CFA");
-            CARD = 0x2EFFFFFF;
+            CARD = 0x38FFFFFF;
             LINE = 0x73FFFFFF;
             DIM = 0xE6FFFFFF;
             OK = Color.parseColor("#C6FFE1");
@@ -102,14 +107,64 @@ public final class Ui {
     public static TextView text(Context c, CharSequence s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);
-        t.setTextSize(sp);
+        t.setTextSize(sp * SCALE);
         t.setTextColor(color);
         if (bold) t.setTypeface(sp >= 20 ? BOLD : MEDIUM);
-        t.setLineSpacing(0, 1.2f);
+        t.setLineSpacing(0, 1.25f);
+        // Weich, aber scharf: feiner Schatten hebt weiße Schrift vom hellen Verlauf ab
+        if (!DARK) t.setShadowLayer(dp(c, 2), 0, dp(c, 0.5f), 0x33203070);
+        t.setIncludeFontPadding(true);
         return t;
     }
 
     public static TextView mono(Context c, CharSequence s, float sp, int color) { return text(c, s, sp, color, true); }
+
+    // ---- Animationen: sanft, kurz, und aus bei Energiesparen oder wenn Android-Animationen aus sind ----
+
+    public static boolean animationsAllowed(Context c) {
+        try {
+            if (!Prefs.anim(c)) return false;
+            float scale = android.provider.Settings.Global.getFloat(c.getContentResolver(), android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+            android.os.PowerManager pm = c.getSystemService(android.os.PowerManager.class);
+            return scale > 0f && (pm == null || !pm.isPowerSaveMode());
+        } catch (Exception e) { return true; }
+    }
+
+    /** Leichtes Eindrücken beim Antippen. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    public static void press(View v) {
+        v.setOnTouchListener((x, e) -> {
+            if (!ANIM) return false;
+            int a = e.getActionMasked();
+            if (a == android.view.MotionEvent.ACTION_DOWN) x.animate().scaleX(0.97f).scaleY(0.97f).setDuration(90).start();
+            else if (a == android.view.MotionEvent.ACTION_UP || a == android.view.MotionEvent.ACTION_CANCEL) x.animate().scaleX(1f).scaleY(1f).setDuration(140).start();
+            return false;
+        });
+    }
+
+    /** Karten nacheinander sanft einblenden (nur beim Seitenwechsel). */
+    public static void reveal(android.view.ViewGroup g) {
+        if (!ANIM) return;
+        float dy = g.getResources().getDisplayMetrics().density * 14;
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View v = g.getChildAt(i);
+            v.setAlpha(0f);
+            v.setTranslationY(dy);
+            v.animate().alpha(1f).translationY(0f).setStartDelay(Math.min(i, 6) * 45L).setDuration(260)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+    }
+
+    /** Ruhiges Pulsieren (z. B. während neu verbunden wird). Rückgabe zum Stoppen. */
+    public static android.animation.ObjectAnimator pulse(View v) {
+        if (!ANIM) return null;
+        android.animation.ObjectAnimator a = android.animation.ObjectAnimator.ofFloat(v, "alpha", 1f, 0.55f);
+        a.setDuration(900);
+        a.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+        a.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+        a.start();
+        return a;
+    }
 
     public static GradientDrawable glass(Context c, float radiusDp) {
         GradientDrawable g = new GradientDrawable();
@@ -149,6 +204,8 @@ public final class Ui {
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), glass(c, 18), null));
         b.setOnClickListener(on);
         b.setClickable(true);
+        b.setMinHeight(dp(c, 48));
+        press(b);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
         lp.setMargins(0, dp(c, 8), dp(c, 8), 0);
         b.setLayoutParams(lp);
@@ -163,6 +220,8 @@ public final class Ui {
         GradientDrawable g = frame(c, PRIMARY_BG, DARK ? LINE : 0, 22);
         b.setBackground(new RippleDrawable(ColorStateList.valueOf(DARK ? 0x40FFFFFF : 0x333347C9), g, null));
         b.setOnClickListener(on);
+        b.setMinHeight(dp(c, 56));
+        press(b);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.setMargins(0, dp(c, 4), 0, dp(c, 12));
         b.setLayoutParams(lp);
@@ -227,5 +286,8 @@ public final class Ui {
     public static void check(CheckBox cb) {
         cb.setButtonTintList(ColorStateList.valueOf(Color.WHITE));
         cb.setTextColor(TEXT);
+        cb.setTextSize(cb.getTextSize() / cb.getResources().getDisplayMetrics().scaledDensity * SCALE);
+        cb.setMinHeight(dp(cb.getContext(), 48));
+        if (!DARK) cb.setShadowLayer(dp(cb.getContext(), 2), 0, dp(cb.getContext(), 0.5f), 0x33203070);
     }
 }

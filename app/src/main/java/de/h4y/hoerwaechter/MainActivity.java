@@ -48,11 +48,11 @@ public class MainActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!visible) return;
-            if (tab == 0 || tab == 1) {
+            if (tab == 0 || (pro && "log".equals(openSec))) {
                 String sig = signature();
                 if (!sig.equals(lastSig)) render(false);
             }
-            h.postDelayed(this, 2000);
+            h.postDelayed(this, 3000);
         }
     };
 
@@ -205,6 +205,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        if (pulseAnim != null) { pulseAnim.cancel(); pulseAnim = null; }
         visible = false;
         h.removeCallbacks(tick);
     }
@@ -235,15 +236,18 @@ public class MainActivity extends Activity {
             tabViews[i].setBackground(on ? Ui.frame(this, Ui.DARK ? 0x33FFFFFF : 0xF2FFFFFF, 0, 20) : null);
         }
         int y = scroll.getScrollY();
+        if (pulseAnim != null) { pulseAnim.cancel(); pulseAnim = null; }
         body.removeAllViews();
         lastSig = signature();
         switch (tab) {
             case 0: renderOverview(); break;
             default: renderSettings(); break;
         }
-        if (resetScroll) scroll.scrollTo(0, 0);
+        if (resetScroll) { scroll.scrollTo(0, 0); Ui.reveal(body); }
         else scroll.post(() -> scroll.scrollTo(0, y));
     }
+
+    private android.animation.ObjectAnimator pulseAnim;
 
     private void add(View v) { body.addView(v); }
 
@@ -287,8 +291,11 @@ public class MainActivity extends Activity {
         renderIntervene();
         renderSystem();
 
-        // Plattform
+        // Plattform (nur relevant, wenn Hörgeräte gewählt sind)
+        boolean hasHearing = false;
+        for (String a0 : Prefs.watched(this)) if (DevType.of(this, a0) == DevType.HEARING) hasHearing = true;
         int pf = Prefs.platform(this);
+        if (hasHearing) {
         LinearLayout pc = Ui.card(this, Ui.MAGENTA);
         title(pc, "STEUER-APP: " + Actions.P_NAME[pf].toUpperCase(Locale.GERMANY), Ui.MAGENTA);
         dim(pc, Actions.P_MAKER[pf]);
@@ -298,6 +305,7 @@ public class MainActivity extends Activity {
         r.addView(Ui.button(this, "APP ÖFFNEN", Ui.CYAN, v -> Actions.launch(this, Prefs.platform(this))));
         pc.addView(r);
         add(pc);
+        }
 
         // Diagnose
         LinearLayout dc = Ui.card(this, Ui.DIM);
@@ -354,9 +362,12 @@ public class MainActivity extends Activity {
         sub.setGravity(Gravity.CENTER);
         mid.addView(sub);
         mid.setAlpha(0f);
+        mid.setScaleX(0.94f);
+        mid.setScaleY(0.94f);
         sp.addView(mid, new FrameLayout.LayoutParams(-1, -1));
         stage.addView(sp, new FrameLayout.LayoutParams(-1, -1));
-        mid.animate().alpha(1f).setDuration(500).start();
+        mid.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(600).setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        Chime.play(this);
         // Schwarz → Glas-Verlauf
         sp.animate().alpha(0f).setStartDelay(900).setDuration(700).withEndAction(() -> {
             stage.removeView(sp);
@@ -444,7 +455,9 @@ public class MainActivity extends Activity {
         LinearLayout hr = Ui.row(this);
         hr.setGravity(Gravity.CENTER_VERTICAL);
         String sym = col == Ui.OK ? "✓" : col == Ui.BAD ? "✕" : col == Ui.WARN ? "!" : "ᛒ";
-        hr.addView(Ui.badge(this, sym, col, 64));
+        TextView badge = Ui.badge(this, sym, col, 64);
+        hr.addView(badge);
+        if (bt.btOn() && !devs.isEmpty() && con < devs.size() && (auto || Healer.busy())) pulseAnim = Ui.pulse(badge);
         LinearLayout ht = new LinearLayout(this);
         ht.setOrientation(LinearLayout.VERTICAL);
         ht.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
@@ -547,7 +560,7 @@ public class MainActivity extends Activity {
         CheckBox cb = new CheckBox(this);
         Ui.check(cb);
         cb.setText(label);
-        cb.setTextSize(15);
+        cb.setTextSize(16 * Ui.SCALE);
         cb.setChecked(on);
         cb.setPadding(Ui.dp(this, 6), Ui.dp(this, 8), 0, Ui.dp(this, 8));
         cb.setOnCheckedChangeListener((b, v) -> set.accept(v));
@@ -582,6 +595,27 @@ public class MainActivity extends Activity {
         }
         g.addView(Ui.button(this, "Gerät hinzufügen", Ui.ACCENT, v -> pickDevices()));
         add(g);
+
+        // Bluetooth-Boost: was wirklich hilft – automatisch beim Start, hier nur Stand und Nachschärfen
+        LinearLayout bb = Ui.card(this, Ui.DIM);
+        title(bb, "BLUETOOTH-BOOST", Ui.DIM);
+        if (lastTune == null) dim(bb, "Wird beim Start automatisch eingerichtet …");
+        else {
+            int ok = 0, warn = 0;
+            for (Tuner.Item it : lastTune) { if (it.fix == Tuner.FIX_BATTERY) continue; if (it.state == Tuner.OK) ok++; else if (it.state == Tuner.WARN) warn++; }
+            bb.addView(Ui.text(this, warn == 0 ? "Optimal eingestellt" : warn + (warn == 1 ? " Hinweis" : " Hinweise"), 18, warn == 0 ? Ui.OK : Ui.WARN, true));
+            for (Tuner.Item it : lastTune) if (it.state == Tuner.WARN && it.fix != Tuner.FIX_BATTERY) dim(bb, "• " + it.title + " – " + it.detail);
+            dim(bb, "Kein Dauer-Suchen, Funkstörungen reduziert, Verbindungsauftrag direkt im Bluetooth-Chip. Das spart Akku und hält die Verbindung stabil.");
+        }
+        bb.addView(Ui.button(this, "Jetzt optimieren", Ui.ACCENT, v -> { lastTune = Tuner.run(this); toastLong("Bluetooth-Boost aktualisiert"); render(false); }));
+        add(bb);
+
+        LinearLayout disp = Ui.card(this, Ui.DIM);
+        title(disp, "ANZEIGE & TON", Ui.DIM);
+        toggleRow(disp, "Große Schrift", Prefs.bigText(this), v -> { Prefs.setBigText(this, v); Ui.init(this); render(false); });
+        toggleRow(disp, "Animationen", Prefs.anim(this), v -> { Prefs.setAnim(this, v); Ui.init(this); });
+        toggleRow(disp, "Startmelodie", Prefs.startSound(this), v -> Prefs.setStartSound(this, v));
+        add(disp);
 
         LinearLayout u = Ui.card(this, Ui.DIM);
         title(u, "APP", Ui.DIM);
@@ -1227,15 +1261,15 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ FIX (Checkliste)
 
     private static final String[][] STEPS = {
-            {"1", "SCHNELL (2 MIN.)", "Hörgeräte-App ganz schließen → Hintergrund-Apps schließen → Bluetooth aus und an → Hörgeräte neu starten (Batteriefach auf/zu oder kurz ins Ladegerät) → Handy neu starten. Nach dem Neustart sind die Hörgeräte ca. 3 Minuten im Kopplungsmodus."},
-            {"2", "UPDATES", "HyperOS, die Hörgeräte-App und die Hörgeräte-Firmware aktualisieren. Die Firmware spielt meist der Hörakustiker auf."},
-            {"3", "BERECHTIGUNGEN", "In der App-Info der Hörgeräte-App „Geräte in der Nähe“/Bluetooth und Standort erlauben. Auf Xiaomi/Poco Autostart einschalten."},
-            {"4", "ALLES ENTKOPPELN", "In den Bluetooth-Einstellungen JEDEN Hörgeräte-Eintrag entfernen – pro Seite kann es mehrere geben. In der Hörgeräte-App „Hörgeräte vergessen/entkoppeln“."},
+            {"1", "SCHNELL (2 MIN.)", "Die App des Geräts schließen → Bluetooth aus und wieder an → das Gerät aus- und einschalten (bei Hörgeräten: Batteriefach auf/zu oder kurz ins Ladegerät) → Handy neu starten."},
+            {"2", "UPDATES", "Handy-System, die App des Geräts und – falls vorhanden – die Geräte-Firmware aktualisieren."},
+            {"3", "BERECHTIGUNGEN", "In der App-Info der Geräte-App „Geräte in der Nähe“ bzw. Bluetooth erlauben. Auf Xiaomi/Poco Autostart einschalten."},
+            {"4", "ALLES ENTKOPPELN", "In den Bluetooth-Einstellungen JEDEN Eintrag des Geräts entfernen – manche Geräte haben mehrere (z. B. links/rechts)."},
             {"5", "BLUETOOTH-CACHE LEEREN", "App-Info der Bluetooth-System-App: Beenden erzwingen → Speicher → Cache leeren."},
-            {"6", "APP ZURÜCKSETZEN", "App-Daten der Hörgeräte-App löschen oder die App neu installieren – nur aus Google Play. Half bei HyperOS-Problemen nach App-Updates."},
-            {"7", "NEU KOPPELN", "Handy neu starten → Hörgeräte neu starten → über die Hörgeräte-App koppeln (nicht über das normale Bluetooth-Menü) → Kopplungsanfrage für JEDE Seite bestätigen, auch in den Benachrichtigungen nachsehen."},
-            {"8", "AUFRÄUMEN", "Hörgeräte nur mit einem Handy koppeln. Unnötige Bluetooth-Kopplungen löschen (Starkey: weniger als 10). Handy nicht in der Gesäßtasche tragen."},
-            {"9", "GEGENPROBE & AKUSTIKER", "Hörgeräte an einem zweiten Handy testen. Klappt es dort, liegt es am Handy. Versagen sie überall oder immer auf derselben Seite → KIND-Hörakustiker. Das Protokoll aus dem Simple Device Connect mitnehmen."}
+            {"6", "APP ZURÜCKSETZEN", "App-Daten der Geräte-App löschen oder die App neu installieren – nur aus Google Play."},
+            {"7", "NEU KOPPELN", "Handy neu starten → Gerät in den Kopplungsmodus bringen → koppeln (wenn das Gerät eine eigene App hat, am besten dort) → Kopplungsanfrage bestätigen."},
+            {"8", "AUFRÄUMEN", "Das Gerät nur mit einem Handy koppeln. Unnötige Bluetooth-Kopplungen löschen (besser unter 10). Handy nicht in der Gesäßtasche tragen."},
+            {"9", "GEGENPROBE & FACHHANDEL", "Das Gerät an einem zweiten Handy testen. Klappt es dort, liegt es am Handy. Versagt es überall → Hersteller bzw. Fachhandel (bei Hörgeräten: Hörakustiker). Den Bericht aus dem Verlauf mitnehmen."}
     };
 
     private String openStep = "1";
