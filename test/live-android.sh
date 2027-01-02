@@ -14,7 +14,7 @@ tap() { for i in $(seq 1 ${2:-10}); do XY=$(find_ "$1"); [ -n "$XY" ] && { adb s
 adb shell settings put global hide_error_dialogs 1; sleep 60; adb install -r alt.apk || exit 1; V1=$(ver)
 for r in BLUETOOTH_SCAN BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$r; done; adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
 # Play-Dienste koennen die App im frischen Emulator beenden, dann neu starten. Zahnrad ueber festen Punkt
-gear() { for i in 1 2 3 4; do adb shell am start -W -n $P/.MainActivity; sleep 12; adb shell input tap 676 212; sleep 3; [ -n "$(find_ 'Beispielger')" ] && return 0; adb shell am force-stop $P; sleep 15; done; grep -o 'text="[^"]\{2,\}"' $O/u.xml | head -12 | tr '\n' ' '; return 1; }
+gear() { for i in 1 2 3 4; do adb shell am start -W -n $P/.MainActivity; sleep 12; find_ x; adb shell input tap 676 212; sleep 3; for k in 1 2 3 4 5; do [ -n "$(find_ 'Geräte ohne Namen')" ] && return 0; sleep 2; done; echo "Versuch $i: $(adb shell pidof $P) $(adb shell dumpsys window | grep -m1 mCurrentFocus) $(grep -o 'text="[^"]\{2,\}"' $O/u.xml | head -12 | tr '\n' ' ')"; adb shell am force-stop $P; sleep 15; done; return 1; }
 gear || exit 2; tap "Geräte ohne Namen" || exit 2; sleep 1; [ -n "$(find_ 'Jetzt aktualisieren')" ] || tap "Nach Update suchen"; tap "Jetzt aktualisieren" 12 || exit 2
 sleep 6; adb exec-out screencap -p > $O/2.png; tap "Update|Install|Aktualisieren" 15 || exit 2; for i in $(seq 1 30); do sleep 2; V2=$(ver); [ "$V2" != "$V1" ] && break; done; [ "$V2" != "$V1" ] || { echo "nicht aktualisiert"; exit 3; }
 gear || exit 2; python3 -I - $O/u.xml <<'P' || exit 4
