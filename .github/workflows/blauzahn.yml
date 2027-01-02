@@ -14,6 +14,7 @@ jobs:
       - run: node test/unit.mjs && gcc -std=gnu17 -Wall -Wextra -Werror -fsanitize=address,undefined -o /tmp/t test/table_test.c esp/main/table.c && /tmp/t
   android:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { lauf: [1, 2, 3, 4, 5] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -34,10 +35,10 @@ jobs:
         run: mkdir -p out/emu; cp emu.log out/emu/ || true
       - if: failure()
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: cd out/emu && git init -q -b blauzahn-test && git add -A && git -c user.name=Orgoner -c user.email=orgoner@users.noreply.github.com commit -qm Fehlerbild && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" blauzahn-test
+        run: cd out/emu && git init -q -b blauzahn-test-${{ matrix.lauf }} && git add -A && git -c user.name=Orgoner -c user.email=orgoner@users.noreply.github.com commit -qm Fehlerbild && git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" blauzahn-test-${{ matrix.lauf }}
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: android, path: out }
+        with: { name: "${{ matrix.lauf == 1 && 'android' || format('wdh-{0}', matrix.lauf) }}", path: out }
   windows:
     runs-on: windows-2022
     steps:

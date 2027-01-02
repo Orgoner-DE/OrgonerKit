@@ -16,7 +16,9 @@ import android.content.IntentFilter;
 import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
+import android.os.Message;
 import android.os.SystemClock;
+import android.util.Log;
 import java.util.ArrayDeque;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -37,7 +39,7 @@ final class Radio {
     private boolean on, le, br, leRuns; private String pairing;
 
     Radio(Context c, Out o) {
-        cx = c.getApplicationContext(); out = o; BluetoothManager m = cx.getSystemService(BluetoothManager.class); ad = m == null ? null : m.getAdapter(); th.start(); h = new Handler(th.getLooper());
+        cx = c.getApplicationContext(); out = o; BluetoothManager m = cx.getSystemService(BluetoothManager.class); ad = m == null ? null : m.getAdapter(); th.start(); h = new Handler(th.getLooper()) { @Override public void dispatchMessage(Message m) { try { super.dispatchMessage(m); } catch (RuntimeException e) { Log.w("Blauzahn", "Funk", e); trouble(); } } };
         IntentFilter f = new IntentFilter(BluetoothDevice.ACTION_FOUND); f.addAction(BluetoothDevice.ACTION_NAME_CHANGED); f.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED); f.addAction(BluetoothAdapter.ACTION_STATE_CHANGED); f.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
         if (Build.VERSION.SDK_INT >= 33) cx.registerReceiver(rx, f, null, h, Context.RECEIVER_EXPORTED); else cx.registerReceiver(rx, f, null, h); // nur geschuetzte System-Meldungen
     }
@@ -53,6 +55,8 @@ final class Radio {
         try { BluetoothLeScanner s = ad == null ? null : ad.getBluetoothLeScanner(); if (s != null && leRuns) s.stopScan(cb); } catch (RuntimeException ignored) { }
         leRuns = false; try { if (ad != null && ad.isDiscovering()) ad.cancelDiscovery(); } catch (RuntimeException ignored) { } batch.clear();
     }
+    /** Bluetooth-Dienst gestoert: sauber anhalten und dem Nutzer sagen, was hilft */
+    private void trouble() { boolean was = on; halt(); if (was) state("Bluetooth hat die Suche unterbrochen. Tippe noch einmal auf „Scan starten“."); }
     private void state(String err) { try { JSONObject o = new JSONObject().put("ev", "state").put("on", on); if (err != null) o.put("err", err); out.send(o); } catch (JSONException ignored) { } }
 
     private final Runnable startLe = this::startLe;
