@@ -89,7 +89,7 @@ namespace Blauzahn
         public static async Task<string> Probe()
         {
             var r = new List<string>(); foreach (var p in new[] { Full, Full.Take(4).ToArray() }) try { var w = DeviceInformation.CreateWatcher(BrProtocol, p, DeviceInformationKind.AssociationEndpoint); bool done = false; w.Added += (a, b) => { }; w.EnumerationCompleted += (a, b) => done = true; w.Start(); await Task.Delay(2500); r.Add("klassisch/" + p.Length + " " + w.Status + (done ? " fertig" : "")); w.Stop(); } catch (Exception e) { r.Add("klassisch/" + p.Length + " FEHLER " + e.Message); }
-            try { var w = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Active }; string er = ""; w.Stopped += (a, b) => er = " " + b.Error; w.Start(); await Task.Delay(1500); r.Add("LE " + w.Status + er); w.Stop(); } catch (Exception e) { r.Add("LE FEHLER " + e.Message); }
+            try { var w = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Active }; string er = ""; w.Stopped += (a, b) => er = " " + b.Error; try { w.Start(); await Task.Delay(1500); } catch (Exception e) { er += " Start: " + e.Message; } r.Add("LE " + w.Status + er); try { w.Stop(); } catch (Exception) { } } catch (Exception e) { r.Add("LE FEHLER " + e.Message); } // ohne Adapter bricht Windows die LE-Suche ab, das ist hier kein Fehler
             return string.Join("; ", r);
         }
         void Flush() { object[] d; lock (lk) { if (batch.Count == 0) return; d = batch.Values.ToArray(); batch.Clear(); } send(new { ev = "seen", d }); }
