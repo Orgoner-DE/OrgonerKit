@@ -13,6 +13,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Werkzeuge
         run: sudo apt-get update -q && sudo apt-get install -y -q debootstrap squashfs-tools zstd cpio zip kmod
+      - name: Entwicklung - VS Code laden und starten (echt), Windows-Schalter
+        run: |
+          set -e
+          S=$(mktemp -d); cp files/usr/lib/2h4y/autounattend.xml $S/
+          cat > /tmp/d.sh <<EOT
+          set -e; ok(){ echo "OK \$*"; }; bad(){ echo "BAD \$*"; }; say(){ echo "\$*"; }; msg(){ echo "MSG \$*"; }; need_boot(){ return 0; }; net_ready(){ return 0; }
+          H4Y_MODE=boot; STICK=$S; . files/usr/lib/2h4y/dev.sh; DEV_PS1=files/usr/lib/2h4y/2H4Y-Dev.ps1
+          dev_get_cli; \$(dev_cli) --version; timeout 20 \$(dev_cli) serve-web --help | head -3
+          dev_win_stick "VS CODE"; grep -c '2H4Y-Dev.ps1 -Auto' \$STICK/autounattend.xml | grep -qx 1
+          dev_win_stick ""; [ ! -f "\$(dev_oem)/2H4Y-Dev.txt" ]; dev_status
+          EOT
+          bash /tmp/d.sh
+          echo ENTWICKLUNG OK
       - name: Bauen (Ubuntu 24.04 Basis)
         run: |
           V="2.0.${{ github.run_number }}"
