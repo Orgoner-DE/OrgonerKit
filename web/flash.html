@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>ESP32 mit Blauzahn flashen</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="site.css"><script type="module" src="esp-web-tools/install-button.js"></script></head><body><main>
+<p><a href="./">Blauzahn</a></p>
+<h1>ESP32 flashen</h1>
+<p>Danach ist der ESP32 ein Bluetooth-Empfänger für die Blauzahn-App. Du brauchst Chrome oder Edge am PC und ein USB-Kabel, das auch Daten überträgt.</p>
+<div class="box"><esp-web-install-button manifest="firmware/manifest.json"><button slot="activate" class="go">ESP32 verbinden und flashen</button><p slot="unsupported">Dieser Browser kann nicht auf USB zugreifen. Öffne die Seite in Chrome oder Edge am PC.</p><p slot="not-allowed">Die Seite muss über https geladen sein.</p></esp-web-install-button></div>
+<h2>So geht es</h2>
+<ol><li>ESP32 anstecken und auf den Knopf drücken.</li><li>Den Anschluss wählen, meist „CP210x“, „CH340“ oder „USB JTAG“.</li><li>„Install“ bestätigen. Die Seite erkennt den Chip selbst und wählt die passende Firmware.</li><li>Startet das Flashen nicht, halte die Taste BOOT am Board gedrückt, bis die Übertragung läuft.</li></ol>
+<h2>Welcher Chip kann was?</h2>
+<table><tr><th>Chip</th><th>Bluetooth LE</th><th>Klassisch</th></tr><tr><td>ESP32</td><td>ja</td><td>ja</td></tr><tr><td>ESP32-S3, C3, C6</td><td>ja</td><td>nein</td></tr><tr><td>ESP32-S2, ESP8266</td><td>nein</td><td>nein</td></tr></table>
+<p>Für Lautsprecher und Kopfhörer brauchst du also den ersten ESP32, oft als „ESP32 DevKit“ oder „ESP-WROOM-32“ verkauft.</p>
+<h2>Nach dem Flashen</h2>
+<p>In der App auf das Chip-Symbol tippen und den Anschluss wählen. Ohne App geht es auch: Handy mit dem WLAN „BLAUZAHN-…“ verbinden (Passwort „blauzahn777“) und <b>http://192.168.4.1</b> öffnen. Ändere das Passwort danach in der App, solange der ESP32 am USB-Kabel hängt.</p>
+</main></body></html>

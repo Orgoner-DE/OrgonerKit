@@ -1,0 +1,16 @@
+plugins { id 'com.android.application' }
+def ver = file('../../VERSION').text.trim(), n = ver.tokenize('.')*.toInteger()
+android {
+    namespace 'de.h4y.blauzahn'
+    compileSdk 35
+    defaultConfig { applicationId 'de.h4y.blauzahn'; minSdk 26; targetSdk 34; versionName ver; versionCode n[0] * 10000 + n[1] * 100 + n[2] }
+    signingConfigs { h4y { storeFile file('h4y-blauzahn.keystore'); storePassword 'h4yblauzahn'; keyAlias 'blauzahn'; keyPassword 'h4yblauzahn' } }
+    buildTypes { release { minifyEnabled true; shrinkResources true; signingConfig signingConfigs.h4y; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'rules.pro' } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    sourceSets { main { assets.srcDirs = [file('build/ui-assets')] } }
+    buildFeatures { buildConfig true }
+}
+// Oberflaeche unveraendert uebernehmen: ui/ -> assets/ui/
+tasks.register('copyUi', Copy) { from '../../ui'; into file('build/ui-assets/ui') }
+tasks.named('preBuild') { dependsOn 'copyUi' }
+dependencies { implementation 'androidx.core:core:1.13.1'; implementation 'com.github.mik3y:usb-serial-for-android:3.8.1' }

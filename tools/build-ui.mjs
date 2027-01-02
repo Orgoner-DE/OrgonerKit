@@ -1,0 +1,5 @@
+// Packt die Oberflaeche fuer den ESP32 in eine einzige komprimierte Datei (ohne Hersteller-Adressliste)
+import fs from 'node:fs'; import zlib from 'node:zlib'; const r = f => fs.readFileSync('ui/' + f, 'utf8');
+let css = r('app.css').replace(/url\((\S+?\.woff2)\)/g, (_, f) => 'url(data:font/woff2;base64,' + fs.readFileSync('ui/' + f).toString('base64') + ')'), html = r('index.html');
+html = html.replace('<link rel="stylesheet" href="app.css">', () => '<style>' + css + '</style><script>window.BZ_ESP=1</script>'); for (const f of ['data/numbers.js', 'bt.js', 'app.js']) html = html.replace('<script src="' + f + '"></script>', () => '<script>' + r(f).replace(/<\/script/gi, '<\\/script') + '</script>');
+if (/<script src|href="app/.test(html)) throw new Error('nicht alles eingebettet'); const z = zlib.gzipSync(html, { level: 9 }); fs.writeFileSync('esp/main/ui.html.gz', z); fs.mkdirSync('out/esp-ui', { recursive: true }); fs.writeFileSync('out/esp-ui/index.html', html); console.log('ESP-Oberflaeche', html.length, '->', z.length, 'Byte');

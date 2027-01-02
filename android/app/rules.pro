@@ -1,0 +1,3 @@
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+-keepattributes *Annotation*,SourceFile,LineNumberTable
+-keep class com.hoho.android.usbserial.driver.** { *; }

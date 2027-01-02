@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="description" content="Bluetooth-Geräte suchen, erkennen und orten. Für Android, Windows und ESP32."><title>2H4Y Blauzahn</title><link rel="icon" href="icon.svg"><link rel="stylesheet" href="site.css"></head><body><main>
+<h1><span>2H4Y</span> Blauzahn</h1>
+<p>Zeigt, welche Bluetooth-Geräte um dich herum funken, was sie sind und wie nah sie sind. Mit Radar, Tracker-Erkennung und Suche nach Gehör. Ohne Werbung, ohne Konto, die Geräteliste bleibt bei dir.</p>
+<div class="acts"><a class="go" id="apk" href="https://github.com/Orgoner-DE/OrgonerKit/releases?q=blauzahn">Für Android laden</a><a class="go" id="exe" href="https://github.com/Orgoner-DE/OrgonerKit/releases?q=blauzahn">Für Windows laden</a><a class="go alt" href="flash.html">ESP32 flashen</a><a class="go alt" href="app/">Im Browser öffnen</a></div>
+<p><small id="v"></small></p>
+<img src="bild.png" width="1280" height="800" alt="Blauzahn mit Radar links und Geräteliste rechts, gezeigt sind erfundene Beispielgeräte">
+<h2>Gut zu wissen</h2>
+<p>Im Browser klappt die Suche nur zusammen mit einem ESP32 am USB-Kabel, weil Webseiten Bluetooth nicht frei durchsuchen dürfen. Blauzahn hört zu und koppelt nur auf deinen Knopfdruck.</p>
+<p><a href="https://github.com/Orgoner-DE/OrgonerKit/tree/blauzahn">Quellcode auf GitHub</a></p>
+</main><script>fetch('version.json').then(r=>r.json()).then(v=>{document.getElementById('apk').href=v.android.url;document.getElementById('exe').href=v.windows.url;document.getElementById('v').textContent='Version '+v.version+' vom '+new Date(v.date).toLocaleDateString('de-DE')+'. Android ab Version 8, Windows 10 und 11 mit 64 Bit.'}).catch(()=>{})</script></body></html>

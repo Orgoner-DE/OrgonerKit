@@ -1,0 +1,11 @@
+out/
+esp/build*/
+esp/sdkconfig
+esp/main/ui.html.gz
+android/.gradle/
+android/**/build/
+windows/bin/
+windows/obj/
+windows/out/
+windows/setup/files.nsh
+*.exe
