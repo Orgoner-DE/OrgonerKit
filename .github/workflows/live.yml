@@ -1,0 +1,28 @@
+name: Blauzahn live pruefen
+# Prueft die oeffentlichen Dateien und das echte Update von der ersten Version auf die aktuelle
+on:
+  push: { branches: [blauzahn], paths: ['.github/workflows/live.yml', 'test/live*'] }
+  workflow_dispatch:
+permissions: { contents: read }
+env: { ALT: 'https://github.com/Orgoner-DE/OrgonerKit/releases/download/blauzahn-v1.0.0' }
+jobs:
+  seite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node test/live-seite.mjs || { echo "::error::Seite oder Downloads stimmen nicht"; exit 1; }
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          npm i --no-save playwright-core@1.49.1 | Out-Null; Invoke-WebRequest "$env:ALT/2H4Y-Blauzahn-Setup-1.0.0.exe" -OutFile alt.exe; $p = Start-Process ./alt.exe /S -PassThru; $p.WaitForExit(60000) | Out-Null
+          node test/live-windows.mjs 2>&1 | Tee-Object w.log; if ($LASTEXITCODE) { Get-Content w.log | Select-Object -Last 8 | ForEach-Object { "::error::$_" }; exit 1 }
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: curl -sfL -o alt.apk "$ALT/2H4Y-Blauzahn-1.0.0.apk"; echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, force-avd-creation: true, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim', script: 'bash test/live-android.sh > a.log 2>&1 && grep ^ERGEBNIS a.log | sed "s/^/::notice::/" || { tail -9 a.log | sed "s/^/::error::/"; exit 1; }' }
