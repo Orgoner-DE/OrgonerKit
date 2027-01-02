@@ -15,10 +15,10 @@ RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${APP}"
-VIAddVersionKey "CompanyName" "2HARD4YOU // Mittelthueringen 777"
+VIAddVersionKey "CompanyName" "2h4ycompany"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "${APP} Setup"
-VIAddVersionKey "LegalCopyright" "2HARD4YOU"
+VIAddVersionKey "LegalCopyright" "Hergestellt von 2h4ycompany - alle Rechte vorbehalten"
 
 !define MUI_ICON "..\app\app.ico"
 !define MUI_UNICON "..\app\app.ico"
@@ -40,6 +40,7 @@ Section "Programm"
   nsExec::Exec 'taskkill /F /IM AutoInstall.exe'
   File "..\build\AutoInstall.exe"
   File "..\engine\AutoInstall.ps1"
+  File "..\engine\2H4Y-Dev.ps1"
   File "..\app\app.ico"
   File "..\LIESMICH.txt"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
@@ -70,6 +71,7 @@ Section "Uninstall"
   nsExec::Exec 'taskkill /F /IM AutoInstall.exe'
   Delete "$INSTDIR\AutoInstall.exe"
   Delete "$INSTDIR\AutoInstall.ps1"
+  Delete "$INSTDIR\2H4Y-Dev.ps1"
   Delete "$INSTDIR\app.ico"
   Delete "$INSTDIR\LIESMICH.txt"
   Delete "$INSTDIR\Uninstall.exe"

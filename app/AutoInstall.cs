@@ -18,7 +18,8 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("2H4Y AutoInstall")]
 [assembly: AssemblyProduct("2H4Y AutoInstall")]
-[assembly: AssemblyCompany("2HARD4YOU // Mittelthueringen 777")]
+[assembly: AssemblyCompany("2h4ycompany")]
+[assembly: AssemblyCopyright("Hergestellt von 2h4ycompany - alle Rechte vorbehalten")]
 [assembly: AssemblyVersion("2.0.0.0")]
 
 namespace H4Y
@@ -53,7 +54,7 @@ namespace H4Y
 
         readonly string version, engine;
         ComboBox cbStick; Button btRefresh, btGo, btCancel, btIso, btUpdate;
-        RadioButton rbPro, rbHome, rbIsoAuto, rbIsoFile;
+        RadioButton rbPro, rbHome, rbIsoAuto, rbIsoFile; CheckBox chDev;
         TextBox tbIso; Label lbStatus, lbUpdate; ProgressBar pb; RichTextBox log;
         Process proc; bool busy;
 
@@ -63,7 +64,7 @@ namespace H4Y
             engine = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "AutoInstall.ps1");
             Text = "2H4Y // AUTO-INSTALL  v" + version;
             BackColor = BG; ForeColor = TXT; Font = new Font("Segoe UI", 9.5f);
-            ClientSize = new Size(820, 620); MinimumSize = new Size(760, 580);
+            ClientSize = new Size(820, 656); MinimumSize = new Size(760, 616);
             StartPosition = FormStartPosition.CenterScreen;
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
             Build();
@@ -126,20 +127,25 @@ namespace H4Y
             };
             tbIso.TextChanged += delegate { if (tbIso.Focused) rbIsoFile.Checked = true; };
 
-            btGo = B("STICK BAUEN", 20, 326, 360, 44, MAG); btGo.Font = new Font("Consolas", 14f, FontStyle.Bold);
+            chDev = new CheckBox(); chDev.Left = 24; chDev.Top = 324; chDev.AutoSize = true; chDev.ForeColor = TXT;
+            chDev.Text = "Extra: Visual Studio 2026 + VS Code nach der Installation automatisch einrichten (Internet, ca. 20 GB)";
+            Controls.Add(chDev);
+            Label lbBy = L("Hergestellt von 2h4ycompany", 600, 14, DIM, 8.5f, false); lbBy.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+
+            btGo = B("STICK BAUEN", 20, 362, 360, 44, MAG); btGo.Font = new Font("Consolas", 14f, FontStyle.Bold);
             btGo.Click += delegate { Go(); };
-            btCancel = B("ABBRECHEN", 392, 326, 140, 44, RED); btCancel.Enabled = false;
+            btCancel = B("ABBRECHEN", 392, 362, 140, 44, RED); btCancel.Enabled = false;
             btCancel.Click += delegate { if (MessageBox.Show(this, "Wirklich abbrechen? Der Stick ist dann unvollstaendig.", "2H4Y", MessageBoxButtons.YesNo) == DialogResult.Yes) KillTree(); };
 
-            pb = new ProgressBar(); pb.Left = 20; pb.Top = 380; pb.Width = 780; pb.Height = 14; pb.Maximum = 100; Controls.Add(pb);
-            lbStatus = L("bereit", 20, 398, DIM, 9f, false);
+            pb = new ProgressBar(); pb.Left = 20; pb.Top = 416; pb.Width = 780; pb.Height = 14; pb.Maximum = 100; Controls.Add(pb);
+            lbStatus = L("bereit", 20, 434, DIM, 9f, false);
 
-            log = new RichTextBox(); log.Left = 20; log.Top = 420; log.Width = 780; log.Height = 154; log.ReadOnly = true;
+            log = new RichTextBox(); log.Left = 20; log.Top = 456; log.Width = 780; log.Height = 154; log.ReadOnly = true;
             log.BackColor = PANEL; log.ForeColor = TXT; log.BorderStyle = BorderStyle.None; log.Font = new Font("Consolas", 9f);
             log.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right; Controls.Add(log);
 
-            lbUpdate = L("", 20, 586, DIM, 8.5f, false); lbUpdate.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btUpdate = B("UPDATE SUCHEN", 660, 582, 140, 28, CYAN); btUpdate.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            lbUpdate = L("", 20, 622, DIM, 8.5f, false); lbUpdate.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btUpdate = B("UPDATE SUCHEN", 660, 618, 140, 28, CYAN); btUpdate.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             btUpdate.Click += delegate { CheckUpdate(true); };
         }
 
@@ -221,6 +227,7 @@ namespace H4Y
 
             string a = "-Disk " + s.Number + " -Edition " + (rbHome.Checked ? "Home" : "Pro");
             if (rbIsoFile.Checked) a += " -Iso \"" + tbIso.Text + "\"";
+            if (chDev.Checked) a += " -Dev VS,CODE";
 
             log.Clear(); pb.Value = 0; lbStatus.ForeColor = CYAN;
             SetBusy(true);
@@ -278,7 +285,7 @@ namespace H4Y
         {
             busy = b;
             btGo.Enabled = !b; btCancel.Enabled = b; btRefresh.Enabled = !b; cbStick.Enabled = !b; btUpdate.Enabled = !b;
-            rbPro.Enabled = rbHome.Enabled = rbIsoAuto.Enabled = rbIsoFile.Enabled = tbIso.Enabled = btIso.Enabled = !b;
+            rbPro.Enabled = rbHome.Enabled = rbIsoAuto.Enabled = rbIsoFile.Enabled = tbIso.Enabled = btIso.Enabled = chDev.Enabled = !b;
             if (b) lbStatus.Text = "laeuft ...";
         }
 

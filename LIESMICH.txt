@@ -1,4 +1,4 @@
-2H4Y // AUTO-INSTALL 2  -  2HARD4YOU // MITTELTHUERINGEN 777
+2H4Y // AUTO-INSTALL 2  -  2HARD4YOU // MITTELTHUERINGEN 777  -  Hergestellt von 2h4ycompany
 =============================================================
 
 Macht von Windows aus einen USB-Stick zum bootfaehigen Windows-10-Installationsstick.
@@ -24,6 +24,12 @@ und Online-Konto laufen von allein. Die Festplatten-Auswahl kommt bewusst von Ha
 
 Windows formatiert FAT32 nur bis 32 GB - bei groesseren Sticks bleibt der Rest frei.
 Windows 10 bekommt Sicherheitsupdates nur mit ESU (Windows Update > anmelden).
+Extra Visual Studio (Haken im Programm): nach der Windows-Installation werden beim ersten
+Anmelden Visual Studio Community 2026 (C#/.NET-Desktop + C++) und VS Code direkt von Microsoft
+eingerichtet (Internet noetig, ca. 20 GB). Ohne Internet: neuer Versuch bei der naechsten Anmeldung.
+Spaeter einschalten: am PC StickDoc > V, oder 2H4Y\DEV\2H4Y-Dev.ps1 auf dem Stick;
+im 2H4Y System (Linux): Menue > Entwicklung.
+
 Die Vollautomatik (Platte ohne Klick loeschen) und das 2H4Y System gibt es weiter in StickDoc.
 
 Protokolle: C:\ProgramData\2H4Y\AutoInstall\

@@ -3,6 +3,11 @@ on:
   push:
     branches: [autoinstall]
   workflow_dispatch:
+    inputs:
+      voll:
+        description: 'Voller Test mit echter Microsoft-ISO + VM-Start'
+        type: boolean
+        default: true
 permissions:
   contents: write
 jobs:
@@ -67,7 +72,45 @@ jobs:
           'SCHUTZ OK'
           exit 0
 
+      - name: Schnelltest - Stick aus Test-ISO bauen, Visual-Studio-Option pruefen
+        if: github.event_name != 'workflow_dispatch' || !inputs.voll
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($d in 'boot', 'efi\boot', 'sources', 'cap\Windows') { New-Item -ItemType Directory "D:\fakeiso\$d" -Force | Out-Null }
+          'x' | Set-Content D:\fakeiso\bootmgr; 'x' | Set-Content D:\fakeiso\setup.exe; 'x' | Set-Content D:\fakeiso\efi\boot\bootx64.efi; 'x' | Set-Content D:\fakeiso\sources\boot.wim
+          'test' | Set-Content D:\fakeiso\cap\Windows\test.txt
+          New-WindowsImage -CapturePath D:\fakeiso\cap -ImagePath D:\fakeiso\sources\install.wim -Name 'Windows 10 Pro' | Out-Null
+          Remove-Item D:\fakeiso\cap -Recurse -Force
+          $ErrorActionPreference = 'Continue'
+          powershell -NoProfile -ExecutionPolicy Bypass -File engine\AutoInstall.ps1 -Disk $env:STICKN -Edition Pro -Iso D:\fakeiso -Dev VS,CODE -NoStickDoc -Test | Tee-Object D:\engine.log
+          if ($LASTEXITCODE) { throw "Engine Exitcode $LASTEXITCODE" }
+          $L = (Get-Partition -DiskNumber $env:STICKN | Where-Object DriveLetter | Select-Object -First 1).DriveLetter
+          $o = "$L`:\sources\`$OEM`$\`$`$\Setup\Scripts"
+          foreach ($f in "$o\2H4Y-Dev.ps1", "$o\2H4Y-Dev.txt", "$L`:\2H4Y\DEV\2H4Y-Dev.ps1") { if (-not (Test-Path -LiteralPath $f)) { throw "fehlt: $f" } }
+          if ((Get-Content -LiteralPath "$o\2H4Y-Dev.txt") -join ',' -ne 'VS,CODE') { throw 'Auswahl falsch' }
+          [xml]$x = Get-Content "$L`:\autounattend.xml" -Raw
+          if ($x.OuterXml -notmatch '2H4Y-Dev.ps1 -Auto') { throw 'Anmeldebefehl fehlt' }
+          'STICK + VISUAL-STUDIO-OPTION OK'
+
+      - name: Dev-Skript wirklich ausfuehren (VS Code installieren, VS-Installer-Signatur pruefen)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $d = 'D:\devtest'; New-Item -ItemType Directory $d -Force | Out-Null
+          Copy-Item engine\2H4Y-Dev.ps1 $d; "CODE" | Set-Content "$d\2H4Y-Dev.txt" -Encoding ascii
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$d\2H4Y-Dev.ps1" -Auto -NoPause
+          if ($LASTEXITCODE) { throw "Dev-Skript Exitcode $LASTEXITCODE" }
+          if (-not (Test-Path "$env:ProgramFiles\Microsoft VS Code\Code.exe")) { throw 'VS Code nicht installiert' }
+          if (Test-Path "$d\2H4Y-Dev.txt") { throw 'Auswahl nach Erfolg nicht entfernt (wuerde erneut laufen)' }
+          Invoke-WebRequest https://aka.ms/vs/18/stable/vs_community.exe -OutFile D:\vs.exe -UseBasicParsing
+          $s = Get-AuthenticodeSignature D:\vs.exe; "VS-Installer: $($s.Status) $($s.SignerCertificate.Subject)"
+          if ($s.Status -ne 'Valid') { throw 'VS-Installer-Signatur' }
+          powershell -NoProfile -ExecutionPolicy Bypass -File engine\2H4Y-Dev.ps1 -Status
+          'DEV OK'
+
       - name: ECHTER LAUF - ISO von Microsoft laden, Stick bauen, pruefen
+        if: github.event_name == 'workflow_dispatch' && inputs.voll
         shell: powershell
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File engine\AutoInstall.ps1 -Disk $env:STICKN -Edition Pro -Test | Tee-Object D:\engine.log
@@ -84,6 +127,7 @@ jobs:
           'STICK OK'
 
       - name: Start-Test in QEMU (UEFI und BIOS) mit Bildschirmfotos
+        if: github.event_name == 'workflow_dispatch' && inputs.voll
         shell: powershell
         run: |
           $ErrorActionPreference = 'Stop'
@@ -163,7 +207,7 @@ jobs:
           $s = "out\2H4Y-AutoInstall-$env:APPV-Setup.exe"
           Start-Process $s -ArgumentList '/S' -Wait
           $dir = "$env:ProgramFiles\2H4Y AutoInstall"
-          foreach ($f in 'AutoInstall.exe', 'AutoInstall.ps1', 'Uninstall.exe') { if (-not (Test-Path "$dir\$f")) { throw "nicht installiert: $f" } }
+          foreach ($f in 'AutoInstall.exe', 'AutoInstall.ps1', '2H4Y-Dev.ps1', 'Uninstall.exe') { if (-not (Test-Path "$dir\$f")) { throw "nicht installiert: $f" } }
           if (-not (Test-Path "$env:PUBLIC\Desktop\2H4Y AutoInstall.lnk")) { throw 'Desktop-Verknuepfung fehlt' }
           $v = (Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\2H4Y-AutoInstall').DisplayVersion
           "installiert: v$v"; if ($v -ne $env:APPV) { throw 'Version' }
@@ -181,7 +225,7 @@ jobs:
         run: |
           $v = $env:APPV
           New-Item -ItemType Directory pk -Force | Out-Null
-          Copy-Item "out\2H4Y-AutoInstall-$v-Setup.exe", build\AutoInstall.exe, engine\AutoInstall.ps1, LIESMICH.txt pk\
+          Copy-Item "out\2H4Y-AutoInstall-$v-Setup.exe", build\AutoInstall.exe, engine\AutoInstall.ps1, engine\2H4Y-Dev.ps1, LIESMICH.txt pk\
           Compress-Archive -Path pk\* -DestinationPath "out\2H4Y-AutoInstall-$v.zip"
           Get-ChildItem out -File -Filter '2H4Y-*' | ForEach-Object { $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(); Set-Content -Path "$($_.FullName).sha256" -Value "$h  $($_.Name)" -NoNewline -Encoding ascii }
           Get-ChildItem out

@@ -17,6 +17,7 @@ param(
     [ValidateSet('Pro', 'Home')][string]$Edition = 'Pro',
     [string]$Iso = '',
     [switch]$NoStickDoc,
+    [string]$Dev = '',     # z. B. 'VS,CODE': Visual Studio / VS Code nach der Windows-Installation automatisch einrichten
     [switch]$Test          # nur fuer Tests: virtuelle Platten erlauben
 )
 
@@ -257,6 +258,11 @@ $intl    </component>
           <Description>Windows Update oeffnen (ESU-Anmeldung)</Description>
           <CommandLine>cmd /c start "" ms-settings:windowsupdate</CommandLine>
         </SynchronousCommand>
+        <SynchronousCommand wcm:action="add">
+          <Order>2</Order>
+          <Description>2H4Y Dev: Visual Studio einrichten, falls eingeschaltet</Description>
+          <CommandLine>cmd /c if exist %WINDIR%\Setup\Scripts\2H4Y-Dev.txt start "2H4Y Dev" powershell.exe -NoProfile -ExecutionPolicy Bypass -File %WINDIR%\Setup\Scripts\2H4Y-Dev.ps1 -Auto</CommandLine>
+        </SynchronousCommand>
       </FirstLogonCommands>
     </component>
   </settings>
@@ -266,6 +272,20 @@ $ua = Join-Path $root 'autounattend.xml'
 [IO.File]::WriteAllText($ua, ($xml -replace "`r?`n", "`r`n"), (New-Object Text.UTF8Encoding($false)))
 try { [xml](Get-Content -LiteralPath $ua -Raw) | Out-Null } catch { Out-Fail 'Autoskript fehlerhaft' }
 [IO.File]::WriteAllText((Join-Path $root 'LIESMICH-2H4Y.txt'), ("2H4Y AutoInstall - Windows 10 $Edition`r`nPC neu starten, Boot-Menue (F12/F11/Esc/F8), diesen Stick waehlen.`r`nIm Setup bei der Partitionsauswahl die Partitionen der INTERNEN Platte loeschen > Weiter.`r`nGebaut: " + (Get-Date -Format 'dd.MM.yyyy HH:mm') + "`r`n"), [Text.Encoding]::UTF8)
+
+# Visual Studio / VS Code: Skript immer auf den Stick (spaeter einschaltbar), Auswahl nur wenn gewuenscht
+$devSrc = Join-Path $PSScriptRoot '2H4Y-Dev.ps1'
+if (Test-Path -LiteralPath $devSrc) {
+    $devDir = Join-Path $root '2H4Y\DEV'; New-Item -ItemType Directory -Force -Path $devDir | Out-Null
+    Copy-Item -LiteralPath $devSrc -Destination $devDir -Force
+    $oem = Join-Path $root 'sources\$OEM$\$$\Setup\Scripts'; New-Item -ItemType Directory -Force -Path $oem | Out-Null
+    Copy-Item -LiteralPath $devSrc -Destination $oem -Force
+    $sel = @($Dev -split ',' | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ -in 'VS', 'CODE' })
+    if ($sel) {
+        [IO.File]::WriteAllText((Join-Path $oem '2H4Y-Dev.txt'), (($sel -join "`r`n") + "`r`n"), [Text.Encoding]::ASCII)
+        Out-Info ("nach der Windows-Installation wird automatisch eingerichtet: " + (($sel | ForEach-Object { if ($_ -eq 'VS') { 'Visual Studio 2026' } else { 'VS Code' } }) -join ' + '))
+    } else { Out-Info 'Visual Studio: aus (spaeter einschaltbar: StickDoc > V oder 2H4Y\DEV\2H4Y-Dev.ps1)' }
+} else { Out-Warn '2H4Y-Dev.ps1 fehlt neben dem Programm - Visual-Studio-Option uebersprungen' }
 
 # BIOS-Start fuer alte PCs (UEFI braucht nichts weiter)
 $bs = Join-Path $src 'boot\bootsect.exe'
