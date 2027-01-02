@@ -37,6 +37,7 @@ static table_t T;
 static SemaphoreHandle_t mx, outmx;
 static EventGroupHandle_t ev;
 enum { EV_CHANGE = 1, EV_BR_DONE = 2, EV_NAME = 4 };
+static bool wifi_ok;
 static volatile bool on = true, want_le = true, want_br = HAS_BR, wifi_on = true, le_go;
 static char ssid[33], pass[64];
 static uint32_t boot_id;
@@ -115,6 +116,7 @@ static void radio_task(void *x) {
 
 /* ---- WLAN ---- */
 static void wifi_apply(void) {
+    if (!wifi_ok) { wifi_on = false; return; }
     esp_wifi_stop(); if (!wifi_on) return;
     wifi_config_t c = { .ap = { .channel = 6, .max_connection = 3, .authmode = WIFI_AUTH_WPA2_PSK, .beacon_interval = 200 } };
     strlcpy((char *)c.ap.ssid, ssid, sizeof c.ap.ssid); c.ap.ssid_len = strlen(ssid); strlcpy((char *)c.ap.password, pass, sizeof c.ap.password);
@@ -190,7 +192,6 @@ void app_main(void) {
 #if SOC_USB_SERIAL_JTAG_SUPPORTED
     usb_serial_jtag_driver_config_t jc = { .rx_buffer_size = 1024, .tx_buffer_size = 4096 }; ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&jc));
 #endif
-    ESP_ERROR_CHECK(esp_netif_init()); ESP_ERROR_CHECK(esp_event_loop_create_default()); esp_netif_create_default_wifi_ap(); wifi_init_config_t wc = WIFI_INIT_CONFIG_DEFAULT(); ESP_ERROR_CHECK(esp_wifi_init(&wc));
     esp_bt_controller_config_t bc = BT_CONTROLLER_INIT_CONFIG_DEFAULT();
 #if !HAS_BR
     esp_bt_controller_mem_release(ESP_BT_MODE_CLASSIC_BT);
@@ -199,6 +200,9 @@ void app_main(void) {
 #if HAS_BR
     ESP_ERROR_CHECK(esp_bt_gap_register_callback(br_cb)); esp_bt_gap_set_scan_mode(ESP_BT_NON_CONNECTABLE, ESP_BT_NON_DISCOVERABLE);   // selbst unsichtbar
 #endif
-    wifi_apply(); http_begin(); char h[330]; int n = hi(h, sizeof h - 2); h[n++] = '\n'; out(h, n);
+    // Bluetooth hat Vorrang: klappt das WLAN nicht, laeuft der Scanner ueber USB trotzdem
+    ESP_ERROR_CHECK(esp_netif_init()); ESP_ERROR_CHECK(esp_event_loop_create_default()); esp_netif_create_default_wifi_ap(); wifi_init_config_t wc = WIFI_INIT_CONFIG_DEFAULT(); wifi_ok = esp_wifi_init(&wc) == ESP_OK;
+    if (wifi_ok) { wifi_apply(); http_begin(); } else wifi_on = false;
+    char h[330]; int n = hi(h, sizeof h - 2); h[n++] = '\n'; out(h, n);
     xTaskCreate(radio_task, "funk", 4096, NULL, 5, NULL); xTaskCreate(tx_task, "tx", 3072, NULL, 4, NULL); xTaskCreate(rx_task, "rx", 5120, NULL, 4, NULL);
 }
