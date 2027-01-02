@@ -6,6 +6,16 @@ permissions: { contents: write }
 concurrency: { group: deskblick, cancel-in-progress: true }
 env: { ELECTRON_VERSION: 45.8.2, ELECTRON_WIN_SHA: 995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3, ELECTRON_LINUX_SHA: fac4e412c83c71d4fe78c098aba46486db84e76e7511bce28dfe914ee2c737a3 }
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs: { v: "${{ steps.v.outputs.version }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - id: basis
+        run: echo "v=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
+      - id: v
+        uses: Orgoner-DE/OrgonerKit/version@pipeline
+        with: { vorsatz: deskblick-v, basis: "${{ steps.basis.outputs.v }}" }
   messung:
     runs-on: windows-latest
     timeout-minutes: 15
@@ -21,7 +31,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: probe, path: Probe.exe }
   paket:
-    needs: messung
+    needs: [version, messung]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -31,7 +41,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: probe, path: probe }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq android-sdk-platform-23 aapt apksigner zipalign dalvik-exchange nsis unzip libusb-1.0-0-dev
-      - run: npm ci --no-audit --no-fund && node tools/build-web.mjs && npm test
+      - run: npm version "${{ needs.version.outputs.v }}" --no-git-tag-version --allow-same-version && npm ci --no-audit --no-fund && node tools/build-web.mjs && npm test
       - name: USB-Video-Teil
         run: |
           NDK=${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME} bash android/native.sh
@@ -48,7 +58,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: dist, path: dist, compression-level: 0 }
   windows:
-    needs: paket
+    needs: [version, paket]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy: { fail-fast: false, matrix: { os: [windows-2022, windows-latest] } }
@@ -58,6 +68,7 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { name: dist, path: dist }
+      - run: npm version "${{ needs.version.outputs.v }}" --no-git-tag-version --allow-same-version
       - run: npm ci --no-audit --no-fund
       - name: Installieren, benutzen, aktualisieren, deinstallieren
         run: node test/windows.mjs
@@ -65,7 +76,7 @@ jobs:
         if: always()
         with: { name: "ergebnis-${{ matrix.os }}", path: test/out }
   android:
-    needs: paket
+    needs: [version, paket]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { api: [30, 34] } }
@@ -77,7 +88,7 @@ jobs:
         with: { name: dist, path: dist }
       - name: Echtes DeskBlick als Gegenstelle vorbereiten
         run: |
-          npm ci --no-audit --no-fund; sudo apt-get update -qq && sudo apt-get install -y -qq xvfb unzip libgtk-3-0t64 libnss3 libasound2t64 libgbm1
+          npm version "${{ needs.version.outputs.v }}" --no-git-tag-version --allow-same-version; npm ci --no-audit --no-fund; sudo apt-get update -qq && sudo apt-get install -y -qq xvfb unzip libgtk-3-0t64 libnss3 libasound2t64 libgbm1
           curl -sSL --fail -o /tmp/e.zip https://github.com/electron/electron/releases/download/v$ELECTRON_VERSION/electron-v$ELECTRON_VERSION-linux-x64.zip; echo "$ELECTRON_LINUX_SHA  /tmp/e.zip" | sha256sum -c; mkdir /tmp/el && unzip -q /tmp/e.zip -d /tmp/el; bash test/dev.sh /tmp/hp
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
@@ -97,3 +108,26 @@ jobs:
           mkdir r && cp -r a/ergebnis-* r/ 2>/dev/null || true; mkdir -p r/bau && cp a/probe/Probe.exe r/bau/ && cp a/dist/*-unsigned.apk r/bau/; (cd a/dist && sha256sum *) > r/bau/pruefsummen.txt
           cd r && git init -q -b r && git config user.name ci && git config user.email ci@users.noreply.github.com; echo "DeskBlick-Tests zu Commit ${{ github.sha }}: Windows ${{ needs.windows.result }}, Android ${{ needs.android.result }}" > README.md; git add -A && git commit -qm "Testergebnis ${{ github.sha }}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:refs/heads/deskblick-tests
+  veroeffentlichen:
+    needs: [version, paket, windows, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: dist, path: dist }
+      - name: Signaturschluessel
+        id: ks
+        uses: Orgoner-DE/OrgonerKit/schluessel@pipeline
+        with: { b64: "${{ secrets.DESKBLICK_KEYSTORE_B64 }}", passwort: "${{ secrets.DESKBLICK_KEYSTORE_PASS }}", secrets: DESKBLICK_KEYSTORE_B64 und DESKBLICK_KEYSTORE_PASS }
+      - name: Getestete APK signieren
+        env: { V: "${{ needs.version.outputs.v }}" }
+        run: |
+          mkdir out; bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
+          "$bt/apksigner" sign --ks "$KS" --ks-key-alias "$KSALIAS" --ks-pass env:KSPASS --v1-signing-enabled false --v2-signing-enabled true --v3-signing-enabled true --out "out/DeskBlick-$V.apk" "dist/DeskBlick-$V-unsigned.apk"
+          rm -f out/*.idsig; cp "dist/DeskBlick-Setup-$V.exe" out/; ls -la out
+      - uses: actions/upload-artifact@v7
+        with: { name: "deskblick-${{ needs.version.outputs.v }}", path: out, compression-level: 0 }
+      - name: Pruefen und veroeffentlichen
+        if: steps.ks.outputs.da == 'true'
+        uses: Orgoner-DE/OrgonerKit/veroeffentlichen@pipeline
+        with: { app: deskblick, titel: DeskBlick, version: "${{ needs.version.outputs.v }}", tag: "deskblick-v${{ needs.version.outputs.v }}", ordner: out, ntfy: "${{ secrets.NTFY_TOPIC }}" }
