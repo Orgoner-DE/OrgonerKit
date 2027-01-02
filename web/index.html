@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2H4Y Techno Rig</title>
+<meta name="claude:search" content="Ein MIDI-Steuerpult für ein Hardware-Rig aus beliebten Techno-Geräten: volca sample, sample2, beats, bass, keys, fm, drum, kick, minilogue xd, monologue, drumlogue und KAOSS PAD. Man fügt Geräte hinzu, dreht Regler, spielt Pads oder Tastatur, programmiert 16-Schritt-Sequenzen und schickt Clock an alle. Hardware-Panel-Look mit drei Farboptiken. Auch bekannt als MIDI-Controller, Groovebox-Steuerung, Live-Rig.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d1014;--pan2:#232b35;--ink:#e9eef3;--dim:#8a96a3;--ac:#ff5a36;--led:#ffb020;--ok:#3ad29f;--line:#33404d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;padding-top:env(safe-area-inset-top)}
+h1,.lbl,.btn,.disp,.sec{font-family:"Space Grotesk",Inter,sans-serif}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--led);outline-offset:2px}
+.panel{background:linear-gradient(#202832,#171d24);border:1px solid #2c3743;border-radius:18px;padding:16px;box-shadow:0 20px 40px #0008,inset 0 1px #ffffff10}
+.btn{background:var(--pan2);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;font-weight:700;font-size:14px}
+.btn.on{background:var(--ac);border-color:var(--ac);color:#fff}
+.btn.grn.on{background:var(--ok);border-color:var(--ok);color:#06140f}
+select,input[type=number]{background:#0f1318;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px;font-size:16px;width:100%}
+.sec{font-weight:700;font-size:13px;color:var(--dim);margin:14px 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{font-size:13px;color:var(--dim)}
+label.f{display:grid;gap:4px;font-size:13px;color:var(--dim)}
+body[data-skin=silber]{--bg:#2b2d30;--ink:#16181a;--dim:#4a4f55;--ac:#e8231f;--led:#ff2a1f;--line:#1f2124}
+body[data-skin=silber] header,body[data-skin=silber]>main>.note{color:#f2f2ef}
+body[data-skin=silber] .panel{background:linear-gradient(#f1f1ee,#d9dad6);border-color:#a7a9a6;box-shadow:0 14px 28px #0007,inset 0 1px #fff}
+body[data-skin=silber] .btn,body[data-skin=silber] .pad,body[data-skin=silber] .st,body[data-skin=silber] .chip{background:#3a3d41;border-color:#1f2124;color:#f2f2ef}
+body[data-skin=silber] .btn.on,body[data-skin=silber] .st.on,body[data-skin=silber] .chip.sel{background:var(--ac);border-color:#ff6a5f;color:#fff}
+body[data-skin=silber] .k .dial{background:radial-gradient(circle at 35% 30%,#4a4d52,#0d0e10 70%);border-color:#000;box-shadow:0 4px 8px #0006,0 0 0 4px #c4c6c2}
+body[data-skin=silber] .k .dial::after{background:#f2f2ef}
+body[data-skin=silber] select,body[data-skin=silber] input[type=number]{background:#fff;border-color:#a7a9a6;color:#16181a}
+body[data-skin=silber] .disp{background:#160404;color:var(--led)}
+body[data-skin=rot]{--bg:#2a0a0c;--pan2:#4d0c10;--ink:#fff4ec;--dim:#f3b9a9;--ac:#ffd23f;--led:#ffd23f;--line:#9a2b32}
+body[data-skin=rot] .panel{background:linear-gradient(#8e191e,#661014);border-color:#a8323a}
+body[data-skin=rot] .btn.on,body[data-skin=rot] .st.on,body[data-skin=rot] .chip.sel{color:#3a0a00}
+body[data-skin=rot] .k .dial{background:radial-gradient(circle at 35% 30%,#fff,#d9d2cc 70%);border-color:#3a0507}
+body[data-skin=rot] .k .dial::after{background:#c3141b}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-skin="silber">
+<script>
+/* Native-MIDI-Brücke: Android (NativeMIDI) / iOS (webkit.messageHandlers.midi) → Web-MIDI-API */
+(function(){
+ var A=window.NativeMIDI,I=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.midi;
+ if(!A&&!I)return;
+ window.__native=A?'android':'ios';
+ function call(cmd,o){try{if(A){if(cmd==='list')A.list();else A.send(o.id,JSON.stringify(o.data))}else I.postMessage(Object.assign({cmd:cmd},o||{}))}catch(e){}}
+ var acc={inputs:new Map(),outputs:new Map(),onstatechange:null,sysexEnabled:false},ready=null;
+ function mkOut(p){return{id:p.id,name:p.name,type:'output',state:'connected',send:function(d,ts){var go=function(){call('send',{id:p.id,data:Array.from(d)})},w=ts?ts-performance.now():0;w>2?setTimeout(go,w):go()}}}
+ window.__midiPorts=function(list){
+  var ni=new Map(),no=new Map();
+  (list||[]).forEach(function(p){if(p.type==='input')ni.set(p.id,acc.inputs.get(p.id)||{id:p.id,name:p.name,type:'input',state:'connected',onmidimessage:null});else no.set(p.id,acc.outputs.get(p.id)||mkOut(p))});
+  acc.inputs.clear();ni.forEach(function(v,k){acc.inputs.set(k,v)});acc.outputs.clear();no.forEach(function(v,k){acc.outputs.set(k,v)});
+  if(ready){ready(acc);ready=null}else if(acc.onstatechange)acc.onstatechange({});
+ };
+ var run={};
+ window.__midiIn=function(id,b){var p=acc.inputs.get(id);if(!p||!p.onmidimessage)return;var i=0,n=b.length,rs=run[id]||0;
+  while(i<n){var x=b[i];
+   if(x>=0xF8){p.onmidimessage({data:new Uint8Array([x])});i++;continue}
+   if(x===0xF0){while(i<n&&b[i]!==0xF7)i++;i++;continue}
+   if(x&0x80){rs=x;i++}else if(!rs){i++;continue}
+   var t=rs&0xF0,len=(t===0xC0||t===0xD0||rs===0xF3||rs===0xF1)?1:(rs===0xF6||rs===0xFA||rs===0xFB||rs===0xFC)?0:2;
+   if(rs>=0xF0&&rs<0xF8)rs=rs; var m=[rs];for(var k=0;k<len&&i<n;k++)m.push(b[i++]);
+   p.onmidimessage({data:new Uint8Array(m)});if(rs>=0xF0)rs=0}
+  run[id]=rs};
+ Object.defineProperty(navigator,'requestMIDIAccess',{configurable:true,value:function(){return new Promise(function(res){ready=res;call('list');setTimeout(function(){if(ready){ready(acc);ready=null}},1500)})}});
+})();
+</script>
+
+<style>
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;max-width:1240px;margin:auto}
+header h1{font-size:28px;line-height:1.05;margin:0;flex:1 1 240px}
+header h1 small{display:block;font:600 12px Inter;opacity:.75}
+#skin{width:auto}
+#upd{display:none;width:100%;background:var(--ac);color:#fff;padding:10px 14px;border-radius:10px}
+#upd .btn{margin-left:8px}
+main{max-width:1240px;margin:auto;padding:0 16px 40px;display:grid;gap:14px}
+</style>
+<header>
+  <h1>2H4Y // TECHNO RIG<small id="ver">v1.0.0 · MIDI-Steuerpult für Korg-Geräte · Hergestellt von 2h4ycompany</small></h1>
+  <select id="skin" aria-label="Optik"><option value="silber">Optik: Silber</option><option value="">Optik: 777 Nacht</option><option value="rot">Optik: Thüringer Rot</option></select>
+  <button class="btn" id="midiBtn">MIDI verbinden</button>
+  <button class="btn" id="updBtn">Update prüfen</button>
+  <div id="upd"><span id="updTxt"></span><button class="btn" id="updGo">Jetzt aktualisieren</button></div>
+</header>
+<main>
+
+<style>
+.tp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center}
+@media(max-width:760px){.tp{grid-template-columns:minmax(0,1fr)}}
+.disp{background:#05080a;border:1px solid #2a333c;border-radius:10px;padding:8px 14px;color:var(--led);font-size:26px;min-width:150px;text-shadow:0 0 8px currentColor}
+.disp small{display:block;font:12px Inter;opacity:.7;text-shadow:none}
+.mled{font:700 11px "Space Grotesk";padding:2px 7px;border-radius:6px;background:#2a323c;color:#6b7580}.mled.on{background:var(--ok);color:#06140f}
+</style>
+<section class="panel tp">
+  <div class="disp" id="bpm">120.0<small id="bar">STOP · 1.1</small></div>
+  <div class="row">
+    <button class="btn grn" id="play">▶ PLAY</button>
+    <div class="k" id="k-tempo"></div><div class="k" id="k-swing"></div>
+    <button class="btn" id="linkUsb">USB-MIDI direkt</button><button class="btn" id="linkDin">MIDI-DIN (5-Pol)</button>
+    <button class="btn" id="prev">Vorhören</button>
+  </div>
+  <div class="row"><span class="mled" id="ledIn">IN</span><span class="mled" id="ledOut">OUT</span></div>
+</section>
+
+<style>
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chip{flex:none;min-height:44px;padding:0 14px;border-radius:22px;background:var(--pan2);border:1px solid var(--line);cursor:pointer;font:700 14px "Space Grotesk";display:flex;align-items:center;gap:6px}
+.chip.sel{background:var(--ac);border-color:var(--ac);color:#fff}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:#59636e}.chip .dot.ok{background:var(--ok)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin-top:10px}
+</style>
+<section class="panel">
+  <div class="sec" style="margin-top:0">MEIN RIG</div>
+  <div class="chips" id="chips"></div>
+  <div class="grid3">
+    <label class="f">Gerät hinzufügen<select id="addSel"></select></label>
+    <label class="f">Ausgang (Port)<select id="devOut"></select></label>
+    <label class="f" id="chLbl">MIDI-Kanal<select id="devCh"></select></label>
+    <label class="f">Clock an dieses Gerät<select id="devClk"><option value="1">Ja</option><option value="0">Nein</option></select></label>
+  </div>
+  <div class="row" style="margin-top:10px"><button class="btn" id="test">Verbindung testen</button><button class="btn" id="sendAll">Alle Werte senden</button><button class="btn" id="edit">Belegung bearbeiten</button><button class="btn" id="rm">Gerät entfernen</button></div>
+  <p class="note" id="devInfo" style="margin:10px 0 0"></p>
+</section>
+
+<style>
+.knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:14px 8px}
+.k{display:grid;justify-items:center;gap:3px;touch-action:none;user-select:none}
+.k .dial{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a5563,#1a1f26 70%);border:2px solid #0b0e12;box-shadow:0 4px 8px #0009,0 0 0 4px #2a333d;position:relative;cursor:ns-resize}
+.k .dial::after{content:"";position:absolute;left:50%;top:5px;width:3px;height:16px;margin-left:-1.5px;background:var(--ac);border-radius:2px}
+.k .lbl{font-size:12px;font-weight:700;color:var(--dim);text-align:center;line-height:1.1}
+.k .val{font-size:12px}
+.k .cc{font-size:11px;color:var(--dim)}.k .cc.u{color:var(--led)}
+.k input{width:64px;min-height:36px;font-size:14px;text-align:center}
+.pads{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.pad{min-height:64px;border-radius:12px;background:var(--pan2);border:1px solid var(--line);cursor:pointer;font:700 14px "Space Grotesk";display:grid;place-items:center;padding:4px;touch-action:manipulation}
+.pad small{font:11px Inter;color:var(--dim)}
+.pad.sel{box-shadow:0 0 0 2px var(--ac) inset}.pad.hit{background:var(--ac);color:#fff}
+.kb{display:flex;height:130px;position:relative;user-select:none;touch-action:none}
+.kb .w{flex:1;background:#f4f4f1;border:1px solid #777;border-radius:0 0 6px 6px;position:relative;display:flex;align-items:flex-end;justify-content:center;color:#555;font-size:11px;padding-bottom:4px}
+.kb .b{position:absolute;top:0;width:calc(100%/14*.62);height:62%;background:#15171a;border-radius:0 0 4px 4px;z-index:2;margin-left:calc(100%/14*-.31)}
+.kb .w.hit,.kb .b.hit{background:var(--ac)}
+.xy{position:relative;aspect-ratio:16/9;max-height:320px;border-radius:14px;background:repeating-linear-gradient(90deg,#ffffff10 0 1px,transparent 1px 10%),repeating-linear-gradient(0deg,#ffffff10 0 1px,transparent 1px 12.5%),#0a0d10;border:1px solid var(--line);touch-action:none;cursor:crosshair}
+.xy .dot{position:absolute;width:34px;height:34px;margin:-17px;border-radius:50%;background:var(--ac);box-shadow:0 0 20px var(--ac);display:none}
+.xy.on .dot{display:block}
+</style>
+<section class="panel">
+  <div class="sec" style="margin-top:0" id="devTitle">GERÄT</div>
+  <div class="row" id="partRow" style="margin-bottom:12px"></div>
+  <div class="knobs" id="knobs"></div>
+  <div class="sec" id="playTitle">SPIELEN</div>
+  <div id="playArea"></div>
+</section>
+
+<style>
+.seq{display:grid;gap:5px}
+.seqrow{display:grid;grid-template-columns:76px repeat(16,minmax(0,1fr));gap:4px;align-items:center}
+.seqrow .nm{font:700 12px "Space Grotesk";color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{height:34px;border-radius:6px;background:#2a323c;border:1px solid #3a4652;cursor:pointer;font-size:10px;padding:0;color:var(--dim)}
+.st:nth-child(4n+2){border-color:#5a6672}
+.st.on{background:var(--ac);color:#fff;border-color:#ff8a6e}.st.now{outline:2px solid var(--led);outline-offset:1px}
+@media(max-width:640px){.seqrow{grid-template-columns:54px repeat(8,minmax(0,1fr))}.seqrow .st:nth-child(n+10){display:none}.seq.b2 .seqrow .st{display:none}.seq.b2 .seqrow .st:nth-child(n+10){display:block}}
+</style>
+<section class="panel">
+  <div class="sec" style="margin-top:0">SEQUENZ · <span id="seqInfo"></span></div>
+  <div class="row" style="margin-bottom:8px"><button class="btn" id="half">Schritte 1–8 / 9–16</button><button class="btn" id="clrSeq">Sequenz leeren</button><button class="btn" id="mute">Sequenz stumm</button></div>
+  <div class="seq" id="seq"></div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+#log{font:12px ui-monospace,monospace;background:#05080a;border-radius:10px;padding:8px;height:130px;overflow:auto;color:#9fd8b8;white-space:pre-wrap}
+</style>
+<div class="two">
+<section class="panel">
+  <div class="sec" style="margin-top:0">EINGANG &amp; SPEICHER</div>
+  <label class="f">MIDI-Eingang (Keyboard/Controller → gewähltes Gerät)<select id="inSel"></select></label>
+  <div class="row" style="margin-top:10px"><button class="btn" id="exp">Rig exportieren</button><button class="btn" id="impBtn">Rig importieren</button><button class="btn" id="panic">Panik</button><button class="btn" id="reset">Alles zurücksetzen</button></div>
+  <textarea id="imp" rows="2" aria-label="Rig-JSON" style="width:100%;margin-top:8px;background:#0f1318;color:#e9eef3;border:1px solid var(--line);border-radius:8px;font:13px ui-monospace,monospace;padding:8px" placeholder="Rig-JSON hier einfügen, dann „Rig importieren“"></textarea>
+</section>
+<section class="panel">
+  <div class="sec" style="margin-top:0">LOG</div>
+  <div id="log"></div>
+</section>
+</div>
+<p class="note">Belegung je Regler: <b>K</b> = aus Korg-MIDI-Tabelle, <b>C</b> = Community-Doku, <b>?</b> = ungeprüft – per „Belegung bearbeiten“ anpassbar. Web-MIDI in Chrome/Edge; in der Android-/iPhone-App über die eingebaute Brücke. Korg, volca, minilogue, monologue, drumlogue und KAOSS PAD sind Marken der KORG Inc.; diese App ist ein unabhängiges Projekt von 2h4ycompany.</p>
+</main>
+
+<script>
+{
+const VERSION='1.0.0';
+const UPDATE_URL='https://orgoner-de.github.io/techno-rig/version.json';
+const RELEASE_URL='https://github.com/Orgoner-DE/OrgonerKit/releases';
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function log(t){const l=$('log');l.textContent=(new Date().toLocaleTimeString()+' '+t+'\n'+l.textContent).slice(0,5000)}
+
+/* ---------- Geräteprofile ----------
+   kind: multi (Parts auf eigenen Kanälen), drum (ein Kanal, Noten je Instrument), synth (Tastatur), xy (KAOSS)
+   cc: [Schlüssel, Label, CC, Standardwert, Quelle K/C/?] */
+const P=(k,l,cc,d=64,q='?')=>({k,l,cc,d,q});
+const PROF={
+ vsample2:{name:'volca sample2',kind:'multi',parts:10,ch:0,note:60,src:'K',cc:[P('lvl','LEVEL',7,100,'K'),P('pan','PAN',10,64,'K'),P('start','START',40,0,'K'),P('len','LÄNGE',41,127,'K'),P('hicut','HI CUT',42,127,'K'),P('speed','SPEED',43,64,'K'),P('pint','P-EG INT',44,64,'K'),P('patk','P-EG ATK',45,0,'K'),P('pdec','P-EG DEC',46,64,'K'),P('aatk','A-EG ATK',47,0,'K'),P('adec','A-EG DEC',48,127,'K'),P('trig','TRIG DLY',50,0,'K'),P('loop','LOOP',68,0,'K'),P('verb','REVERB',70,0,'K'),P('rev','REVERSE',75,0,'K'),P('mix','REV MIX',91,40,'K')]},
+ vsample:{name:'volca sample',kind:'multi',parts:10,ch:0,note:60,src:'C',cc:[P('lvl','LEVEL',7,100,'C'),P('pan','PAN',10,64,'C'),P('start','START',40,0,'C'),P('len','LÄNGE',41,127,'C'),P('hicut','HI CUT',42,127,'C'),P('speed','SPEED',43,64,'C'),P('pint','P-EG INT',44,64,'C'),P('patk','P-EG ATK',45,0,'C'),P('pdec','P-EG DEC',46,64,'C'),P('aatk','A-EG ATK',47,0,'C'),P('adec','A-EG DEC',48,127,'C')]},
+ vbeats:{name:'volca beats',kind:'drum',ch:9,src:'C',pads:[['Kick',36],['Snare',38],['Lo Tom',43],['Hi Tom',50],['Cl Hat',42],['Op Hat',46],['Clap',39],['Claves',75],['Agogo',67],['Crash',49]],
+  cc:[P('k','KICK LVL',40,100),P('s','SNARE LVL',41,100),P('lt','LO TOM',42,100),P('ht','HI TOM',43,100),P('ch','CL HAT',44,100),P('oh','OP HAT',45,100),P('cp','CLAP',46,100),P('cl','CLAVES',47,100),P('ag','AGOGO',48,100),P('cr','CRASH',49,100),P('cps','CLAP SPD',50),P('cls','CLAV SPD',51),P('ags','AGO SPD',52),P('crs','CRASH SPD',53),P('stt','STUT TIME',54,0),P('std','STUT DEP',55,0),P('td','TOM DEC',56),P('chd','CH DEC',57),P('ohd','OH DEC',58),P('hg','HAT GRAIN',59)]},
+ vdrum:{name:'volca drum',kind:'multi',parts:6,ch:0,note:60,src:'C',cc:[P('wgm','WG MODEL',116,0,'C'),P('wgd','WG DECAY',117,64,'C'),P('wgb','WG BODY',118,64,'C'),P('wgt','WG TUNE',119,64,'C')]},
+ vkick:{name:'volca kick',kind:'synth',ch:0,src:'?',cc:[P('pc','PULSE COL',40),P('pl','PULSE LVL',41),P('aa','AMP ATK',42,0),P('ad','AMP DEC',43),P('dr','DRIVE',44,32),P('tn','TONE',45),P('rp','RES PITCH',46),P('rb','RES BEND',47),P('rt','RES TIME',48),P('acc','ACCENT',49)]},
+ vbass:{name:'volca bass',kind:'synth',ch:0,src:'C',cc:[P('sl','SLIDE',5,0),P('exp','EXPR',11,127),P('oct','OCTAVE',40,64),P('lr','LFO RATE',41),P('li','LFO INT',42,0),P('p1','VCO1 PITCH',43),P('p2','VCO2 PITCH',44),P('p3','VCO3 PITCH',45),P('ea','EG ATK',46,0),P('ed','EG DEC/REL',47),P('ci','CUTOFF EG',48),P('gt','GATE TIME',49,100)]},
+ vkeys:{name:'volca keys',kind:'synth',ch:0,src:'C',cc:[P('po','PORTA',5,0),P('exp','EXPR',11,127),P('vc','VOICE',40,0),P('oct','OCTAVE',41),P('dt','DETUNE',42,0),P('veg','VCO EG INT',43,0),P('co','CUTOFF',44,90),P('feg','VCF EG INT',45),P('lr','LFO RATE',46),P('lp','LFO PITCH',47,0),P('lc','LFO CUTOFF',48,0),P('ea','EG ATK',49,0),P('ed','EG DEC/REL',50),P('es','EG SUS',51,100),P('dlt','DELAY TIME',52),P('dlf','DELAY FB',53,0)]},
+ vfm:{name:'volca fm / fm2',kind:'synth',ch:0,src:'C',cc:[P('tr','TRANSPOSE',40),P('vel','VELOCITY',41,100),P('ma','MOD ATK',42),P('md','MOD DEC',43),P('ca','CAR ATK',44),P('cd','CAR DEC',45),P('lr','LFO RATE',46),P('lp','LFO PITCH',47,0),P('alg','ALGORITHM',48,0),P('arp','ARP TYPE',49,0),P('ad','ARP DIV',50)]},
+ mxd:{name:'minilogue xd',kind:'synth',ch:0,src:'C',cc:[P('co','CUTOFF',43,90,'C'),P('res','RESONANCE',44,20,'C'),P('v1','VCO1 SHAPE',36,0,'C'),P('v2','VCO2 SHAPE',37,0,'C'),P('me','MULTI SHAPE',54,0,'C'),P('lr','LFO RATE',24,64,'C'),P('li','LFO INT',26,64,'C'),P('mt','MOD TIME',28,64,'C'),P('mdp','MOD DEPTH',29,0,'C'),P('dt','DELAY TIME',105,64,'C'),P('dd','DELAY DEPTH',106,0,'C'),P('rt','REVERB TIME',108,64,'C'),P('rd','REVERB DEPTH',109,0,'C')]},
+ mono:{name:'monologue',kind:'synth',ch:0,src:'?',cc:[P('co','CUTOFF',43,90),P('res','RESONANCE',44,20),P('lr','LFO RATE',24),P('li','LFO INT',26),P('v1','VCO1 SHAPE',36,0),P('v2','VCO2 SHAPE',37,0)]},
+ dlogue:{name:'drumlogue',kind:'drum',ch:0,src:'K',pads:[['BD',36],['RS',37],['CP',39],['SD',40],['CH',42],['LT',45],['OH',46],['HT',50],['SP1',52],['SP2',53],['MULTI',55]],cc:[P('vol','MASTER VOL',7,100,'?')],hint:'Noten laut Korg-Tabelle. Regler-CCs: am Gerät GLOBAL „MIDI RX CC“ einschalten, Nummern per „Belegung bearbeiten“ eintragen.'},
+ kp3:{name:'KAOSS PAD (KP3+/mini)',kind:'xy',ch:0,src:'?',cc:[P('x','PAD X',12,64),P('y','PAD Y',13,64),P('t','PAD TOUCH',92,0),P('dep','FX DEPTH',93,127)]},
+ custom:{name:'Eigenes Gerät',kind:'synth',ch:0,src:'?',cc:Array.from({length:8},(_,i)=>P('c'+i,'REGLER '+(i+1),20+i))}
+};
+const NOTE=n=>['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'][n%12]+(Math.floor(n/12)-1);
+
+/* ---------- Zustand ---------- */
+function newDev(prof){const p=PROF[prof],parts=p.kind==='multi'?p.parts:1,vals=[];
+ for(let i=0;i<parts;i++){const o={};p.cc.forEach(c=>o[c.k]=c.d);vals.push(o)}
+ const rows=p.kind==='drum'?p.pads.length:p.kind==='multi'?parts:1;
+ return{id:Math.random().toString(36).slice(2,8),prof,out:'',ch:p.ch,clock:1,part:0,map:{},vals,
+  seq:Array.from({length:rows},()=>Array(16).fill(p.kind==='synth'||p.kind==='xy'?null:false)),mute:false,oct:4}}
+function newState(){return{v:1,tempo:120,swing:0,link:'usb',prev:true,sel:0,in:'',rig:[newDev('vsample2'),newDev('vbeats'),newDev('mxd')]}}
+let S=null;try{const j=JSON.parse(localStorage.getItem('2h4y-rig'));if(j&&j.v===1&&Array.isArray(j.rig))S=j}catch(e){}
+if(!S){S=newState();S.rig[1].ch=9;const b=S.rig[1].seq;[0,4,8,12].forEach(i=>b[0][i]=true);[4,12].forEach(i=>b[1][i]=true);[2,6,10,14].forEach(i=>b[5][i]=true)}
+S.rig=S.rig.filter(d=>PROF[d.prof]);if(!S.rig.length)S.rig.push(newDev('custom'));S.sel=clamp(S.sel|0,0,S.rig.length-1);
+let saveT;function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('2h4y-rig',JSON.stringify(S))}catch(e){}},300)}
+const dev=()=>S.rig[S.sel],prof=d=>PROF[(d||dev()).prof],ccOf=(d,c)=>d.map[c.k]??c.cc;
+const chOf=(d,part)=>prof(d).kind==='multi'?(d.ch+part)%16:d.ch;
+
+/* ---------- MIDI mit Drosselung je Port (USB / DIN) ---------- */
+let midi=null,ac=null;const ports=new Map(),LINK={usb:40,din:2.2};
+function led(id){const e=$(id);e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),60)}
+function portState(id){let p=ports.get(id);if(!p){p={q:new Map(),budget:0,last:performance.now(),t:0};ports.set(id,p)}return p}
+function outPort(d){return midi&&d.out?midi.outputs.get(d.out)||null:null}
+function raw(o,data,ts){try{o.send(data,ts);led('ledOut');return true}catch(e){log('Senden an '+o.name+' fehlgeschlagen: '+e.message);return false}}
+function send(d,data,ts){const o=outPort(d);if(!o)return;
+ if((data[0]&0xF0)===0xB0){const st=portState(o.id),go=()=>{st.q.set(o.id+':'+(data[0]<<8|data[1]),data);flush(o,st)};const w=ts?ts-performance.now():0;w>2?setTimeout(go,w):go();return}
+ raw(o,data,ts)}
+function flush(o,st){if(st.t)return;const run=()=>{st.t=0;const now=performance.now(),r=LINK[S.link];st.budget=Math.min(r*8,st.budget+(now-st.last)*r);st.last=now;
+  for(const[k,v]of st.q){if(st.budget<3)break;raw(o,v);st.q.delete(k);st.budget-=3}if(st.q.size)st.t=setTimeout(run,4)};st.t=setTimeout(run,0)}
+const tsAt=t=>t!=null&&ac?performance.now()+Math.max(0,(t-ac.currentTime)*1000):undefined;
+function sendCC(d,c,part,v,t){send(d,[0xB0|chOf(d,part),ccOf(d,c)&127,clamp(Math.round(v),0,127)],tsAt(t))}
+function noteOn(d,part,n,vel,t,len=0.12){const ch=chOf(d,part);send(d,[0x90|ch,n&127,vel],tsAt(t));send(d,[0x80|ch,n&127,0],tsAt((t??(ac?ac.currentTime:0))+len));blip(n,t,len)}
+async function connect(){if(!navigator.requestMIDIAccess){log('Kein Web-MIDI – Chrome/Edge oder die App nutzen.');return}
+ try{midi=await navigator.requestMIDIAccess({sysex:false});midi.onstatechange=e=>{const p=e&&e.port;if(p)log((p.type==='input'?'Eingang ':'Ausgang ')+p.name+': '+(p.state==='connected'?'verbunden':'getrennt'));fillPorts()};
+  fillPorts();$('midiBtn').classList.add('on');$('midiBtn').textContent='MIDI aktiv';log('MIDI bereit ('+(S.link==='din'?'MIDI-DIN, gedrosselt':'USB-MIDI')+').')}
+ catch(e){log('MIDI-Zugriff verweigert: '+e.message+' (Vorschau blockiert – App oder Windows-Version nutzen).')}}
+function fillPorts(){if(!midi)return;const o=[...midi.outputs.values()].filter(p=>p.state!=='disconnected'),n=[...midi.inputs.values()].filter(p=>p.state!=='disconnected');
+ S.rig.forEach(d=>{if(!d.out){const re=new RegExp(prof(d).name.split(' ')[0]==='volca'?prof(d).name.split(' /')[0].replace(' ','.?'):prof(d).name.split(' ')[0],'i');const m=o.find(p=>re.test(p.name));if(m){d.out=m.id;log(prof(d).name+' automatisch → '+m.name)}}});save();
+ $('devOut').innerHTML='<option value="">— keiner —</option>'+o.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+ $('inSel').innerHTML='<option value="">— keiner —</option>'+n.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+ $('inSel').value=n.some(p=>p.id===S.in)?S.in:'';bindIn();drawRig()}
+let inPort=null;function bindIn(){if(inPort)inPort.onmidimessage=null;inPort=midi&&S.in?midi.inputs.get(S.in)||null:null;if(inPort)inPort.onmidimessage=onIn}
+function onIn(e){led('ledIn');const[s,a,b]=e.data,t=s&0xF0,d=dev();if(!d)return;
+ if(s===0xF8||s===0xFA||s===0xFC)return;
+ if(t===0x90||t===0x80){send(d,[t|chOf(d,d.part),a,b]);if(t===0x90&&b>0){blip(a);flashKey(a)}}
+ else if(t===0xB0){const c=prof(d).cc.find(c=>ccOf(d,c)===a);if(c){d.vals[d.part][c.k]=b;sendCC(d,c,d.part,b);drawKnobs();save()}else send(d,[0xB0|chOf(d,d.part),a,b])}
+ else if(t===0xE0||t===0xD0)send(d,[t|chOf(d,d.part),a,b??0].slice(0,t===0xD0?2:3))}
+
+/* ---------- Vorhören (leichte interne Stimme) ---------- */
+function audio(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)()}if(ac.state==='suspended')ac.resume();return ac}
+function blip(n,t,len=0.12){if(!S.prev)return;audio();const tt=t??ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.value=440*Math.pow(2,((n??60)-69)/12);
+ g.gain.setValueAtTime(0.0001,tt);g.gain.exponentialRampToValueAtTime(0.18,tt+0.005);g.gain.exponentialRampToValueAtTime(0.0001,tt+Math.max(0.05,len));o.connect(g).connect(ac.destination);o.start(tt);o.stop(tt+len+0.05)}
+
+/* ---------- Regler ---------- */
+function knob(el,label,get,set,min,max,dflt,fmt){el.innerHTML=`<div class="dial" tabindex="0" role="slider" aria-label="${esc(label)}"></div><div class="lbl">${esc(label)}</div><div class="val"></div>`;
+ const d=el.querySelector('.dial'),show=()=>{const v=get();d.style.transform=`rotate(${-135+270*(v-min)/(max-min)}deg)`;d.setAttribute('aria-valuenow',v);el.querySelector('.val').textContent=fmt?fmt(v):v};
+ let y0=null,v0;d.onpointerdown=e=>{d.setPointerCapture(e.pointerId);y0=e.clientY;v0=get()};
+ d.onpointermove=e=>{if(y0==null)return;const v=clamp(Math.round(v0+(y0-e.clientY)*(max-min)/180),min,max);if(v!==get()){set(v);show()}};
+ d.onpointerup=d.onpointercancel=()=>{y0=null};d.ondblclick=()=>{set(dflt);show()};
+ d.addEventListener('wheel',e=>{e.preventDefault();set(clamp(get()+(e.deltaY<0?1:-1),min,max));show()},{passive:false});
+ d.onkeydown=e=>{const s={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(s){e.preventDefault();set(clamp(get()+s*(e.shiftKey?10:1),min,max));show()}};show();return show}
+knob($('k-tempo'),'TEMPO',()=>Math.round(S.tempo),v=>{S.tempo=v;$('bpm').firstChild.nodeValue=v.toFixed(1);save()},40,300,120);
+knob($('k-swing'),'SWING',()=>S.swing,v=>{S.swing=v;save()},0,75,0,v=>v+'%');
+let editMode=false;
+function drawKnobs(){const d=dev(),p=prof(d),box=$('knobs');box.innerHTML='';
+ p.cc.forEach(c=>{const el=document.createElement('div');el.className='k';box.appendChild(el);
+  knob(el,c.l,()=>d.vals[d.part][c.k],v=>{d.vals[d.part][c.k]=v;sendCC(d,c,d.part,v);save()},0,127,c.d);
+  const info=document.createElement('div');info.className='cc'+(c.q==='?'&&d.map[c.k]==null?' u':'');
+  if(editMode){const i=document.createElement('input');i.type='number';i.min=0;i.max=127;i.value=ccOf(d,c);i.setAttribute('aria-label',c.l+' CC-Nummer');
+   i.onchange=()=>{const v=clamp(parseInt(i.value)||0,0,127);if(v===c.cc)delete d.map[c.k];else d.map[c.k]=v;i.value=v;save()};info.appendChild(i)}
+  else info.textContent='CC '+ccOf(d,c)+' · '+(d.map[c.k]!=null?'eigen':c.q);
+  el.appendChild(info)})}
+
+/* ---------- Spielbereich ---------- */
+function drawPlay(){const d=dev(),p=prof(d),a=$('playArea');a.innerHTML='';
+ if(p.kind==='multi'||p.kind==='drum'){const pads=p.kind==='drum'?p.pads:Array.from({length:p.parts},(_,i)=>['Part '+(i+1),p.note]);
+  a.innerHTML='<div class="pads">'+pads.map((x,i)=>`<button class="pad${p.kind==='multi'&&i===d.part?' sel':''}" data-i="${i}">${esc(x[0])}<small>${p.kind==='drum'?NOTE(x[1])+' · Kanal '+(d.ch+1):'Kanal '+((d.ch+i)%16+1)}</small></button>`).join('')+'</div>';
+  a.firstChild.onpointerdown=e=>{const b=e.target.closest('.pad');if(!b)return;e.preventDefault();const i=+b.dataset.i;audio();
+   if(p.kind==='multi'){d.part=i;noteOn(d,i,p.note,110,ac.currentTime);drawAll()}else noteOn(d,0,pads[i][1],110,ac.currentTime);
+   const nb=$('playArea').querySelector(`.pad[data-i="${i}"]`);nb.classList.add('hit');setTimeout(()=>nb.classList.remove('hit'),110)}}
+ else if(p.kind==='synth'){a.innerHTML=`<div class="row" style="margin-bottom:8px"><button class="btn" id="om">Oktave −</button><span id="ol" style="min-width:40px;text-align:center">C${d.oct}</span><button class="btn" id="op">Oktave +</button><span class="note">Taste = spielen · gewählte Note wird beim Tippen auf einen Schritt eingesetzt</span></div><div class="kb" id="kb"></div>`;
+  const kb=$('kb'),base=(d.oct+1)*12,wh=[0,2,4,5,7,9,11];let html='',wi=0;
+  for(let o=0;o<2;o++)for(let s=0;s<12;s++){const n=base+o*12+s;if(wh.includes(s)){html+=`<div class="w" data-n="${n}">${s===0?NOTE(n):''}</div>`;wi++}else html+=`<div class="b" data-n="${n}" style="left:${(wi)/14*100}%"></div>`}
+  kb.innerHTML=html;
+  kb.onpointerdown=e=>{const k=e.target.closest('[data-n]');if(!k)return;e.preventDefault();audio();const n=+k.dataset.n;lastNote=n;noteOn(d,0,n,110,ac.currentTime,0.25);flashKey(n)};
+  $('om').onclick=()=>{d.oct=clamp(d.oct-1,0,7);save();drawPlay()};$('op').onclick=()=>{d.oct=clamp(d.oct+1,0,7);save();drawPlay()}}
+ else if(p.kind==='xy'){a.innerHTML='<div class="xy" id="xy"><div class="dot"></div></div><p class="note">Fläche berühren und ziehen: X/Y-Regler + Touch-Signal.</p>';
+  const xy=$('xy'),dot=xy.firstChild,cx=p.cc.find(c=>c.k==='x'),cy=p.cc.find(c=>c.k==='y'),ct=p.cc.find(c=>c.k==='t');let down=false;
+  const mv=e=>{const r=xy.getBoundingClientRect(),fx=clamp((e.clientX-r.left)/r.width,0,1),fy=clamp((e.clientY-r.top)/r.height,0,1);
+   dot.style.left=fx*100+'%';dot.style.top=fy*100+'%';const vx=Math.round(fx*127),vy=Math.round((1-fy)*127);d.vals[0].x=vx;d.vals[0].y=vy;sendCC(d,cx,0,vx);sendCC(d,cy,0,vy)};
+  xy.onpointerdown=e=>{xy.setPointerCapture(e.pointerId);down=true;xy.classList.add('on');sendCC(d,ct,0,127);mv(e)};
+  xy.onpointermove=e=>{if(down)mv(e)};xy.onpointerup=xy.onpointercancel=()=>{down=false;xy.classList.remove('on');sendCC(d,ct,0,0);drawKnobs()}}}
+let lastNote=60;
+function flashKey(n){const k=$('playArea').querySelector(`[data-n="${n}"]`);if(k){k.classList.add('hit');setTimeout(()=>k.classList.remove('hit'),140)}}
+
+/* ---------- Sequenz ---------- */
+let half=0;
+function drawSeq(){const d=dev(),p=prof(d),box=$('seq');box.classList.toggle('b2',half===1);
+ const names=p.kind==='drum'?p.pads.map(x=>x[0]):p.kind==='multi'?Array.from({length:p.parts},(_,i)=>'Part '+(i+1)):[p.kind==='xy'?'Touch':'Noten'];
+ box.innerHTML=d.seq.map((r,ri)=>`<div class="seqrow"><span class="nm">${esc(names[ri])}</span>${r.map((v,i)=>`<button class="st${v!=null&&v!==false?' on':''}" data-r="${ri}" data-s="${i}">${typeof v==='number'?NOTE(v):i+1}</button>`).join('')}</div>`).join('');
+ $('seqInfo').textContent=p.name+(d.mute?' · stumm':'')+' · Taktschritte 16';$('mute').classList.toggle('on',d.mute);showPos()}
+$('seq').onclick=e=>{const b=e.target.closest('.st');if(!b)return;const d=dev(),p=prof(d),r=+b.dataset.r,s=+b.dataset.s,cur=d.seq[r][s];
+ if(p.kind==='synth')d.seq[r][s]=cur===lastNote?null:lastNote;else if(p.kind==='xy')d.seq[r][s]=cur==null?1:null;else d.seq[r][s]=!cur;save();drawSeq()};
+$('half').onclick=()=>{half^=1;drawSeq()};$('clrSeq').onclick=()=>{const d=dev();d.seq=d.seq.map(r=>r.map(v=>typeof v==='boolean'?false:null));save();drawSeq()};
+$('mute').onclick=()=>{dev().mute=!dev().mute;save();drawSeq()};
+
+let playing=false,pos=0,nextT=0,timer=null;
+const stepDur=()=>60/S.tempo/4;
+function step(t){S.rig.forEach(d=>{if(d.mute)return;const p=prof(d),s=pos%16;
+  d.seq.forEach((r,ri)=>{const v=r[s];if(v==null||v===false)return;
+   if(p.kind==='drum')noteOn(d,0,p.pads[ri][1],110,t);else if(p.kind==='multi')noteOn(d,ri,p.note,110,t);
+   else if(p.kind==='synth')noteOn(d,0,v,110,t,stepDur()*0.9);
+   else if(p.kind==='xy'){const c=p.cc.find(c=>c.k==='t');sendCC(d,c,0,127,t);sendCC(d,c,0,0,t+stepDur()*0.8)}})});
+ const sent=new Set();S.rig.forEach(d=>{const o=outPort(d);if(!o||!d.clock||sent.has(o.id))return;sent.add(o.id);for(let c=0;c<6;c++)raw(o,[0xF8],tsAt(t+c*stepDur()/6))});
+ const p=pos;setTimeout(()=>{curStep=p;showPos()},Math.max(0,(t-ac.currentTime)*1000));pos++}
+function sched(){while(nextT<ac.currentTime+0.12){step(nextT+((pos%2)?stepDur()*S.swing/100*0.66:0));nextT+=stepDur()}}
+function clockPorts(msg){const sent=new Set();S.rig.forEach(d=>{const o=outPort(d);if(o&&d.clock&&!sent.has(o.id)){sent.add(o.id);raw(o,[msg])}})}
+function setPlay(on){audio();playing=on;$('play').classList.toggle('on',on);$('play').textContent=on?'■ STOP':'▶ PLAY';clearInterval(timer);
+ if(on){pos=0;nextT=ac.currentTime+0.08;clockPorts(0xFA);timer=setInterval(sched,25)}else{clockPorts(0xFC);curStep=-1;showPos()}}
+let curStep=-1;
+function showPos(){const s=curStep<0?-1:curStep%16;document.querySelectorAll('#seq .st').forEach(b=>b.classList.toggle('now',+b.dataset.s===s));
+ $('bar').textContent=(playing?'PLAY':'STOP')+' · '+(curStep<0?'1.1':(Math.floor(curStep/16)%99+1)+'.'+(Math.floor(s/4)+1))}
+
+/* ---------- Rig ---------- */
+function drawRig(){$('chips').innerHTML=S.rig.map((d,i)=>`<button class="chip${i===S.sel?' sel':''}" data-i="${i}"><span class="dot${outPort(d)?' ok':''}"></span>${esc(prof(d).name)}</button>`).join('');
+ const d=dev(),p=prof(d);$('devOut').value=[...$('devOut').options].some(o=>o.value===d.out)?d.out:'';
+ $('devCh').innerHTML=Array.from({length:16},(_,c)=>`<option value="${c}">${p.kind==='multi'?'Part 1 auf Kanal '+(c+1):'Kanal '+(c+1)}</option>`).join('');$('devCh').value=d.ch;
+ $('devClk').value=String(d.clock);
+ $('devInfo').textContent=(p.hint?p.hint+' ':'')+(p.kind==='multi'?`Jeder Part hat einen eigenen Kanal (Part 1–${p.parts} = Kanal ${d.ch+1}–${(d.ch+p.parts-1)%16+1}). `:'')+(p.src==='K'?'Belegung aus Korg-MIDI-Tabelle.':p.src==='C'?'Belegung aus Community-Doku – bitte am Gerät prüfen.':'Belegung ungeprüft – am Gerät prüfen und bei Bedarf anpassen.');
+ $('devTitle').textContent=p.name.toUpperCase()+(p.kind==='multi'?' · PART '+(d.part+1):'');
+ $('partRow').innerHTML=p.kind==='multi'?Array.from({length:p.parts},(_,i)=>`<button class="btn${i===d.part?' on':''}" data-p="${i}">P${i+1}</button>`).join(''):'';
+ $('playTitle').textContent=p.kind==='synth'?'TASTATUR':p.kind==='xy'?'XY-PAD':'PADS'}
+$('partRow').onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;dev().part=+b.dataset.p;save();drawAll()};
+$('chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;S.sel=+b.dataset.i;half=0;save();drawAll()};
+$('addSel').innerHTML='<option value="">+ Gerät wählen …</option>'+Object.entries(PROF).map(([k,p])=>`<option value="${k}">${esc(p.name)}</option>`).join('');
+$('addSel').onchange=e=>{const k=e.target.value;if(!k)return;const d=newDev(k);S.rig.push(d);S.sel=S.rig.length-1;e.target.value='';fillPorts();save();drawAll();log(prof(d).name+' hinzugefügt.')};
+$('devOut').onchange=e=>{dev().out=e.target.value;save();drawRig();log(prof().name+' → '+(outPort(dev())?.name||'kein Port'))};
+$('devCh').onchange=e=>{dev().ch=+e.target.value;save();drawAll()};
+$('devClk').onchange=e=>{dev().clock=+e.target.value;save()};
+let rmArm=0;$('rm').onclick=()=>{if(S.rig.length<2){log('Mindestens ein Gerät bleibt im Rig.');return}
+ if(Date.now()-rmArm>3000){rmArm=Date.now();$('rm').textContent='Nochmal tippen = entfernen';return}
+ rmArm=0;$('rm').textContent='Gerät entfernen';log(prof().name+' entfernt.');S.rig.splice(S.sel,1);S.sel=Math.max(0,S.sel-1);save();drawAll()};
+$('edit').onclick=()=>{editMode=!editMode;$('edit').classList.toggle('on',editMode);drawKnobs()};
+$('sendAll').onclick=()=>{const d=dev(),p=prof(d);if(!outPort(d)){log('Kein Ausgang für '+p.name+' gewählt.');return}
+ d.vals.forEach((o,part)=>p.cc.forEach(c=>{if(c.k!=='t')sendCC(d,c,part,o[c.k])}));log('Alle Werte an '+p.name+' gesendet.')};
+$('test').onclick=()=>{const d=dev(),p=prof(d),o=outPort(d);if(!o){log('Test: kein Ausgang für '+p.name+' gewählt.');return}audio();
+ const n=p.kind==='drum'?p.pads[0][1]:p.kind==='multi'?p.note:60;noteOn(d,d.part,n,110,ac.currentTime+0.02,0.2);log('Test: Note '+NOTE(n)+' auf Kanal '+(chOf(d,d.part)+1)+' an '+o.name+' gesendet.')};
+$('inSel').onchange=e=>{S.in=e.target.value;save();bindIn();log('Eingang: '+(inPort?inPort.name:'keiner'))};
+$('midiBtn').onclick=connect;$('play').onclick=()=>setPlay(!playing);
+function drawLink(){$('linkUsb').classList.toggle('on',S.link==='usb');$('linkDin').classList.toggle('on',S.link==='din');$('prev').classList.toggle('on',S.prev)}
+$('linkUsb').onclick=()=>{S.link='usb';save();drawLink();log('Verbindung: USB-MIDI direkt.')};
+$('linkDin').onclick=()=>{S.link='din';save();drawLink();log('Verbindung: MIDI-DIN – Regler-Daten auf 5-Pol-Tempo gedrosselt.')};
+$('prev').onclick=()=>{S.prev=!S.prev;save();drawLink()};
+$('panic').onclick=()=>{ports.forEach(p=>p.q.clear());if(!midi)return;for(const o of midi.outputs.values())for(let c=0;c<16;c++){raw(o,[0xB0|c,123,0]);raw(o,[0xB0|c,120,0])}log('Panik: alle Noten aus.')};
+$('exp').onclick=async()=>{const j=JSON.stringify(S);try{await navigator.clipboard.writeText(j);log('Rig in Zwischenablage kopiert.')}catch(e){$('imp').value=j;log('Kopieren blockiert – JSON steht im Feld.')}};
+$('impBtn').onclick=()=>{try{const j=JSON.parse($('imp').value);if(j.v!==1||!Array.isArray(j.rig)||!j.rig.every(d=>PROF[d.prof]))throw 0;S=j;save();fillPorts();drawAll();log('Rig importiert.')}catch(e){log('Import fehlgeschlagen: kein gültiges Rig-JSON.')}};
+let rsArm=0;$('reset').onclick=()=>{if(Date.now()-rsArm>3000){rsArm=Date.now();$('reset').textContent='Nochmal tippen = zurücksetzen';return}S=newState();save();fillPorts();drawAll();$('reset').textContent='Alles zurücksetzen';log('Zurückgesetzt.')};
+
+/* ---------- Optik & Update ---------- */
+const sk=$('skin');try{const v=localStorage.getItem('2h4y-rig-skin');if(v!=null)sk.value=v}catch(e){}document.body.dataset.skin=sk.value;
+sk.onchange=()=>{document.body.dataset.skin=sk.value;try{localStorage.setItem('2h4y-rig-skin',sk.value)}catch(e){}};
+const newer=(a,b)=>{const x=a.split('.').map(Number),y=b.split('.').map(Number);for(let i=0;i<3;i++)if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0);return false};
+let updV=null;async function checkUpdate(manual){try{const j=await(await fetch(UPDATE_URL+'?t='+Date.now(),{cache:'no-store'})).json();
+ if(newer(j.version,VERSION)){updV=j.version;$('updTxt').textContent='Neue Version '+j.version+(j.notes?': '+j.notes:'');$('upd').style.display='block'}else if(manual)log('Neueste Version ('+VERSION+').')}
+ catch(e){if(manual)log('Update-Prüfung nicht möglich (offline oder Vorschau).')}}
+$('updBtn').onclick=()=>checkUpdate(true);
+$('updGo').onclick=()=>{save();if(window.__native)location.href=RELEASE_URL;else if(location.protocol==='file:'){if(!window.open(RELEASE_URL,'_blank'))location.href=RELEASE_URL}else location.href=location.pathname+'?v='+encodeURIComponent(updV||Date.now())};
+
+function drawAll(){drawRig();drawKnobs();drawPlay();drawSeq()}
+$('bpm').firstChild.nodeValue=S.tempo.toFixed(1);drawLink();drawAll();checkUpdate(false);
+log('Bereit. Version '+VERSION+' – Rig mit '+S.rig.length+' Geräten. „MIDI verbinden“ tippen, dann je Gerät den Ausgang wählen.');
+}
+</script>
+</body>
+</html>

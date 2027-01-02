@@ -1,0 +1,26 @@
+2H4Y // TECHNO RIG – v1.0.0   (Hergestellt von 2h4ycompany)
+MIDI-Steuerpult für ein Hardware-Rig aus beliebten Korg-Geräten der Techno-Szene
+
+GERÄTE (beliebig viele, auch mehrfach, je eigener Ausgang/Kanal)
+  volca sample2 (K) · volca sample (C) · volca beats (C) · volca drum (C) · volca kick (?)
+  volca bass (C) · volca keys (C) · volca fm / fm2 (C) · minilogue xd (C) · monologue (?)
+  drumlogue (K, Noten) · KAOSS PAD KP3+/mini (?) · Eigenes Gerät
+  K = Korg-MIDI-Tabelle, C = Community-Doku, ? = ungeprüft.
+  Jede CC-Nummer ist per „Belegung bearbeiten“ änderbar und wird gespeichert.
+
+FUNKTIONEN
+  - Regler je Gerät (bei Multi-Part-Geräten je Part auf eigenem Kanal)
+  - Pads (Drums/Parts), 2-Oktaven-Tastatur (Synths), XY-Pad mit Touch (KAOSS PAD)
+  - 16-Schritt-Sequenzer je Gerät, zentrales Tempo/Swing, PLAY/STOP + MIDI-Clock an alle Geräte
+  - USB-MIDI direkt oder MIDI-DIN (5-Pol, Regler-Daten gedrosselt, kein Datenstau)
+  - MIDI-Eingang: Keyboard/Controller spielt das gewählte Gerät (Noten, CCs, Pitchbend)
+  - Vorhören (leise interne Stimme), Rig export/import, Panik, 3 Optiken
+  - Update-Funktion: „Update prüfen“ → neue Version laden, Einstellungen bleiben
+
+DATEIEN
+  web/index.html                    Browser (Chrome/Edge mit Web-MIDI)
+  windows/out/TechnoRig-Setup-*.exe Windows 10/11, ohne Admin, lädt Edge per winget nach falls nötig
+  Android-APK / iOS-IPA             baut GitHub Actions (Branch techno-rig, Release techno-rig-v<Version>)
+
+Korg, volca, minilogue, monologue, drumlogue und KAOSS PAD sind Marken der KORG Inc.
+Diese App ist ein unabhängiges Projekt und nicht mit KORG verbunden.
