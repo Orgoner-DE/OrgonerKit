@@ -13,9 +13,11 @@ P
 tap() { for i in $(seq 1 ${2:-10}); do XY=$(find_ "$1"); [ -n "$XY" ] && { adb shell input tap $XY; return 0; }; sleep 2; done; echo "nicht gefunden: $1"; return 1; }
 adb shell settings put global hide_error_dialogs 1; sleep 60; adb install -r alt.apk || exit 1; V1=$(ver)
 for r in BLUETOOTH_SCAN BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$r; done; adb shell appops set $P REQUEST_INSTALL_PACKAGES allow
-adb shell am start -W -n $P/.MainActivity; sleep 12; adb exec-out screencap -p > $O/1.png; tap Einstellungen || exit 2; sleep 2; tap "Geräte ohne Namen" || exit 2; sleep 1; [ -n "$(find_ 'Jetzt aktualisieren')" ] || tap "Nach Update suchen"; tap "Jetzt aktualisieren" 12 || exit 2
+# Play-Dienste koennen die App im frischen Emulator beenden, dann neu starten. Zahnrad ueber festen Punkt
+gear() { for i in 1 2 3 4; do adb shell am start -W -n $P/.MainActivity; sleep 12; adb shell input tap 676 212; sleep 3; [ -n "$(find_ 'Beispielger')" ] && return 0; adb shell am force-stop $P; sleep 15; done; grep -o 'text="[^"]\{2,\}"' $O/u.xml | head -12 | tr '\n' ' '; return 1; }
+gear || exit 2; tap "Geräte ohne Namen" || exit 2; sleep 1; [ -n "$(find_ 'Jetzt aktualisieren')" ] || tap "Nach Update suchen"; tap "Jetzt aktualisieren" 12 || exit 2
 sleep 6; adb exec-out screencap -p > $O/2.png; tap "Update|Install|Aktualisieren" 15 || exit 2; for i in $(seq 1 30); do sleep 2; V2=$(ver); [ "$V2" != "$V1" ] && break; done; [ "$V2" != "$V1" ] || { echo "nicht aktualisiert"; exit 3; }
-adb shell am start -W -n $P/.MainActivity; sleep 8; tap Einstellungen || exit 2; sleep 2; find_ x; python3 -I - $O/u.xml <<'P' || exit 4
+gear || exit 2; python3 -I - $O/u.xml <<'P' || exit 4
 import re,sys
 t=open(sys.argv[1],encoding='utf-8').read(); i=t.find('Ger\u00e4te ohne Namen'); c=re.findall(r'checkable="true" checked="(\w+)"',t); print('Schalter',c); sys.exit(0 if c[2]=='false' and c[0]=='true' else 1)
 P
