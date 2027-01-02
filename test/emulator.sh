@@ -9,12 +9,12 @@ for m in re.finditer(r'<node [^>]*>',t):
     if re.search(r'(text|content-desc)="[^"]*'+re.escape(sys.argv[1]),n):
         a=list(map(int,re.findall(r'\d+',re.search(r'bounds="([^"]*)"',n).group(1)))); print((a[0]+a[2])//2,(a[1]+a[3])//2); break
 P
-); [ -n "$XY" ] && { adb shell input tap $XY; return 0; }; sleep 2; done; echo "nicht gefunden: $1"; return 1; }
-adb install -r "$APK" || exit 1
+); grep -q 'text="Wait"' $O/u.xml && adb shell input tap 320 1360; [ -n "$XY" ] && { adb shell input tap $XY; return 0; }; sleep 2; done; echo "nicht gefunden: $1"; return 1; }
+adb shell settings put global hide_error_dialogs 1; sleep 15; adb install -r "$APK" || exit 1
 for r in BLUETOOTH_SCAN BLUETOOTH_CONNECT ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION; do adb shell pm grant $P android.permission.$r; done
 adb shell cmd location set-location-enabled true; adb shell cmd bluetooth_manager enable; sleep 6; adb shell settings get global bluetooth_on
 # virtueller Bluetooth-Lautsprecher, haengt sich in die Funk-Simulation des Emulators
-pip install -q bumble==0.0.236 2>&1 | tail -1; (timeout 400 python3 test/funkgeraet.py > $O/funkgeraet.txt 2>&1 &); sleep 8; cat $O/funkgeraet.txt
+pip install -q bumble==0.0.236 grpcio 2>&1 | tail -1; (timeout 400 python3 test/funkgeraet.py > $O/funkgeraet.txt 2>&1 &); sleep 8; cat $O/funkgeraet.txt
 adb logcat -c; adb shell am start -W -n $P/.MainActivity; sleep 8; adb exec-out screencap -p > $O/1-start.png
 tap "Scan starten" || exit 2; sleep 25; adb exec-out screencap -p > $O/2-scan.png; adb shell uiautomator dump /sdcard/u.xml >/dev/null; adb pull -q /sdcard/u.xml $O/scan.xml; adb shell dumpsys bluetooth_manager | grep -A25 -i "blauzahn" | head -40 > $O/dumpsys.txt
 grep -q "Scan stoppen" $O/scan.xml || { echo "Scan laeuft nicht"; adb logcat -d | tail -150 > $O/logcat.txt; exit 3; }
