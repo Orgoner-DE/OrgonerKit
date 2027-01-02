@@ -56,7 +56,8 @@ final class Radio {
     private void state(String err) { try { JSONObject o = new JSONObject().put("ev", "state").put("on", on); if (err != null) o.put("err", err); out.send(o); } catch (JSONException ignored) { } }
 
     private final Runnable startLe = this::startLe;
-    private final Runnable renew = () -> { if (!on || !le) return; try { ad.getBluetoothLeScanner().stopScan(cb); } catch (RuntimeException ignored) { } leRuns = false; startLe(); };
+    private final Runnable renew = this::renewLe;
+    private void renewLe() { if (!on || !le) return; try { ad.getBluetoothLeScanner().stopScan(cb); } catch (RuntimeException ignored) { } leRuns = false; startLe(); }
     private void startLe() {
         if (!on) return; long t = SystemClock.elapsedRealtime(); while (!starts.isEmpty() && t - starts.peekFirst() > 31000) starts.pollFirst();
         if (starts.size() >= 4) { h.postDelayed(startLe, 31500 - (t - starts.peekFirst())); return; }
