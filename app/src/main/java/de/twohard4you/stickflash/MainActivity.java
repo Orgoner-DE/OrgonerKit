@@ -70,6 +70,11 @@ public class MainActivity extends Activity implements Jobs.Ui {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("stickflash", MODE_PRIVATE);
+        try (java.io.InputStream in = getAssets().open("2H4Y-Dev.ps1")) {
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream(); byte[] bb = new byte[8192]; int r;
+            while ((r = in.read(bb)) > 0) bo.write(bb, 0, r);
+            Jobs.devScript = bo.toByteArray();
+        } catch (java.io.IOException ignored) {}
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
 
@@ -454,10 +459,30 @@ public class MainActivity extends Activity implements Jobs.Ui {
                     .setMessage(chosenName + "\n\nDas dauert je nach Stick 10-40 Minuten. Stick nicht abziehen, Handy laden.\nAndere Dateien auf dem Stick bleiben, sofern genug Platz ist.")
                     .setPositiveButton("SCHREIBEN", (d, w) -> run("Schreibe Windows 10 ...", () -> {
                         long t0 = System.currentTimeMillis();
-                        Jobs.writeWin10(saf, iso, chosenIndex, chosenName, this);
+                        Jobs.writeWin10(saf, iso, chosenIndex, chosenName, prefs.getString("dev", ""), this);
                         log(String.format(Locale.GERMANY, "FERTIG in %d min. PC neu starten, Boot-Menue (F12/F11/Esc/F8), Stick (UEFI) waehlen.", (System.currentTimeMillis() - t0) / 60000), 1);
                     }, () -> showTab("win")))
                     .setNegativeButton("Abbrechen", null).show();
+        });
+
+        LinearLayout dvc = card("Extra: Visual Studio / VS Code", CYAN);
+        para(dvc, "Nach der Windows-Installation beim ersten Anmelden automatisch direkt von Microsoft einrichten (Internet noetig, Visual Studio ca. 20 GB). Gilt fuer neue Sticks - und mit dem Knopf unten auch spaeter fuer einen fertigen Stick.", TXT);
+        RadioGroup dg = new RadioGroup(this);
+        String[][] dopt = {{"", "Aus"}, {"CODE", "nur VS Code"}, {"VS,CODE", "Visual Studio 2026 + VS Code"}};
+        for (int i = 0; i < dopt.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(dopt[i][1]); rb.setTextColor(TXT); rb.setTag(dopt[i][0]); rb.setId(2000 + i);
+            rb.setButtonTintList(android.content.res.ColorStateList.valueOf(MAG));
+            dg.addView(rb);
+            if (dopt[i][0].equals(prefs.getString("dev", ""))) rb.setChecked(true);
+        }
+        dg.setOnCheckedChangeListener((g, id) -> { View rb = g.findViewById(id); if (rb != null) prefs.edit().putString("dev", (String) rb.getTag()).apply(); });
+        dvc.addView(dg);
+        if (saf != null) { String st = Jobs.devState(saf); para(dvc, "Auf dem Stick jetzt: " + (st.isEmpty() ? "aus" : st.replace("VS", "Visual Studio 2026").replace("CODE", "VS Code").replace(",", " + ")), DIM); }
+        bigButton("Auf dem fertigen Stick umstellen", CYAN, v -> {
+            if (!needStick()) return;
+            String dv = prefs.getString("dev", "");
+            run("Visual Studio umstellen", () -> Jobs.setDev(saf, dv, this), () -> showTab("win"));
         });
 
         LinearLayout wlc = card("Oder: WinLoader - der Stick laedt Windows beim Booten selbst", MAG);
@@ -574,10 +599,11 @@ public class MainActivity extends Activity implements Jobs.Ui {
 
     // ---------------------------------------------------------------- HILFE & UPDATE
     void tabHelp() {
+        para(card("2H4Y StickFlash", MAG), "Hergestellt von 2h4ycompany - alle Rechte vorbehalten.", DIM);
         LinearLayout c = card("Jemandem helfen - so geht's", MAG);
         para(c, "1. STICK: Stick per OTG verbinden (FAT32, mind. 8 GB; Formatieren mit 2H4Y USB Format).\n"
                 + "2. STICKDOC: Werkzeugkasten aufspielen.\n"
-                + "3. Optional WINDOWS 10: Installationsstick bauen.\n"
+                + "3. Optional WINDOWS 10: Installationsstick bauen (Extra: Visual Studio 2026 / VS Code nach der Installation - auch spaeter einschaltbar).\n"
                 + "4. Am PC des anderen: START.cmd oder KOMPLETT-CHECK.cmd - der Bericht landet auf dem Stick.\n"
                 + "5. Stick wieder ans Handy: unter BERICHTE ansehen oder weiterschicken.\n\n"
                 + "Fehler 1962 (\"No operating system found\") beim PC-Start: StickDoc > Start & Boot > Bootreihenfolge pruefen.", TXT);

@@ -200,7 +200,7 @@ public final class Jobs {
     }
 
     // ------------------------------------------------------------------ Windows 10
-    public static void writeWin10(Saf s, IsoInfo iso, int imageIndex, String editionName, Ui ui) throws Exception {
+    public static void writeWin10(Saf s, IsoInfo iso, int imageIndex, String editionName, String dev, Ui ui) throws Exception {
         if (iso.split && iso.esd) throw new IOException("install.esd ist groesser als 4 GB und kann auf dem Handy nicht geteilt werden. "
                 + "Nimm die ISO direkt von der Microsoft-Seite (mit install.wim) oder bau den Stick am PC mit StickDoc > Windows 10.");
         long free = s.freeBytes();
@@ -266,6 +266,7 @@ public final class Jobs {
         s.writeText("2H4Y/WIN10/stick.json", "{\n  \"Edition\": \"" + editionName.replace("\"", "") + "\",\n  \"Index\": " + imageIndex
                 + ",\n  \"Built\": \"" + new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.ROOT).format(new Date()) + "\",\n  \"By\": \"2H4Y StickFlash (Handy)\"\n}\n", true);
         ui.log("Autoskript autounattend.xml geschrieben (" + editionName + ")", 1);
+        setDev(s, dev, ui);
         if (wl) { s.writeText("2H4Y/WINLOAD/ready", "vom Handy gebaut\n", true); ui.log("WinLoader-Startmenue startet jetzt automatisch das Windows-Setup", 1); }
         verifyWin10(s, iso, wl, ui);
     }
@@ -356,8 +357,36 @@ public final class Jobs {
                 + "      <FirstLogonCommands>\n        <SynchronousCommand wcm:action=\"add\">\n          <Order>1</Order>\n"
                 + "          <Description>2H4Y StickDoc nach der Installation</Description>\n"
                 + "          <CommandLine>cmd /c \"for %d in (D E F G H I J K L M N O P Q R S T U V W X Y Z) do @if exist %d:\\2H4Y\\WIN10\\NachInstallation.cmd call %d:\\2H4Y\\WIN10\\NachInstallation.cmd %d\"</CommandLine>\n"
-                + "        </SynchronousCommand>\n      </FirstLogonCommands>\n"
+                + "        </SynchronousCommand>\n" + DEV_LOGON + "      </FirstLogonCommands>\n"
                 + "    </component>\n  </settings>\n</unattend>\n";
+    }
+
+    // ------------------------------------------------------------------ Visual Studio / VS Code (2H4Y-Dev.ps1, gleiche Datei wie am PC)
+    public static byte[] devScript;      // aus assets/2H4Y-Dev.ps1 (MainActivity)
+    static final String DEV_OEM = "sources/$OEM$/$$/Setup/Scripts";
+    static final String DEV_LOGON = "        <SynchronousCommand wcm:action=\"add\">\n          <Order>2</Order>\n"
+            + "          <Description>2H4Y Dev: Visual Studio einrichten, falls eingeschaltet</Description>\n"
+            + "          <CommandLine>cmd /c if exist %WINDIR%\\Setup\\Scripts\\2H4Y-Dev.txt start \"2H4Y Dev\" powershell.exe -NoProfile -ExecutionPolicy Bypass -File %WINDIR%\\Setup\\Scripts\\2H4Y-Dev.ps1 -Auto</CommandLine>\n"
+            + "        </SynchronousCommand>\n";
+
+    public static String devState(Saf s) {
+        try { String t = s.readText(DEV_OEM + "/2H4Y-Dev.txt", 100); if (t == null || t.trim().isEmpty()) return ""; return t.trim().replaceAll("\\s+", ","); } catch (IOException e) { return ""; }
+    }
+
+    /** dev: "" = aus, "CODE" oder "VS,CODE". Schreibt das Skript immer mit (spaeter einschaltbar). */
+    public static void setDev(Saf s, String dev, Ui ui) throws IOException {
+        if (devScript == null) { ui.log("2H4Y-Dev.ps1 fehlt in der App", 3); return; }
+        if (s.find("autounattend.xml") == null) { ui.log("Auf dem Stick ist noch kein Windows-10-Setup - erst den Stick schreiben", 2); return; }
+        for (String p : new String[]{"2H4Y/DEV/2H4Y-Dev.ps1", DEV_OEM + "/2H4Y-Dev.ps1"})
+            try (OutputStream os = s.create(p)) { os.write(devScript); }
+        String ua = s.readText("autounattend.xml", 1 << 20);
+        if (ua != null && !ua.contains("2H4Y-Dev.ps1")) {
+            String patched = ua.contains("</FirstLogonCommands>") ? ua.replaceFirst("(\\s*)</FirstLogonCommands>", "\n" + java.util.regex.Matcher.quoteReplacement(DEV_LOGON.replace("<Order>2</Order>", "<Order>9</Order>")) + "      </FirstLogonCommands>") : null;
+            if (patched != null) { s.writeText("autounattend.xml", patched, true); ui.log("Autoskript um Visual-Studio-Schritt ergaenzt", 1); }
+            else ui.log("Autoskript ohne Anmeldeschritte - Stick bitte neu schreiben", 2);
+        }
+        if (dev == null || dev.isEmpty()) { s.delete(DEV_OEM + "/2H4Y-Dev.txt"); ui.log("Visual Studio fuer neue Installationen: AUS (spaeter einschaltbar)", 1); }
+        else { s.writeText(DEV_OEM + "/2H4Y-Dev.txt", dev.replace(",", "\n") + "\n", true); ui.log("Visual Studio fuer neue Installationen: EIN (" + dev.replace("VS", "Visual Studio 2026").replace("CODE", "VS Code").replace(",", " + ") + ") - laeuft beim ersten Anmelden, braucht Internet", 1); }
     }
 
     /** Berichte auf dem Stick (neueste zuerst). */
