@@ -81,7 +81,19 @@ public final class EventLog {
     }
 
     /** Alle Ereignisse, älteste zuerst. */
+    private static List<Ev> cache;
+    private static String cacheKey = "";
+
+    /** Mit Cache: Datei wird nur neu gelesen, wenn sie sich geändert hat (spart CPU und RAM). */
     public static List<Ev> all(Context c) {
+        String key = version(c);
+        synchronized (LOCK) { if (cache != null && key.equals(cacheKey)) return cache; }
+        List<Ev> fresh = readAll(c);
+        synchronized (LOCK) { cache = java.util.Collections.unmodifiableList(fresh); cacheKey = key; }
+        return cache;
+    }
+
+    private static List<Ev> readAll(Context c) {
         List<Ev> out = new ArrayList<>();
         synchronized (LOCK) {
             for (String l : readLines(c)) {
@@ -106,6 +118,7 @@ public final class EventLog {
         synchronized (LOCK) {
             //noinspection ResultOfMethodCallIgnored
             file(c).delete();
+            cache = null;
         }
     }
 

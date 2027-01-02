@@ -31,7 +31,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private static final String[] TABS = {"Start", "Einstellungen"};
+    private static final String[] TABS = {"Start", "Monitor", "Einstellungen"};
     private boolean pro;
     private String openSec;
     private int setupStep;
@@ -48,7 +48,7 @@ public class MainActivity extends Activity {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!visible) return;
-            if (tab == 0 || (pro && "log".equals(openSec))) {
+            if (tab == 0 || (tab == 2 && pro && "log".equals(openSec))) {
                 String sig = signature();
                 if (!sig.equals(lastSig)) render(false);
             }
@@ -138,6 +138,7 @@ public class MainActivity extends Activity {
         visible = true;
         BtState.get(this).connectProxies();
         render(true);
+        if (tab == 1) startMonitor();
         h.removeCallbacks(tick);
         h.postDelayed(tick, 1200);
         if (!updateChecked && Prefs.autoUpdate(this)) { updateChecked = true; checkUpdate(false); }
@@ -196,18 +197,17 @@ public class MainActivity extends Activity {
                 }
             }
         } else {
-            dim(c, "Verbindet getrennte Geräte automatisch wieder, sobald sie in Reichweite sind – das Handy bleibt dabei unsichtbar. Prüft dazu Akku-Sparen, Kopplungen und WLAN-Störungen.");
         }
         LinearLayout r = Ui.row(this);
         r.addView(Ui.button(this, done ? "TUNE-UP PRÜFEN" : "TUNE-UP STARTEN", Ui.OK, v -> runTuneUp(!done)));
         r.addView(Ui.button(this, guardOn ? "REICHWEITE AUS" : "REICHWEITE AN", Ui.DIM, v -> { Prefs.setRangeGuard(this, !Prefs.rangeGuard(this)); render(false); }));
         c.addView(r);
-        dim(c, "Reichweite: Die Sendeleistung legen Handy und Gerät fest – das kann keine App erhöhen. Mehr nutzbare Reichweite kommt durch weniger Störfunk, genau das prüft das Tune-up.");
         add(c);
     }
 
     @Override protected void onPause() {
         super.onPause();
+        stopMonitor();
         if (pulseAnim != null) { pulseAnim.cancel(); pulseAnim = null; }
         visible = false;
         h.removeCallbacks(tick);
@@ -240,10 +240,12 @@ public class MainActivity extends Activity {
         }
         int y = scroll.getScrollY();
         if (pulseAnim != null) { pulseAnim.cancel(); pulseAnim = null; }
+        if (tab != 1) stopMonitor();
         body.removeAllViews();
         lastSig = signature();
         switch (tab) {
             case 0: renderOverview(); break;
+            case 1: renderMonitor(); break;
             default: renderSettings(); break;
         }
         if (resetScroll) { scroll.scrollTo(0, 0); Ui.reveal(body); }
@@ -330,7 +332,6 @@ public class MainActivity extends Activity {
         TextView dt = Ui.text(this, sb, 13, Ui.TEXT, false);
         dt.setPadding(0, Ui.dp(this, 6), 0, 0);
         dc.addView(dt);
-        dim(dc, "Eingriffe laufen über Bluetooth-Neustart, Anstoßen und Kopplung. Profile direkt schalten oder Geräte steuern kann eine normale App unter Android nicht (dafür bräuchte sie Systemrechte).");
         add(dc);
     }
 
@@ -341,7 +342,7 @@ public class MainActivity extends Activity {
         StringBuilder sb = new StringBuilder();
         sb.append(tab).append(WatchService.running).append(BtState.get(this).btOn()).append(Healer.busy()).append(Sys.ready());
         if (tab == 0) { sb.append(System.currentTimeMillis() / 60000); for (BtState.Dev d : BtState.get(this).snapshot()) sb.append(d.addr).append(d.connected()).append(d.side); }
-        if (tab == 1) sb.append(EventLog.version(this));
+        if (tab == 2) sb.append(EventLog.version(this));
         return sb.toString();
     }
 
@@ -431,6 +432,70 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ START
 
+    // ------------------------------------------------------------------ START (Entwurf 3.0)
+
+    private BtState.Dev primary(List<BtState.Dev> devs) {
+        for (BtState.Dev d : devs) if (!d.connected()) return d; // Problemfall zuerst zeigen
+        return devs.isEmpty() ? null : devs.get(0);
+    }
+
+    private int[] boostCount() {
+        int ok = 0, all = 0;
+        if (lastTune != null) for (Tuner.Item it : lastTune) {
+            if (it.fix == Tuner.FIX_BATTERY) continue;
+            all++;
+            if (it.state == Tuner.OK) ok++;
+        }
+        return new int[]{ok, all};
+    }
+
+    /** Stabilität 0–100 aus Verbindung, Abbrüchen, Signal und Boost-Stand. */
+    private int stability(List<BtState.Dev> devs, int drops24, int rssi) {
+        if (devs.isEmpty()) return 0;
+        int con = 0;
+        for (BtState.Dev d : devs) if (d.connected()) con++;
+        int sc = 100;
+        if (con < devs.size()) sc -= con == 0 ? 70 : 35;
+        sc -= Math.min(40, drops24 * 8);
+        if (rssi != Integer.MIN_VALUE) { if (rssi < -85) sc -= 20; else if (rssi < -75) sc -= 8; }
+        int[] b = boostCount();
+        sc -= (b[1] - b[0]) * 3;
+        return Math.max(5, Math.min(100, sc));
+    }
+
+    private TextView tile(LinearLayout row, String label, String value, int valueColor, String sub, boolean last) {
+        LinearLayout t = new LinearLayout(this);
+        t.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 14);
+        t.setPadding(p, p, p, p);
+        t.setBackground(Ui.glass(this, 22));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1);
+        lp.setMargins(0, 0, last ? 0 : Ui.dp(this, 10), 0);
+        t.setLayoutParams(lp);
+        t.addView(Ui.text(this, label, 13, Ui.DIM, false));
+        TextView v = Ui.text(this, value, 21, valueColor, true);
+        v.setPadding(0, Ui.dp(this, 6), 0, 0);
+        v.setSingleLine(true);
+        t.addView(v);
+        TextView su = Ui.text(this, sub, 12, Ui.DIM, false);
+        t.addView(su);
+        row.addView(t);
+        return v;
+    }
+
+    private String assistantTip(BtState bt, List<BtState.Dev> devs, BtState.Dev p, int rssi, int drops24) {
+        if (!bt.btOn()) return "Bluetooth ist aus. Einschalten – danach verbindet die App deine Geräte automatisch.";
+        if (devs.isEmpty()) return "Wähle unten dein Gerät. Die App stellt sich dann automatisch darauf ein.";
+        if (p != null && !p.connected()) return "„" + p.name + "“ ist getrennt. Gerät einschalten und in die Nähe bringen – die Autoverbindung übernimmt den Rest.";
+        if (rssi != Integer.MIN_VALUE && rssi < -80) return "Das Signal ist schwach. Handy näher ans Gerät oder auf dieselbe Körperseite – Körper und Wände dämpfen Bluetooth stark.";
+        if (lastTune != null) for (Tuner.Item it : lastTune)
+            if (it.state == Tuner.WARN && it.fix != Tuner.FIX_BATTERY) return it.title + ". " + it.detail;
+        if (drops24 >= 3) return "Heute gab es mehrere Abbrüche. Unter Einstellungen › Profi › Fehlerbehebung findest du die passenden Schritte.";
+        if (p != null && DevType.isAudio(DevType.of(this, p.addr)))
+            return "Alles optimal. Für maximale Reichweite: Entwickleroptionen › Bluetooth-Audio-Codec-Qualität auf „Verbindung optimieren“ stellen.";
+        return "Alles optimal. Tipp: Handy auf der gleichen Körperseite wie das Gerät tragen – hält das Signal stärker.";
+    }
+
     private void renderOverview() {
         BtState bt = BtState.get(this);
         if (!bt.hasConnectPerm()) {
@@ -444,68 +509,69 @@ public class MainActivity extends Activity {
         List<BtState.Dev> devs = bt.snapshot();
         int con = 0;
         for (BtState.Dev d : devs) if (d.connected()) con++;
+        BtState.Dev p = primary(devs);
+        int rssi = p == null ? Integer.MIN_VALUE : SignalMeter.recent(p.addr);
+        int drops24 = EventLog.stats(EventLog.all(this)).drops24h;
+        boolean allOk = !devs.isEmpty() && con == devs.size();
 
-        String head, sub;
-        int col;
-        boolean auto = Prefs.autoHeal(this) && WatchService.running;
-        if (!bt.btOn()) { head = "Bluetooth ist aus"; sub = "Bitte Bluetooth einschalten."; col = Ui.BAD; }
-        else if (Healer.busy()) { head = "Verbindet neu …"; sub = "Einen Moment."; col = Ui.TEXT; }
-        else if (devs.isEmpty()) { head = "Noch kein Gerät"; sub = "Wähle, was verbunden bleiben soll."; col = Ui.TEXT; }
-        else if (con == devs.size()) { head = devs.size() == 1 ? "Verbunden" : "Alle verbunden"; sub = "Alles in Ordnung."; col = Ui.OK; }
-        else if (con == 0) { head = "Getrennt"; sub = auto ? "Verbindet automatisch, sobald möglich." : "Autoverbindung ist aus."; col = Ui.BAD; }
-        else { head = con + " von " + devs.size() + " verbunden"; sub = auto ? "Verbindet automatisch neu …" : "Autoverbindung ist aus."; col = Ui.WARN; }
-
-        // Status
-        LinearLayout hero = Ui.card(this, col);
-        int hp = Ui.dp(this, 22);
+        // Status-Karte: LIVE · Zustand · Gerät · Stabilitätsring
+        LinearLayout hero = Ui.card(this, Ui.DIM);
+        int hp = Ui.dp(this, 20);
         hero.setPadding(hp, hp, hp, hp);
         LinearLayout hr = Ui.row(this);
         hr.setGravity(Gravity.CENTER_VERTICAL);
-        String sym = col == Ui.OK ? "✓" : col == Ui.BAD ? "✕" : col == Ui.WARN ? "!" : "ᛒ";
-        View badge = col == Ui.TEXT ? Ui.btBadge(this, Ui.TEXT, 64) : Ui.badge(this, sym, col, 64);
-        hr.addView(badge);
-        if (bt.btOn() && !devs.isEmpty() && con < devs.size() && (auto || Healer.busy())) pulseAnim = Ui.pulse(badge);
         LinearLayout ht = new LinearLayout(this);
         ht.setOrientation(LinearLayout.VERTICAL);
         ht.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-        TextView hd = Ui.text(this, head, 22, Ui.TEXT, true);
-        hd.setMaxLines(2);
-        ht.addView(hd);
-        String since = con == devs.size() && !devs.isEmpty() ? connectedSince() : "";
-        ht.addView(Ui.text(this, since.isEmpty() ? sub : since, 15, Ui.DIM, false));
+        int stCol = !bt.btOn() || (p != null && !p.connected() && con == 0) ? Ui.BAD : allOk ? Ui.OK : devs.isEmpty() ? Ui.DIM : Ui.WARN;
+        LinearLayout live = Ui.row(this);
+        live.setGravity(Gravity.CENTER_VERTICAL);
+        View ld = Ui.dot(this, stCol, 9);
+        live.addView(ld);
+        live.addView(Ui.text(this, allOk ? "LIVE" : !bt.btOn() ? "AUS" : devs.isEmpty() ? "BEREIT" : "ACHTUNG", 12, stCol, true));
+        ht.addView(live);
+        String head = !bt.btOn() ? "Bluetooth aus" : devs.isEmpty() ? "Kein Gerät" : allOk ? "Verbunden" : con == 0 ? "Getrennt" : con + " von " + devs.size();
+        TextView hv = Ui.text(this, head, 28, Ui.TEXT, true);
+        hv.setPadding(0, Ui.dp(this, 4), 0, 0);
+        ht.addView(hv);
+        if (p != null) {
+            TextView dn = Ui.text(this, p.name, 16, Ui.TEXT, false);
+            dn.setMaxLines(2);
+            dn.setPadding(0, Ui.dp(this, 8), 0, 0);
+            ht.addView(dn);
+            String since = allOk ? connectedSince() : (p.connected() ? "verbunden" : "getrennt");
+            ht.addView(Ui.text(this, DevType.name(DevType.of(this, p.addr)) + (since.isEmpty() ? "" : " · " + since), 13, Ui.DIM, false));
+        } else {
+            ht.addView(Ui.text(this, "Wähle, was verbunden bleiben soll.", 14, Ui.DIM, false));
+        }
         hr.addView(ht);
+        Views.Ring ring = new Views.Ring(this);
+        int rs = Ui.dp(this, 116);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(rs, rs);
+        rlp.setMargins(Ui.dp(this, 10), 0, 0, 0);
+        ring.setLayoutParams(rlp);
+        int stab = stability(devs, drops24, rssi);
+        ring.set(stab, stab >= 80 ? Ui.OK : stab >= 50 ? Ui.WARN : Ui.BAD);
+        hr.addView(ring);
         hero.addView(hr);
         add(hero);
+        if (bt.btOn() && !devs.isEmpty() && !allOk && (Prefs.autoHeal(this) || Healer.busy())) pulseAnim = Ui.pulse(ld);
 
-        // Geräte
-        if (!devs.isEmpty()) {
-            LinearLayout lc = Ui.card(this, Ui.DIM);
-            lc.setPadding(Ui.dp(this, 20), Ui.dp(this, 6), Ui.dp(this, 20), Ui.dp(this, 6));
-            for (int i = 0; i < devs.size(); i++) {
-                BtState.Dev d = devs.get(i);
-                LinearLayout r = Ui.row(this);
-                r.setGravity(Gravity.CENTER_VERTICAL);
-                r.setPadding(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
-                int t = DevType.of(this, d.addr);
-                String label = t == DevType.HEARING && !d.side.isEmpty() ? BtState.sideName(d.side) : d.name;
-                TextView nm = Ui.text(this, label, 17, Ui.TEXT, false);
-                nm.setSingleLine(true);
-                nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                nm.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
-                r.addView(nm);
-                int sc = d.connected() ? Ui.OK : Ui.BAD;
-                r.addView(Ui.dot(this, sc, 10));
-                r.addView(Ui.text(this, d.connected() ? "Verbunden" : "Getrennt", 16, sc, false));
-                r.setOnClickListener(v -> deviceMenu(d));
-                lc.addView(r);
-                if (i < devs.size() - 1) {
-                    View ln = new View(this);
-                    ln.setBackgroundColor(Ui.LINE);
-                    lc.addView(ln, new LinearLayout.LayoutParams(-1, Ui.dp(this, 1)));
-                }
-            }
-            add(lc);
-        }
+        // Drei Kacheln: Signal · Boost · Abbrüche
+        LinearLayout tiles = Ui.row(this);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.setMargins(0, 0, 0, Ui.dp(this, 12));
+        tiles.setLayoutParams(tlp);
+        int[] b = boostCount();
+        tile(tiles, "Signal", rssi == Integer.MIN_VALUE ? "—" : String.valueOf(rssi),
+                Ui.TEXT, rssi == Integer.MIN_VALUE ? "im Monitor" : "dBm · " + SignalMeter.quality(rssi), false);
+        tile(tiles, "Boost", b[1] == 0 ? "…" : b[0] == b[1] ? "Aktiv" : b[0] + "/" + b[1], b[0] == b[1] && b[1] > 0 ? Ui.OK : Ui.WARN,
+                b[1] == 0 ? "wird geprüft" : b[0] + " von " + b[1] + " optimiert", false);
+        tile(tiles, "Abbrüche", String.valueOf(drops24), Ui.TEXT, "heute", true);
+        tiles.getChildAt(0).setOnClickListener(v -> { tab = 1; render(true); startMonitor(); });
+        tiles.getChildAt(1).setOnClickListener(v -> { lastTune = Tuner.run(this); toastLong("Boost aktualisiert"); render(false); });
+        tiles.getChildAt(2).setOnClickListener(v -> { tab = 1; render(true); startMonitor(); });
+        add(tiles);
 
         // Der eine Schalter
         LinearLayout ac = Ui.card(this, Ui.DIM);
@@ -515,20 +581,171 @@ public class MainActivity extends Activity {
         at.setOrientation(LinearLayout.VERTICAL);
         at.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
         at.addView(Ui.text(this, "Autoverbindung", 18, Ui.TEXT, true));
-        at.addView(Ui.text(this, "Hält die Verbindung. Bei Abbruch " + Prefs.windowSec(this) + " s lang automatisch neu verbinden.", 13, Ui.DIM, false));
+        at.addView(Ui.text(this, "Hält die Verbindung, verbindet bei Abbruch sofort neu.", 13, Ui.DIM, false));
         ar.addView(at);
         android.widget.Switch sw = new android.widget.Switch(this);
         sw.setChecked(Prefs.autoHeal(this));
         sw.setThumbTintList(android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE));
-        sw.setTrackTintList(android.content.res.ColorStateList.valueOf(Prefs.autoHeal(this) ? 0xFF22C55E : 0x66FFFFFF));
-        sw.setOnCheckedChangeListener((b, v) -> setAuto(v));
+        sw.setTrackTintList(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Ui.OK, 0x55FFFFFF}));
+        sw.setOnCheckedChangeListener((x, v) -> setAuto(v));
         ar.addView(sw);
         ac.addView(ar);
         ac.setOnClickListener(v -> setAuto(!Prefs.autoHeal(this)));
         add(ac);
 
+        // Stabilitätsassistent
+        LinearLayout as = Ui.card(this, Ui.DIM);
+        title(as, "STABILITÄTSASSISTENT", Ui.DIM);
+        TextView tip = Ui.text(this, assistantTip(bt, devs, p, rssi, drops24), 16, Ui.TEXT, false);
+        tip.setPadding(0, Ui.dp(this, 8), 0, 0);
+        as.addView(tip);
+        add(as);
+
         if (devs.isEmpty()) add(Ui.primary(this, "Gerät wählen", v -> pickDevices()));
-        else if (bt.btOn() && con < devs.size()) add(Ui.primary(this, Healer.busy() ? "Verbindet …" : "Jetzt neu verbinden", v -> reconnectNow()));
+        else if (bt.btOn() && !allOk) add(Ui.primary(this, Healer.busy() ? "Verbindet …" : "Jetzt neu verbinden", v -> reconnectNow()));
+    }
+
+    // ------------------------------------------------------------------ MONITOR
+
+    private Views.Graph graph;
+    private TextView monValue, monQuality;
+    private LinearLayout monBars;
+    private String monAddr;
+
+    private final Runnable sampler = new Runnable() {
+        @Override public void run() {
+            if (!visible || tab != 1 || graph == null) return;
+            int r = SignalMeter.recent(monAddr);
+            boolean fresh = r != Integer.MIN_VALUE && System.currentTimeMillis() - SignalMeter.lastAt < 4000;
+            graph.add(fresh ? r : Float.NaN);
+            if (monValue != null) {
+                monValue.setText(fresh ? String.valueOf(r) : "—");
+                monQuality.setText(fresh ? SignalMeter.quality(r) : "warte auf Signal …");
+                monQuality.setTextColor(!fresh ? Ui.DIM : r >= -70 ? Ui.OK : r >= -80 ? Ui.WARN : Ui.BAD);
+                int bars = fresh ? SignalMeter.bars(r) : 0;
+                for (int i = 0; i < monBars.getChildCount(); i++)
+                    monBars.getChildAt(i).setBackground(Ui.frame(MainActivity.this, i < bars ? Ui.OK : 0x40FFFFFF, 0, 2));
+            }
+            h.postDelayed(this, 1000);
+        }
+    };
+
+    private void startMonitor() {
+        if (monAddr == null) return;
+        SignalMeter.start(this, monAddr);
+        h.removeCallbacks(sampler);
+        h.postDelayed(sampler, 500);
+    }
+
+    private void stopMonitor() {
+        h.removeCallbacks(sampler);
+        SignalMeter.stop();
+    }
+
+    private void renderMonitor() {
+        BtState bt = BtState.get(this);
+        List<BtState.Dev> devs = bt.snapshot();
+        BtState.Dev p = primary(devs);
+        monAddr = p == null ? null : p.addr;
+
+        LinearLayout c = Ui.card(this, Ui.DIM);
+        LinearLayout top = Ui.row(this);
+        top.setGravity(Gravity.BOTTOM);
+        LinearLayout tl = new LinearLayout(this);
+        tl.setOrientation(LinearLayout.VERTICAL);
+        tl.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        tl.addView(Ui.text(this, p == null ? "Signalstärke" : "Signalstärke · " + p.name, 13, Ui.DIM, false));
+        LinearLayout vr = Ui.row(this);
+        vr.setGravity(Gravity.BOTTOM);
+        monValue = Ui.text(this, "—", 38, Ui.TEXT, true);
+        vr.addView(monValue);
+        TextView unit = Ui.text(this, " dBm", 16, Ui.DIM, false);
+        unit.setPadding(0, 0, 0, Ui.dp(this, 7));
+        vr.addView(unit);
+        tl.addView(vr);
+        top.addView(tl);
+        LinearLayout qr = new LinearLayout(this);
+        qr.setOrientation(LinearLayout.VERTICAL);
+        qr.setGravity(Gravity.END);
+        monBars = Ui.row(this);
+        monBars.setGravity(Gravity.BOTTOM | Gravity.END);
+        monBars.setLayoutParams(new LinearLayout.LayoutParams(-2, -2));
+        for (int i = 0; i < 5; i++) {
+            View bar = new View(this);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Ui.dp(this, 7), Ui.dp(this, 7 + i * 5));
+            blp.setMargins(Ui.dp(this, 3), 0, 0, 0);
+            bar.setLayoutParams(blp);
+            bar.setBackground(Ui.frame(this, 0x40FFFFFF, 0, 2));
+            monBars.addView(bar);
+        }
+        qr.addView(monBars);
+        monQuality = Ui.text(this, "", 13, Ui.DIM, true);
+        monQuality.setGravity(Gravity.END);
+        monQuality.setPadding(0, Ui.dp(this, 6), 0, 0);
+        qr.addView(monQuality);
+        top.addView(qr);
+        c.addView(top);
+
+        LinearLayout gbox = new LinearLayout(this);
+        gbox.setOrientation(LinearLayout.VERTICAL);
+        gbox.setBackground(Ui.frame(this, 0x47000000, 0x1AFFFFFF, 18));
+        int gp = Ui.dp(this, 8);
+        gbox.setPadding(gp, gp, gp, Ui.dp(this, 4));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-1, -2);
+        glp.setMargins(0, Ui.dp(this, 12), 0, 0);
+        gbox.setLayoutParams(glp);
+        graph = new Views.Graph(this);
+        gbox.addView(graph, new LinearLayout.LayoutParams(-1, Ui.dp(this, 140)));
+        LinearLayout ax = Ui.row(this);
+        TextView a1 = Ui.text(this, "−60 s", 11, Ui.DIM, false);
+        a1.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+        ax.addView(a1);
+        ax.addView(Ui.text(this, "jetzt", 11, Ui.DIM, false));
+        gbox.addView(ax);
+        c.addView(gbox);
+        if (p == null) dim(c, "Noch kein Gerät gewählt.");
+        else if (!SignalMeter.supported(this)) dim(c, Build.VERSION.SDK_INT < 31 ? "Signalmessung ab Android 12 möglich." : "Für die Signalmessung „Geräte in der Nähe“ erlauben.");
+        else dim(c, "Nicht jedes Gerät sendet im verbundenen Zustand ein messbares Signal.");
+        add(c);
+
+        // Kennzahlen
+        List<EventLog.Ev> evs = EventLog.all(this);
+        EventLog.Stats st = EventLog.stats(evs);
+        long lastBack = 0;
+        for (int i = evs.size() - 1; i >= 0; i--) if (EventLog.BACK.equals(evs.get(i).type) && evs.get(i).dur > 0) { lastBack = evs.get(i).dur; break; }
+        LinearLayout tiles = Ui.row(this);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.setMargins(0, 0, 0, Ui.dp(this, 12));
+        tiles.setLayoutParams(tlp);
+        String since = connectedSince().replace("seit ", "");
+        tile(tiles, "Verbunden", p != null && p.connected() && !since.isEmpty() ? since : "—", Ui.TEXT, "am Stück", false);
+        tile(tiles, "Abbrüche", String.valueOf(st.drops24h), Ui.TEXT, "heute", false);
+        tile(tiles, "Neu verbunden", lastBack > 0 ? "in " + EventLog.fmtDur(lastBack) : "—", Ui.TEXT, "zuletzt", true);
+        add(tiles);
+
+        // Ereignisse
+        LinearLayout ev = Ui.card(this, Ui.DIM);
+        title(ev, "EREIGNISSE", Ui.DIM);
+        int n = 0;
+        for (int i = evs.size() - 1; i >= 0 && n < 6; i--) {
+            EventLog.Ev e = evs.get(i);
+            if (EventLog.RAW.equals(e.type) || EventLog.INFO.equals(e.type)) continue;
+            int col = EventLog.DROP.equals(e.type) || EventLog.BT_OFF.equals(e.type) ? Ui.WARN : EventLog.HEAL.equals(e.type) ? Ui.ACCENT : Ui.OK;
+            LinearLayout r = Ui.row(this);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.setPadding(0, Ui.dp(this, 7), 0, Ui.dp(this, 7));
+            r.addView(Ui.dot(this, col, 9));
+            TextView tx = Ui.text(this, e.detail, 14, Ui.TEXT, false);
+            tx.setMaxLines(2);
+            tx.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
+            r.addView(tx);
+            r.addView(Ui.text(this, EventLog.fmtTime(e.t).substring(7, 12), 12, Ui.DIM, false));
+            ev.addView(r);
+            n++;
+        }
+        if (n == 0) dim(ev, "Noch keine Ereignisse – alles ruhig.");
+        add(ev);
+        if (visible) startMonitor();
     }
 
     private void setAuto(boolean on) {
@@ -596,7 +813,7 @@ public class MainActivity extends Activity {
             tx.setOrientation(LinearLayout.VERTICAL);
             tx.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1));
             tx.addView(Ui.text(this, d.name, 16, Ui.TEXT, true));
-            tx.addView(Ui.text(this, DevType.NAME[DevType.of(this, d.addr)], 13, Ui.DIM, false));
+            tx.addView(Ui.text(this, DevType.name(DevType.of(this, d.addr)), 13, Ui.DIM, false));
             r.addView(tx);
             r.addView(Ui.text(this, "›", 22, Ui.DIM, false));
             r.setOnClickListener(v -> deviceTypeDialog(d));
@@ -608,13 +825,12 @@ public class MainActivity extends Activity {
         // Bluetooth-Boost: was wirklich hilft – automatisch beim Start, hier nur Stand und Nachschärfen
         LinearLayout bb = Ui.card(this, Ui.DIM);
         title(bb, "BLUETOOTH-BOOST", Ui.DIM);
-        if (lastTune == null) dim(bb, "Wird beim Start automatisch eingerichtet …");
+        if (lastTune == null) dim(bb, "Wird eingerichtet …");
         else {
             int ok = 0, warn = 0;
             for (Tuner.Item it : lastTune) { if (it.fix == Tuner.FIX_BATTERY) continue; if (it.state == Tuner.OK) ok++; else if (it.state == Tuner.WARN) warn++; }
             bb.addView(Ui.text(this, warn == 0 ? "Optimal eingestellt" : warn + (warn == 1 ? " Hinweis" : " Hinweise"), 18, warn == 0 ? Ui.OK : Ui.WARN, true));
             for (Tuner.Item it : lastTune) if (it.state == Tuner.WARN && it.fix != Tuner.FIX_BATTERY) dim(bb, "• " + it.title + " – " + it.detail);
-            dim(bb, "Kein Dauer-Suchen, Funkstörungen reduziert, Verbindungsauftrag direkt im Bluetooth-Chip. Das spart Akku und hält die Verbindung stabil.");
         }
         bb.addView(Ui.button(this, "Jetzt optimieren", Ui.ACCENT, v -> { lastTune = Tuner.run(this); toastLong("Bluetooth-Boost aktualisiert"); render(false); }));
         add(bb);
@@ -629,7 +845,7 @@ public class MainActivity extends Activity {
         LinearLayout u = Ui.card(this, Ui.DIM);
         title(u, "APP", Ui.DIM);
         toggleRow(u, "Updates automatisch suchen", Prefs.autoUpdate(this), v -> Prefs.setAutoUpdate(this, v));
-        dim(u, "Version " + BuildConfig.VERSION_NAME + " · Akku-Schonung ist fest eingebaut.");
+        dim(u, "Version " + BuildConfig.VERSION_NAME);
         u.addView(Ui.button(this, "Nach Updates suchen", Ui.ACCENT, v -> checkUpdate(true)));
         add(u);
 
@@ -649,7 +865,7 @@ public class MainActivity extends Activity {
 
     private void renderRoadmap() {
         LinearLayout c = Ui.card(this, Ui.DIM);
-        title(c, "IN ARBEIT", Ui.DIM);
+        title(c, "DEMNÄCHST", Ui.DIM);
         for (int i = 0; i < ROADMAP.length; i++) {
             LinearLayout r = Ui.row(this);
             r.setGravity(Gravity.CENTER_VERTICAL);
@@ -660,7 +876,7 @@ public class MainActivity extends Activity {
             tx.addView(Ui.text(this, ROADMAP[i][0], 16, Ui.TEXT, true));
             tx.addView(Ui.text(this, ROADMAP[i][1], 13, Ui.DIM, false));
             r.addView(tx);
-            r.addView(Ui.pill(this, "In Arbeit", Ui.DIM));
+            r.addView(Ui.pill(this, "Bald", Ui.DIM));
             r.setAlpha(0.85f);
             c.addView(r);
             if (i < ROADMAP.length - 1) {
@@ -706,17 +922,92 @@ public class MainActivity extends Activity {
         add(c);
     }
 
-    /** Gerätetyp wählen – darauf stellt sich die Wiederverbindung ein. */
-    private void deviceTypeDialog(BtState.Dev d) {
-        int cur = Prefs.devType(this, d.addr);
-        String[] items = DevType.NAME.clone();
-        items[0] = "Automatisch (" + DevType.NAME[Prefs.devTypeGuess(this, d.addr)] + ")";
-        new AlertDialog.Builder(this)
-                .setTitle(d.name)
-                .setSingleChoiceItems(items, cur, (dlg, w) -> { Prefs.setDevType(this, d.addr, w); dlg.dismiss(); render(false); })
-                .setNeutralButton("Entfernen", (x, y) -> { Prefs.removeWatched(this, d.addr); render(false); })
-                .setNegativeButton("Schließen", null)
-                .show();
+    /** „Was ist dieses Gerät?“ – Vorschlag der App bestätigen oder selbst wählen. */
+    private void deviceTypeDialog(BtState.Dev d) { confirmType(d.addr, d.name, null); }
+
+    private void confirmType(String addr, String name, Runnable after) {
+        int guess = Prefs.devTypeGuess(this, addr);
+        int cur = Prefs.devType(this, addr);
+        final int[] sel = {cur == DevType.AUTO ? guess : cur};
+        android.app.Dialog dlg = new android.app.Dialog(this);
+        dlg.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout sheet = new LinearLayout(this);
+        sheet.setOrientation(LinearLayout.VERTICAL);
+        int p = Ui.dp(this, 20);
+        sheet.setPadding(p, Ui.dp(this, 12), p, Ui.dp(this, 24));
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(Ui.DARK ? 0xF5161B2C : 0xF53A4FB8);
+        float r = Ui.dp(this, 28);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        sheet.setBackground(bg);
+        View grip = new View(this);
+        grip.setBackground(Ui.frame(this, 0x4DFFFFFF, 0, 3));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(Ui.dp(this, 44), Ui.dp(this, 5));
+        glp.gravity = Gravity.CENTER_HORIZONTAL;
+        glp.setMargins(0, 0, 0, Ui.dp(this, 16));
+        sheet.addView(grip, glp);
+        sheet.addView(Ui.text(this, "Was ist dieses Gerät?", 22, Ui.TEXT, true));
+        TextView sub = Ui.text(this, "„" + name + "“ – bitte bestätigen, damit sich die App richtig einstellt.", 14, Ui.DIM, false);
+        sub.setPadding(0, Ui.dp(this, 4), 0, 0);
+        sheet.addView(sub);
+        TextView rec = Ui.text(this, "Erkannt: " + DevType.name(guess) + "\nanhand der Bluetooth-Geräteklasse", 14, Ui.TEXT, true);
+        rec.setBackground(Ui.frame(this, Ui.alpha(Ui.OK, 0x20), Ui.alpha(Ui.OK, 0x66), 18));
+        int rp = Ui.dp(this, 14);
+        rec.setPadding(rp, Ui.dp(this, 12), rp, Ui.dp(this, 12));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.setMargins(0, Ui.dp(this, 14), 0, Ui.dp(this, 14));
+        sheet.addView(rec, rlp);
+        android.widget.GridLayout grid = new android.widget.GridLayout(this);
+        grid.setColumnCount(3);
+        TextView[] tiles = new TextView[DevType.ORDER.length];
+        Runnable paint = () -> {
+            for (int i = 0; i < tiles.length; i++) {
+                boolean on = DevType.ORDER[i] == sel[0];
+                tiles[i].setBackground(on ? Ui.frame(this, Ui.alpha(Ui.OK, 0x38), Ui.OK, 18) : Ui.glass(this, 18));
+            }
+        };
+        for (int i = 0; i < DevType.ORDER.length; i++) {
+            final int t = DevType.ORDER[i];
+            TextView tv = Ui.text(this, DevType.name(t), 14, Ui.TEXT, true);
+            tv.setGravity(Gravity.CENTER);
+            tv.setMinHeight(Ui.dp(this, 52));
+            tv.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 4), 0);
+            android.widget.GridLayout.LayoutParams lp = new android.widget.GridLayout.LayoutParams(
+                    android.widget.GridLayout.spec(i / 3), android.widget.GridLayout.spec(i % 3, 1f));
+            lp.width = 0;
+            lp.setMargins(Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
+            tv.setLayoutParams(lp);
+            tv.setOnClickListener(v -> { sel[0] = t; paint.run(); });
+            Ui.press(tv);
+            tiles[i] = tv;
+            grid.addView(tv);
+        }
+        paint.run();
+        sheet.addView(grid);
+        TextView ok = Ui.primary(this, "Bestätigen", v -> {
+            Prefs.setDevType(this, addr, sel[0]);
+            dlg.dismiss();
+            render(false);
+            if (after != null) after.run();
+        });
+        ((LinearLayout.LayoutParams) ok.getLayoutParams()).setMargins(0, Ui.dp(this, 18), 0, 0);
+        sheet.addView(ok);
+        if (Prefs.isWatched(this, addr)) {
+            TextView rm = Ui.text(this, "Gerät entfernen", 14, Ui.DIM, false);
+            rm.setGravity(Gravity.CENTER);
+            rm.setPadding(0, Ui.dp(this, 14), 0, 0);
+            rm.setOnClickListener(v -> { Prefs.removeWatched(this, addr); dlg.dismiss(); render(false); });
+            sheet.addView(rm);
+        }
+        dlg.setContentView(sheet);
+        android.view.Window w = dlg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+            w.setLayout(-1, -2);
+            w.setGravity(Gravity.BOTTOM);
+            w.setWindowAnimations(android.R.style.Animation_InputMethod);
+        }
+        dlg.show();
     }
 
     private void choiceRow(LinearLayout c, String label, int cur, int[] opts, String unit, java.util.function.IntConsumer set) {
@@ -762,7 +1053,6 @@ public class MainActivity extends Activity {
         toggleRow(c, "Bluetooth-Neustart als letzter Versuch (max. 3×/h, nie im Telefonat)", Prefs.restartLast(this), v -> Prefs.setRestartLast(this, v));
         toggleRow(c, "Beim Einschalten des Bildschirms erneut versuchen", Prefs.screenRetry(this), v -> Prefs.setScreenRetry(this, v));
         toggleRow(c, "Bei Abbruch benachrichtigen", Prefs.alarmOn(this), v -> Prefs.setAlarmOn(this, v));
-        dim(c, "Akku: Nach dem Wiederverbinden-Fenster wird nicht weiter gesucht. Gewartet wird nur zeitlich begrenzt und chipseitig – kein Dauer-Scannen.");
         add(c);
 
         if (section("log", "Verlauf & Bericht")) renderLog();
@@ -966,7 +1256,6 @@ public class MainActivity extends Activity {
         st.setPadding(0, Ui.dp(this, 6), 0, 0);
         c.addView(st);
         if (ready) {
-            dim(c, "Mit Systemrechten: Verbindungsprofile direkt verbinden und trennen, Auto-Verbinden erzwingen, Bluetooth ohne Rückfrage neu starten. Die Autoverbindung nutzt das automatisch. Gerät auf der Startseite antippen → „Systemrechte: …“.");
             if (!wss) {
                 fullButton(c, "Automatik einmalig einrichten", Ui.MAGENTA, v -> {
                     toastLong("Richte Automatik ein …");
@@ -1048,7 +1337,7 @@ public class MainActivity extends Activity {
         d.setChecked(Prefs.debugOff(this));
         d.setOnCheckedChangeListener((b, v) -> Prefs.setDebugOff(this, v));
         c.addView(d);
-        if (!WatchService.running) dim(c, "Die Automatik läuft über den Wächter – Überwachung oben einschalten.");
+        if (!WatchService.running) dim(c, "Überwachung oben einschalten.");
     }
 
     private void systemDump() {
@@ -1096,7 +1385,6 @@ public class MainActivity extends Activity {
         boolean auto = Prefs.autoHeal(this);
         LinearLayout c = Ui.card(this, Ui.MAGENTA);
         title(c, "EINGRIFFE", Ui.MAGENTA);
-        dim(c, "Bluetooth-Neustart erzwingt, dass Android die Verbindungen komplett neu aufbaut. Danach verbinden sich ASHA-/LE-Audio-Hörgeräte normalerweise von selbst.");
         fullButton(c, Healer.busy() ? "Bluetooth startet neu …" : "Bluetooth jetzt neu starten", Ui.MAGENTA, v -> {
             if (Healer.busy()) return;
             toastLong("Bluetooth wird neu gestartet …");
@@ -1131,7 +1419,6 @@ public class MainActivity extends Activity {
                 Prefs.setHealDelaySec(this, DELAYS[(i + 1) % DELAYS.length]);
                 render(false);
             });
-            dim(c, "Höchstens 3 automatische Neustarts pro Stunde und ein Versuch pro Abbruch. Hinweis: HyperOS kann beim ersten Mal nachfragen, ob die App Bluetooth schalten darf – dann „Immer erlauben“.");
         }
         add(c);
     }
@@ -1148,33 +1435,39 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Keine gekoppelten Bluetooth-Geräte gefunden. Das Gerät zuerst in den Bluetooth-Einstellungen koppeln.", Toast.LENGTH_LONG).show();
             return;
         }
-        // Hörgeräte-ähnliche Namen nach oben
-        Collections.sort(list, (a, b) -> {
-            boolean ha = BtState.looksLikeHearingAid(bt.name(a)), hb = BtState.looksLikeHearingAid(bt.name(b));
-            return ha == hb ? bt.name(a).compareToIgnoreCase(bt.name(b)) : (ha ? -1 : 1);
-        });
+        Collections.sort(list, (a, b) -> bt.name(a).compareToIgnoreCase(bt.name(b)));
         String[] names = new String[list.size()];
         boolean[] checked = new boolean[list.size()];
         for (int i = 0; i < list.size(); i++) {
             BluetoothDevice d = list.get(i);
             String n = bt.name(d);
-            names[i] = (BtState.looksLikeHearingAid(n) ? "◆ " : "") + n + "  (…" + tail(d.getAddress()) + ")";
+            names[i] = n + "  (…" + tail(d.getAddress()) + ")";
             checked[i] = Prefs.isWatched(this, d.getAddress());
         }
         new AlertDialog.Builder(this)
                 .setTitle("Welche Geräte sollen verbunden bleiben?")
                 .setMultiChoiceItems(names, checked, (dlg, which, isChecked) -> checked[which] = isChecked)
                 .setPositiveButton("Übernehmen", (dlg, w) -> {
+                    List<String[]> fresh = new ArrayList<>();
                     for (int i = 0; i < list.size(); i++) {
                         String a = list.get(i).getAddress();
                         boolean was = Prefs.isWatched(this, a);
-                        if (checked[i] && !was) Prefs.addWatched(this, a, false);
-                        else if (!checked[i] && was) Prefs.removeWatched(this, a);
+                        if (checked[i] && !was) {
+                            Prefs.addWatched(this, a, false);
+                            Prefs.setDevTypeGuess(this, a, DevType.guess(list.get(i), bt.name(list.get(i))));
+                            fresh.add(new String[]{a, bt.name(list.get(i))});
+                        } else if (!checked[i] && was) Prefs.removeWatched(this, a);
                     }
                     render(false);
+                    confirmQueue(fresh, 0);
                 })
                 .setNegativeButton("Abbrechen", null)
                 .show();
+    }
+
+    private void confirmQueue(List<String[]> q, int i) {
+        if (i >= q.size()) return;
+        confirmType(q.get(i)[0], q.get(i)[1], () -> confirmQueue(q, i + 1));
     }
 
     private void pickPlatform() {
@@ -1248,7 +1541,7 @@ public class MainActivity extends Activity {
             lc.addView(eventRow(e));
             shown++;
         }
-        if (shown == 0) dim(lc, "Noch keine Einträge. Die Überwachung startet automatisch.");
+        if (shown == 0) dim(lc, "Noch keine Einträge.");
         add(lc);
     }
 
@@ -1368,7 +1661,6 @@ public class MainActivity extends Activity {
         int pf = Prefs.platform(this);
         LinearLayout head = Ui.card(this, Ui.MAGENTA);
         title(head, "FEHLERBEHEBUNG", Ui.MAGENTA);
-        dim(head, "Von schnell zu gründlich. Erst zur nächsten Stufe, wenn die vorige nicht geholfen hat. Steuer-App: " + Actions.P_NAME[pf]);
         if (pf == 2) para(head, "⚠ KINDwings: unter Android gibt es grundsätzlich kein Audio-Streaming – das ist kein Fehler.");
         head.addView(Ui.button(this, "Haken zurücksetzen", Ui.DIM, v -> { Prefs.resetChecklist(this); render(false); }));
         add(head);
@@ -1433,7 +1725,6 @@ public class MainActivity extends Activity {
             case "9":
                 fullButton(c, "Bericht teilen", Ui.CYAN, v -> shareReport());
                 fullButton(c, "KIND-Hotline 0800 6 999 333", Ui.MAGENTA, v -> Actions.dialKind(this));
-                dim(c, "Hotline-Nummer stammt aus einer KIND-Anleitung von 2020/21 – für 2026 nicht nachgeprüft.");
                 break;
             default:
                 break;
@@ -1492,7 +1783,6 @@ public class MainActivity extends Activity {
         au.setChecked(Prefs.autoUpdate(this));
         au.setOnCheckedChangeListener((b, v) -> Prefs.setAutoUpdate(this, v));
         u.addView(au);
-        dim(u, "Updates kommen aus GitHub (Orgoner-DE/OrgonerKit, Releases „hoer-waechter-…“). Einstellungen und Protokoll bleiben beim Update erhalten.");
         fullButton(u, "Versionsseite öffnen", Ui.DIM, v -> Actions.web(this, "https://github.com/" + Updater.REPO + "/releases"));
         add(u);
 
@@ -1507,12 +1797,6 @@ public class MainActivity extends Activity {
         a.addView(al);
         add(a);
 
-        LinearLayout k = Ui.card(this, Ui.DIM);
-        title(k, "FUNKTIONSUMFANG", Ui.TEXT);
-        para(k, "✓ Status jedes Geräts live anzeigen (Bluetooth, ASHA, LE Audio)\n✓ Abbrüche im Hintergrund erkennen, melden und mit Ausfallzeit protokollieren\n✓ Bericht für den Hörakustiker teilen\n✓ Direkt zu den richtigen Einstellungen springen (auch HyperOS-Autostart)\n✓ Eingreifen: Bluetooth neu starten (von Hand oder automatisch bei Abbruch), Verbindung anstoßen, Kopplung entfernen, neu koppeln\n✓ System-Modus (Shizuku): ASHA/LE-Audio direkt verbinden/trennen, Auto-Verbinden erzwingen, System-Diagnose");
-        para(k, "✗ Ohne Shizuku: ASHA-/LE-Audio-Profil nicht direkt schalten (nur über Bluetooth-Neustart)\n✗ Keine Geräte-Steuerung (Lautstärke, Programme) – die läuft über die verschlüsselten Hersteller-Protokolle der KIND-Apps.");
-        dim(k, "Datenschutz: Keine Werbung, kein Tracking. Das Protokoll bleibt auf dem Handy. Internet wird nur für die Update-Suche genutzt.");
-        add(k);
 
         LinearLayout x = Ui.card(this, Ui.DIM);
         title(x, "HERSTELLER", Ui.MAGENTA);

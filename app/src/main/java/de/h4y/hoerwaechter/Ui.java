@@ -125,8 +125,7 @@ public final class Ui {
         try {
             if (!Prefs.anim(c)) return false;
             float scale = android.provider.Settings.Global.getFloat(c.getContentResolver(), android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
-            android.os.PowerManager pm = c.getSystemService(android.os.PowerManager.class);
-            return scale > 0f && (pm == null || !pm.isPowerSaveMode());
+            return scale > 0f;
         } catch (Exception e) { return true; }
     }
 

@@ -33,7 +33,7 @@ jobs:
           set -e
           N=${{ github.run_number }}
           mkdir -p out
-          cp app/build/outputs/apk/release/app-release.apk out/SimpleDeviceConnect-2.3.$N.apk
+          cp app/build/outputs/apk/release/app-release.apk out/SimpleDeviceConnect-3.0.$N.apk
           cp app/build/outputs/apk/release/app-release.apk out/SimpleDeviceConnect.apk
           ls -la out
       - uses: actions/upload-artifact@v4
@@ -42,32 +42,19 @@ jobs:
           path: out/SimpleDeviceConnect.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SimpleDeviceConnect-2.3.${{ github.run_number }}
-          path: out/SimpleDeviceConnect-2.3.${{ github.run_number }}.apk
+          name: SimpleDeviceConnect-3.0.${{ github.run_number }}
+          path: out/SimpleDeviceConnect-3.0.${{ github.run_number }}.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: hoer-waechter-${{ github.run_number }}
-          name: Simple Device Connect 2.3.${{ github.run_number }}
+          name: Simple Device Connect 3.0.${{ github.run_number }}
           body: |
-            2H4Y // HÖR-WÄCHTER – Bluetooth-Monitor für Hörgeräte (KINDconnect, KINDiLink, KINDwings u. a.).
-            Download: **SimpleDeviceConnect.apk** (immer gleicher Name) oder die versionierte APK.
-            Zeigt den Verbindungsstatus live, protokolliert Abbrüche mit Ausfallzeit, führt durch die Fix-Checkliste.
-            Hergestellt von 2h4ycompany · © 2027 2h4ycompany. Alle Rechte vorbehalten.
-            Neu in 2.2: Feinschliff der Ansicht, Herstellerangaben, Über-Seite mit Datenschutz und Lizenzen, Bereich „In Arbeit“.
-            Seit 2.1: weichere, schärfere Schrift, „Große Schrift“, sanfte Animationen, Startmelodie, Bluetooth-Boost (Dauer-Suche aus, Funk entlastet), akkubewusst bei Energiesparen und Tiefschlaf.
-            Seit 2.0: Simple Device Connect – Bluetooth-Verbindungs-Monitor für jedes Gerät (Hörgeräte, Kopfhörer, Maus, Tastatur, Auto, TV, Uhr). Start-Intro, ein Schalter „Autoverbindung“ (30 s Wiederverbinden), akkuschonend ohne Dauer-Scan, Einstellungen Einfach/Profi.
-            Seit 1.8: Liquid-Glass-Design – hell oder dunkel automatisch, Reiter unten, Status wie im Entwurf 2A/2B.
-            Seit 1.7: einfacher und stabiler – 3 Reiter, Expertenfunktionen unter „Erweitert“, kein Eingriff während Telefonaten, „Bluetooth bleibt an“ und WLAN-Boost entfernt.
-            Seit 1.6: neues, ruhiges Design – klare Übersicht, Expertenfunktionen unter „Mehr“, flüssigere Anzeige.
-            Seit 1.5: „Bluetooth bleibt an“ und WLAN-Boost.
-            Seit 1.4: Auto-Wiederverbinden in Reichweite (Handy bleibt unsichtbar), automatisches Tune-up bei der Installation mit WLAN-Check.
-            Seit 1.3: Einmal-Einrichtung – danach startet der System-Modus nach jedem Neustart automatisch, Kabelloses Debugging wird danach wieder ausgeschaltet.
-            Seit 1.2: System-Modus über Shizuku – Hörgeräte-Profile (ASHA/LE Audio) direkt verbinden, trennen, Auto-Verbinden erzwingen, System-Diagnose.
-            Seit 1.1: Eingreifen – Bluetooth neu starten (auch automatisch bei Abbruch), Verbindung anstoßen, Kopplung entfernen und neu koppeln.
-            Steuert keine Hörgeräte-Funktionen (Lautstärke, Programme).
+            Simple Device Connect – Bluetooth-Verbindung, Boost und Stabilitätsassistent für alle Geräte.
+            Hergestellt von 2h4ycompany. © 2027 2h4ycompany. Alle Rechte vorbehalten.
+            Download: **SimpleDeviceConnect.apk**
           files: |
             out/SimpleDeviceConnect.apk
-            out/SimpleDeviceConnect-2.3.${{ github.run_number }}.apk
+            out/SimpleDeviceConnect-3.0.${{ github.run_number }}.apk
 
   # Rauchtest: echte Android-Emulatoren, ohne Shizuku – Screenshots landen im Branch hoer-waechter-tests-apiNN
   smoketest:
